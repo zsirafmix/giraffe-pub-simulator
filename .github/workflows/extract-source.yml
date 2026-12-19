@@ -30,8 +30,13 @@ jobs:
               names = {p.name for p in entries[0].iterdir()}
               if names & {'web', 'README.md', 'version.json', '.github'}:
                   src = entries[0]
+          pages = src / '.github/workflows/pages.yml'
+          if pages.exists():
+              print('===PAGES_YML_START===')
+              print(pages.read_text(encoding='utf-8'))
+              print('===PAGES_YML_END===')
           for p in src.iterdir():
-              if p.name == '__MACOSX':
+              if p.name in ('__MACOSX', '.github'):
                   continue
               target = root / p.name
               if p.is_dir():
@@ -39,9 +44,6 @@ jobs:
               else:
                   shutil.copy2(p, target)
           archive.unlink()
-          extractor = root / '.github/workflows/extract-source.yml'
-          if extractor.exists():
-              extractor.unlink()
           PY
           find . -path ./.git -prune -o -type f -print | sort
       - name: Commit extracted source
