@@ -5,7 +5,7 @@
 Vektorgrafikus magyar kocsmaszimulátor: végtelenített, önálló életet élő interaktív rajzfilm procedurálisan generált vendégekkel, beszélgetésekkel, valódi internetes rádióval, abszurd eseményekkel, állatokkal, napszakkal és időjárással. Böngészőben, Android telefonon/tableten, Android TV-n és projektoron is fut.
 
 - **Élő webes változat (GitHub Pages):** https://zsirafmix.github.io/giraffe-pub-simulator/
-- **Verzió:** 1.0.0
+- **Verzió:** 1.0.1
 - **Android package:** `hu.giraffeland.pubsimulator`
 
 ## Mit tud?
@@ -13,7 +13,12 @@ Vektorgrafikus magyar kocsmaszimulátor: végtelenített, önálló életet él�
 - **Procedurális vendégek:** 117 karaktertípus (nyugdíjas, traktoros, metálos, polgármester, falusi filozófus, horgász, informatikus, költő stb.), véletlen név/becenév, életkor, testalkat, arc, haj, bajusz/szakáll, ruházat, szemüveg/sapka/kalap, személyiség, zenei ízlés, hangulat, beszédstílus, kedvenc ital, pénztárca, kapcsolatok. A visszatérő törzsvendégek tartós személyiséggel és emlékekkel rendelkeznek.
 - **Viselkedés:** belépés/távozás, ülőhelykeresés A* útvonalkereséssel (bútor- és karakterkerülés), rendelés/fizetés, ivás, beszélgetés, társasághoz csatlakozás, biliárd/csocsó/darts, tánc/éneklés, nevetés/gesztikulálás, elalvás, barátságok és vélemények. Súlyozott döntések és állapotgépek.
 - **Magyar beszélgetések:** szövegbuborékok (ütközésmentes elrendezés: a buborékok sosem takarják egymást, egyszerre 4–8 látszik, a többi beszéd prioritásos várósorba kerül), kontextusfüggő válaszok (egyetértés, vita, nevetés, kérdés, koccintás). Őszinte számolás: 24 nyitás × 97 téma-alany (14 témakör) × 12 részlet = **33 984 sablon-kombináció**, plusz válaszok és eseményreakciók. Ez nem 33 984 kézzel írt mondat, hanem generátoros változatosság – a specifikáció ezt elfogadja, ha valóban ekkora a változatosság. Külső AI nélkül teljes értékű; opcionális LLM csatlakozási pont később köthető be.
-- **Valódi internetes rádió:** Radio Browser API keresés név/ország/műfaj szerint, beépített magyar állomások (Kossuth, Petőfi, Bartók, Dankó, Rádió 1, Retro, Sláger FM, Rock FM – a stream URL-eket éles használat előtt ellenőrizni kell, mert változhatnak), kedvencek, véletlen választás, auto-újracsatlakozás és hibás adónál auto-váltás, hangerő, állomásnév és dalcím (Androidon ICY metaadat Media3-mal). A vendégek zenei ízlés szerint reagálnak. Autoplay korlátozás miatt kezdeti indítógomb van.
+- **Valódi internetes rádió, három adatforrással:**
+  - **Radio Browser API:** keresés név/ország/műfaj szerint (de1/de2/nl1 tükörszerverek tartalékkal), állomáslista logóval (favicon), műfajcímkékkel, codec/bitrate kijelzéssel, kattintásszámlálás az API felé, kedvencek mentése (teljes állomásadatokkal). A beépített magyar állomások (Petőfi, Kossuth, Bartók, Dankó, Rádió 1, Retro, Sláger FM, Best FM) Radio Browser UUID-val és élő ellenőrzéssel (2026-12-19) szerepelnek; a stream URL-ek változhatnak.
+  - **ICY metadata:** aktuális előadó és dalcím közvetlenül az adásból. Androidon natív Media3/ExoPlayer `IcyInfo` metaadat jut el a JS-be, és a zenegép kijelzőjén, a rádiósávban és Projector feliraton jelenik meg. Weben a böngésző csak ott engedi a közvetlen ICY olvasást (`Icy-MetaData` fejléc, metaint alapján StreamTitle), ahol a stream CORS-t enged – máshol csendben a tartalék lép be. Ez őszinte korlát: böngészőben a legtöbb stream dalcíme közvetlenül nem olvasható.
+  - **Tuneping API (tartalék):** ha 20–30 mp-en belül nincs élő ICY dalcím, a `https://api.tuneping.com/v1/now-playing` végpont adja a dalcímet az állomás Radio Browser UUID-ja alapján, percenkénti ismétléssel (ingyenes napi 1000 kérés tiszteletben tartva), elavult (stale) adat eldobásával. A felület finoman jelzi a forrást: „élő metaadat” vagy „Tuneping”.
+- **Trágár mód:** beállításokban és gyorsmenüből kapcsolható (alapból KI, családbarát, mentődik). Bekapcsolva a vendégek beszéde magyar káromkodásokkal és durva beszólásokkal bővül, kontextushoz illően (vita, foci, traktor, meglepetés), karaktertípus és hangulat szerinti gyakorisággal – kb. minden 4–6. mondatban, vitában sűrűbben, polgármesternél ritkábban. Kikapcsolva egyetlen trágár szó sem jelenik meg (tesztelve nagy mintán).
+- **Kocsmai verekedés:** ritka, humoros rajzfilmes bunyó vita eszkalációjaként vagy eseményként: lökdösődés, porfelhő, csillagok a fej körül, kalap leesik, korsó kiborul, szék felborul, a többiek biztatnak/szétválasztanak/fogadnak, a csapos közbelép. Következmények: hangulat- és kapcsolatváltozás, kidobás vagy kibékülés, eseménynapló. Gyakoriság módonként: Realista nagyon ritka, Káosz gyakoribb, Éjszakai alig; nyugodt időszakok megmaradnak. Trágár módban durvább beszólásokkal.
 - **Abszurd események:** 28 alap × 9 szereplő-kiegészítés = **252 változat**, ritkasági szintekkel (hétköznapi, szokatlan, ritka, legendás, rendkívül abszurd) és láncreakciókkal. Kecske, pingvin, UFO, Elvis-hasonmás, lovag, dinoszaurusz, zsiráf az ablakban és társaik. Nyugodt időszakok és események váltakoznak.
 - **Állatok:** 52 faj (kutya, macska, tyúk, liba, kecske, malac, ló, egér, galamb, pingvin, majom, zsiráf stb.), önálló mozgással.
 - **Napszak és időjárás:** dinamikus nappal-éjszaka, napsütés/eső/hó/köd/zivatar/szél az ablakon át, valós és gyorsított idő.
@@ -45,7 +50,7 @@ Automatikus FPS-mérés és minőségcsökkentés (árnyék, belső renderfelbon
 
 ## Technikai megjegyzés (dokumentált eltérés)
 
-A specifikáció TypeScript + Vite + PixiJS stacket kér. A v1.0.0 **moduláris vanilla JS + Canvas/SVG** motorral készült egyetlen önálló `web/index.html` fájlban, külső függőség nélkül. Indok: ugyanaz a motor fut böngészőben, GitHub Pages-en, PWA-ként és Android assets-ben offline, build-lánc és CDN nélkül, gyenge projektorokon is. A modulok (adatbázisok, karaktergenerátor, párbeszéd, esemény, állatok, időjárás, napszak, rádió, hang, útvonalkeresés, viselkedés, renderelő, UI, mentés) a fájlon belül elkülönülnek és bővíthetők. Androidon natív Kotlin héj + beágyazott webes motor (assets-ből, nem távoli oldal), natív Media3 rádiómodullal – Capacitor helyett, dokumentált választásként.
+A specifikáció TypeScript + Vite + PixiJS stacket kér. A motor **moduláris vanilla JS + Canvas/SVG** motorral készült egyetlen önálló `web/index.html` fájlban, külső függőség nélkül. Indok: ugyanaz a motor fut böngészőben, GitHub Pages-en, PWA-ként és Android assets-ben offline, build-lánc és CDN nélkül, gyenge projektorokon is. A modulok (adatbázisok, karaktergenerátor, párbeszéd, esemény, állatok, időjárás, napszak, rádió, hang, útvonalkeresés, viselkedés, renderelő, UI, mentés) a fájlon belül elkülönülnek és bővíthetők. Androidon natív Kotlin héj + beágyazott webes motor (assets-ből, nem távoli oldal), natív Media3 rádiómodullal – Capacitor helyett, dokumentált választásként.
 
 ## Futtatás
 
@@ -69,7 +74,7 @@ JAVA_HOME=~/workspace/tools/jdk17 ~/workspace/tools/gradle-8.9/bin/gradle assemb
 
 - Package: `hu.giraffeland.pubsimulator`, minSdk 24 (Android 7.0), targetSdk 35.
 - Univerzális APK (nincs natív .so), ARM64/ARMv7/x86_64 készülékeken fut, Google Play nélkül telepíthető.
-- **Aláírás:** a v1.0.0 debug kulccsal aláírt release build. Play Áruházhoz saját release aláírókulcs kell – ezt Olitól kérjük, addig az APK közvetlen telepítésre alkalmas.
+- **Aláírás:** az APK debug kulccsal aláírt release build. Play Áruházhoz saját release aláírókulcs kell – ezt Olitól kérjük, addig az APK közvetlen telepítésre alkalmas.
 - Natív rádió: AndroidX Media3/ExoPlayer (MP3/AAC/OGG/HLS, HTTP+HTTPS network security configgal, ICY metaadat, újracsatlakozás, audio focus).
 - Frissítés: `version.json` alapértelmezett forrása a GitHub Pages cím; GitHub Releases alapú APK-letöltés SHA-256 ellenőrzéssel és jóváhagyásos telepítéssel, mentések megőrzésével.
 

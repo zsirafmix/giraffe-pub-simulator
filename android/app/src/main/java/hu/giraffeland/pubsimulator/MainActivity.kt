@@ -14,6 +14,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Metadata
+import androidx.media3.extractor.metadata.icy.IcyInfo
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -115,6 +117,16 @@ class MainActivity : Activity() {
                         val title = listOfNotNull(metadata.artist, metadata.title)
                             .joinToString(" – ").ifBlank { metadata.title?.toString() ?: "" }
                         if (title.isNotBlank()) jsMeta(title)
+                    }
+                    override fun onMetadata(metadata: Metadata) {
+                        // ICY StreamTitle közvetlenül az adásból
+                        for (i in 0 until metadata.length()) {
+                            val entry = metadata.get(i)
+                            if (entry is IcyInfo) {
+                                val t = entry.title?.trim().orEmpty()
+                                if (t.isNotBlank()) jsMeta(t)
+                            }
+                        }
                     }
                     override fun onPlayerError(error: PlaybackException) {
                         if (retryCount < 5 && radioUrl.isNotBlank()) {
