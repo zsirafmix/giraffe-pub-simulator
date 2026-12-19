@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Pub" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">#14090A</item>
+        <item name="android:navigationBarColor">#14090A</item>
+        <item name="android:statusBarColor">#14090A</item>
+    </style>
+</resources>

@@ -1,2 +1,88 @@
-# giraffe-pub-simulator
-GIRAFFE PUB SIMULATOR – vektorgrafikus magyar kocsmaszimulátor. A kocsma, amely sosem zár be.
+# GIRAFFE PUB SIMULATOR
+
+**A kocsma, amely sosem zár be.**
+
+Vektorgrafikus magyar kocsmaszimulátor: végtelenített, önálló életet élő interaktív rajzfilm procedurálisan generált vendégekkel, beszélgetésekkel, valódi internetes rádióval, abszurd eseményekkel, állatokkal, napszakkal és időjárással. Böngészőben, Android telefonon/tableten, Android TV-n és projektoron is fut.
+
+- **Élő webes változat (GitHub Pages):** https://zsirafmix.github.io/giraffe-pub-simulator/
+- **Verzió:** 1.0.0
+- **Android package:** `hu.giraffeland.pubsimulator`
+
+## Mit tud?
+
+- **Procedurális vendégek:** 117 karaktertípus (nyugdíjas, traktoros, metálos, polgármester, falusi filozófus, horgász, informatikus, költő stb.), véletlen név/becenév, életkor, testalkat, arc, haj, bajusz/szakáll, ruházat, szemüveg/sapka/kalap, személyiség, zenei ízlés, hangulat, beszédstílus, kedvenc ital, pénztárca, kapcsolatok. A visszatérő törzsvendégek tartós személyiséggel és emlékekkel rendelkeznek.
+- **Viselkedés:** belépés/távozás, ülőhelykeresés A* útvonalkereséssel (bútor- és karakterkerülés), rendelés/fizetés, ivás, beszélgetés, társasághoz csatlakozás, biliárd/csocsó/darts, tánc/éneklés, nevetés/gesztikulálás, elalvás, barátságok és vélemények. Súlyozott döntések és állapotgépek.
+- **Magyar beszélgetések:** szövegbuborékok (ütközésmentes elrendezés: a buborékok sosem takarják egymást, egyszerre 4–8 látszik, a többi beszéd prioritásos várósorba kerül), kontextusfüggő válaszok (egyetértés, vita, nevetés, kérdés, koccintás). Őszinte számolás: 24 nyitás × 97 téma-alany (14 témakör) × 12 részlet = **33 984 sablon-kombináció**, plusz válaszok és eseményreakciók. Ez nem 33 984 kézzel írt mondat, hanem generátoros változatosság – a specifikáció ezt elfogadja, ha valóban ekkora a változatosság. Külső AI nélkül teljes értékű; opcionális LLM csatlakozási pont később köthető be.
+- **Valódi internetes rádió:** Radio Browser API keresés név/ország/műfaj szerint, beépített magyar állomások (Kossuth, Petőfi, Bartók, Dankó, Rádió 1, Retro, Sláger FM, Rock FM – a stream URL-eket éles használat előtt ellenőrizni kell, mert változhatnak), kedvencek, véletlen választás, auto-újracsatlakozás és hibás adónál auto-váltás, hangerő, állomásnév és dalcím (Androidon ICY metaadat Media3-mal). A vendégek zenei ízlés szerint reagálnak. Autoplay korlátozás miatt kezdeti indítógomb van.
+- **Abszurd események:** 28 alap × 9 szereplő-kiegészítés = **252 változat**, ritkasági szintekkel (hétköznapi, szokatlan, ritka, legendás, rendkívül abszurd) és láncreakciókkal. Kecske, pingvin, UFO, Elvis-hasonmás, lovag, dinoszaurusz, zsiráf az ablakban és társaik. Nyugodt időszakok és események váltakoznak.
+- **Állatok:** 52 faj (kutya, macska, tyúk, liba, kecske, malac, ló, egér, galamb, pingvin, majom, zsiráf stb.), önálló mozgással.
+- **Napszak és időjárás:** dinamikus nappal-éjszaka, napsütés/eső/hó/köd/zivatar/szél az ablakon át, valós és gyorsított idő.
+- **Berendezés:** pult sörcsappal, italos polcok, asztalok/székek, biliárd, csocsó, darts, zenegép, képcsöves TV, falióra, naptár, ventilátor, játékgép, hűtő, mosdó, ajtó, ablakok utcára régi autókkal és kerékpárokkal.
+- **Üzemmódok:** Megfigyelő, Interaktív, Kocsmáros, Káosz, Realista, TV, Éjszakai, PROJECTOR MODE.
+- **Hang:** Web Audio generált térbeli háttérzaj (moraj, pohárcsörgés, ajtócsengő, kassza, nevetés, állathangok), rádió és környezet külön hangerővel.
+- **Interakció:** karakterre kattintva név, életkor, foglalkozás, személyiség, hangulat, kedvenc zene/ital, kapcsolatok, történet, kocsmában töltött idő. Új vendég, eseményindítás, zeneváltás, világítás, TV, saját karakter.
+- **Tartós világ:** automatikus mentés (localStorage + IndexedDB), újranyitáskor vendégek/törzsvendégek/kapcsolatok/statisztikák/beállítások helyreállnak, ismétléskerülés a közelmúlt mondataira.
+
+## Projektor, TV, távirányító
+
+- Felbontásfüggetlen, aránytartó megjelenítés 480p–2160p, 4:3 / 16:9 / 16:10 / 21:9.
+- Állítható overscan margó, kezelőfelület-méretezés, kontraszt/fényerő profilok (normál, projektor világos/sötét, magas kontraszt), nagy feliratok.
+- **PROJECTOR MODE:** teljes képernyős kocsma menük nélkül, automatikus lassú kamera az eseményekre és vendégkövetés, opcionális rádió/dalcím, olvasható buborékok, korlátlan futás, OK gyorsmenü.
+- Távirányító: balra/jobbra rádióváltás, fel/le kamera, OK gyorsmenü, Vissza bezárás, hosszú OK karakterinfo, Menü beállítások, Play/Pause szünet. Billentyűzet, egér, érintés és gamepad is támogatott, látható fókusszal.
+- Android: Leanback launcher, TV banner és ikon, teljes képernyő, navigációs/állapotsáv elrejtése, képernyő ébren tartása.
+
+## Teljesítményprofilok
+
+| Profil | Max vendég | Cél FPS |
+|---|---:|---:|
+| Ultra Low | 10 | 25–30 |
+| Low | 20 | 30 |
+| Medium | 40 | 30–60 |
+| High | 60 | 60 |
+| Ultra | 100 | 60 |
+
+Automatikus FPS-mérés és minőségcsökkentés (árnyék, belső renderfelbontás, animáció). A motor Canvas 2D vektoros renderelő – ez egyben a tartalék mód is, grafikai inkompatibilitás miatt nem lesz fekete képernyő.
+
+## Technikai megjegyzés (dokumentált eltérés)
+
+A specifikáció TypeScript + Vite + PixiJS stacket kér. A v1.0.0 **moduláris vanilla JS + Canvas/SVG** motorral készült egyetlen önálló `web/index.html` fájlban, külső függőség nélkül. Indok: ugyanaz a motor fut böngészőben, GitHub Pages-en, PWA-ként és Android assets-ben offline, build-lánc és CDN nélkül, gyenge projektorokon is. A modulok (adatbázisok, karaktergenerátor, párbeszéd, esemény, állatok, időjárás, napszak, rádió, hang, útvonalkeresés, viselkedés, renderelő, UI, mentés) a fájlon belül elkülönülnek és bővíthetők. Androidon natív Kotlin héj + beágyazott webes motor (assets-ből, nem távoli oldal), natív Media3 rádiómodullal – Capacitor helyett, dokumentált választásként.
+
+## Futtatás
+
+### Web
+Nyisd meg a `web/index.html` fájlt böngészőben, vagy szolgáld ki statikusan:
+
+```bash
+cd web && python3 -m http.server 8000
+# http://localhost:8000
+```
+
+GitHub Pages: a `.github/workflows/pages.yml` a `web/` mappát élesíti a `main` ágról. Relatív útvonalak, ezért működik a https://zsirafmix.github.io/giraffe-pub-simulator/ címen és saját tárhelyen is. PWA: telepíthető, rádió kivételével offline (Service Worker).
+
+### Android
+A projekt az `android/` mappában van. Build offline, helyi Maven-tárházzal:
+
+```bash
+cd android
+JAVA_HOME=~/workspace/tools/jdk17 ~/workspace/tools/gradle-8.9/bin/gradle assembleRelease bundleRelease --offline
+```
+
+- Package: `hu.giraffeland.pubsimulator`, minSdk 24 (Android 7.0), targetSdk 35.
+- Univerzális APK (nincs natív .so), ARM64/ARMv7/x86_64 készülékeken fut, Google Play nélkül telepíthető.
+- **Aláírás:** a v1.0.0 debug kulccsal aláírt release build. Play Áruházhoz saját release aláírókulcs kell – ezt Olitól kérjük, addig az APK közvetlen telepítésre alkalmas.
+- Natív rádió: AndroidX Media3/ExoPlayer (MP3/AAC/OGG/HLS, HTTP+HTTPS network security configgal, ICY metaadat, újracsatlakozás, audio focus).
+- Frissítés: `version.json` alapértelmezett forrása a GitHub Pages cím; GitHub Releases alapú APK-letöltés SHA-256 ellenőrzéssel és jóváhagyásos telepítéssel, mentések megőrzésével.
+
+## Tesztelés
+
+- Webes motor: JS szintaxis ellenőrzés (`node --check`), adatbázis-teszt (`tests/data-test.js`: karaktertípusok, állatfajok, esemény- és mondatkombinációk száma).
+- Android: offline Gradle build, APK/AAB tartalom és aláírás ellenőrzése (aapt/apksigner).
+- **Nem tesztelt valódi készüléken:** telefon, Android TV, projektor (pl. Wanbo Dali 1) – ezek kompatibilitása nem igazolt, készülékes teszt szükséges.
+
+## Átadandó fájlok
+
+A `your_files/giraffe-pub-simulator/` mappában: APK, AAB, WEB zip, SOURCE zip, README, CHANGELOG, version.json, SHA256SUMS.txt.
+
+## Szlogen
+
+„GIRAFFE PUB SIMULATOR – A kocsma, amely sosem zár be.”

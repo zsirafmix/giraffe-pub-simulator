@@ -1,0 +1,1588 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><title>GIRAFFE PUB SIMULATOR</title>
+<!--
+  GIRAFFE PUB SIMULATOR – közös webes szimulációs motor
+  Egyetlen önálló fájl, külső függőség/CDN nélkül, offline működik.
+  Android WebView assets-be is beágyazható.
+  Feltételezések (az alapjátékmenet 1–18. fejezete hiányában, dokumentáltan):
+  - Nyitvatartás 10:00–24:00, egy játékperc ~0,5 valós másodperc.
+  - A vendég rendel, a csapos kiszolgál, fogyasztás után fizet és távozik; a bevétel forintban gyűlik.
+  - A hangulat 0–100 skála, a vendégek hangulatából és eseményekből számolódik.
+  - Rádió stream URL-ek: nyilvánosan ismert minták, ELLENŐRIZENDŐK élesítés előtt (lásd STATIONS).
+-->
+<style>
+:root{
+  --overscan:0px; --ui-scale:1; --accent:#ffb340; --panel:rgba(24,16,10,.94);
+  --panel-border:#8a5a2b; --text:#fff6e6; --muted:#d8c3a5; --focus:#ffd76a;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000;color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+#app{position:fixed;inset:var(--overscan);overflow:hidden;background:#1a0f08}
+#stage{position:absolute;inset:0}
+canvas#scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#scene:active{cursor:grabbing}
+body.profile-normal #stage{filter:none}
+body.profile-proj-light #stage{filter:brightness(1.25) contrast(1.15) saturate(1.1)}
+body.profile-proj-dark #stage{filter:brightness(.82) contrast(1.2) saturate(1.05)}
+body.profile-high-contrast #stage{filter:brightness(1.08) contrast(1.45) saturate(1.25)}
+body.profile-high-contrast{--panel:rgba(0,0,0,.97);--text:#ffffff;--muted:#ffe9a8;--accent:#ffe600;--focus:#ffe600}
+#hud{position:absolute;top:0;left:0;right:0;display:flex;gap:.5em;flex-wrap:wrap;align-items:center;
+  padding:calc(.45em*var(--ui-scale)) calc(.6em*var(--ui-scale));
+  background:linear-gradient(180deg,rgba(0,0,0,.65),rgba(0,0,0,0));pointer-events:none;
+  font-size:calc(15px*var(--ui-scale));z-index:5}
+#hud .brand{font-weight:800;letter-spacing:.04em;color:var(--accent);text-shadow:0 2px 6px #000}
+#hud .pill{background:rgba(0,0,0,.55);border:1px solid rgba(255,179,64,.5);border-radius:999px;
+  padding:.18em .7em;white-space:nowrap}
+#hud .spacer{flex:1}
+#moodBarWrap{width:7em;height:.55em;background:rgba(255,255,255,.25);border-radius:999px;overflow:hidden;display:inline-block;vertical-align:middle}
+#moodBar{height:100%;width:60%;background:linear-gradient(90deg,#e2553a,#ffb340,#7ac74f);transition:width .6s;display:block}
+#fpsPill{display:none}
+body.show-fps #fpsPill{display:inline-block}
+#radioBar{position:absolute;left:0;right:0;bottom:0;z-index:5;display:flex;align-items:center;gap:.5em;flex-wrap:wrap;
+  padding:calc(.45em*var(--ui-scale)) calc(.6em*var(--ui-scale));
+  background:linear-gradient(0deg,rgba(0,0,0,.72),rgba(0,0,0,0));font-size:calc(15px*var(--ui-scale))}
+button{font:inherit;color:var(--text);background:rgba(70,42,18,.92);border:2px solid var(--panel-border);
+  border-radius:.7em;padding:.55em .9em;min-height:44px;min-width:44px;cursor:pointer}
+button:hover{background:rgba(110,66,26,.95)}
+button:focus-visible,button.focused{outline:3px solid var(--focus);outline-offset:2px;background:rgba(140,84,30,.97)}
+button.active{background:var(--accent);color:#241503;font-weight:700}
+#stationName{font-weight:700;color:var(--accent);min-width:6em}
+#nowPlaying{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:38vw}
+input[type=range]{accent-color:var(--accent);min-height:44px}
+select,input[type=text],input[type=url]{font:inherit;color:var(--text);background:#2c1a0c;border:2px solid var(--panel-border);
+  border-radius:.6em;padding:.5em;min-height:44px}
+.overlay{position:absolute;inset:0;z-index:10;display:none;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.45);padding:1em}
+.overlay.open{display:flex}
+.panel{background:var(--panel);border:3px solid var(--panel-border);border-radius:1em;
+  padding:calc(1em*var(--ui-scale));max-width:min(680px,96vw);max-height:92%;overflow:auto;
+  font-size:calc(16px*var(--ui-scale));box-shadow:0 18px 60px rgba(0,0,0,.7)}
+.panel h2{margin:.1em 0 .6em;color:var(--accent);font-size:1.35em}
+.panel h3{margin:1em 0 .4em;color:var(--accent);font-size:1.05em}
+.menuList{display:flex;flex-direction:column;gap:.5em;min-width:min(340px,86vw)}
+.menuList button{text-align:left;font-size:1.05em}
+.row{display:flex;align-items:center;gap:.7em;flex-wrap:wrap;margin:.55em 0}
+.row label{flex:1 1 12em}
+.hint{color:var(--muted);font-size:.88em;line-height:1.45}
+#toast{position:absolute;left:50%;bottom:5.2em;transform:translateX(-50%);z-index:20;display:none;
+  background:var(--panel);border:2px solid var(--accent);border-radius:.8em;padding:.6em 1.1em;
+  font-size:calc(16px*var(--ui-scale));max-width:92vw;text-align:center}
+#toast.show{display:block}
+#projectorCaption{position:absolute;left:0;right:0;bottom:1.2em;z-index:6;display:none;text-align:center;
+  font-size:calc(26px*var(--ui-scale));font-weight:700;color:#fff;text-shadow:0 2px 10px #000,0 0 24px #000;pointer-events:none;padding:0 1em}
+body.projector #hud,body.projector #radioBar{display:none}
+body.projector.show-caption #projectorCaption{display:block}
+body.big-captions{--ui-scale:1.25}
+#pausedBadge{position:absolute;top:3.4em;left:50%;transform:translateX(-50%);z-index:7;display:none;
+  background:rgba(0,0,0,.7);border:2px solid var(--accent);border-radius:.8em;padding:.4em 1.2em;
+  font-size:calc(20px*var(--ui-scale));font-weight:700}
+body.paused #pausedBadge{display:block}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:.3em .9em;margin:.5em 0}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:600}
+@media (prefers-reduced-motion: reduce){ #moodBar{transition:none} }
+</style>
+</head>
+<body class="profile-normal">
+<div id="app">
+  <div id="stage"><canvas id="scene" aria-label="Vektoros kocsma jelenet"></canvas></div>
+
+  <div id="hud">
+    <span class="brand">🦒 GIRAFFE PUB</span>
+    <span class="pill" id="hudClock">🕐 17:00 · 1. nap</span>
+    <span class="pill" id="hudPhase">Este</span>
+    <span class="pill" id="hudMoney">💰 0 Ft</span>
+    <span class="pill">😊 <span id="moodBarWrap"><span id="moodBar"></span></span> <span id="hudMood">60</span></span>
+    <span class="pill" id="hudGuests">👥 0 vendég</span>
+    <span class="spacer"></span>
+    <span class="pill" id="fpsPill">FPS: –</span>
+  </div>
+
+  <div id="pausedBadge">⏸ SZÜNET</div>
+  <div id="projectorCaption"></div>
+  <div id="toast" role="status"></div>
+
+  <div id="radioBar">
+    <button id="btnPrevStation" title="Előző állomás (←)">⏮</button>
+    <button id="btnPlayPause" title="Rádió lejátszás/szünet">▶ Rádió</button>
+    <button id="btnNextStation" title="Következő állomás (→)">⏭</button>
+    <span id="stationName">Petőfi Rádió</span>
+    <span id="nowPlaying"></span>
+    <label class="hint" for="volSlider">🔊</label>
+    <input id="volSlider" type="range" min="0" max="100" value="70" aria-label="Rádió hangerő">
+    <button id="btnFav" title="Kedvenc állomás">☆</button>
+    <span style="flex:1"></span>
+    <button id="btnQuick" title="Gyorsmenü (OK/Enter)">☰ Menü</button>
+    <button id="btnSettings" title="Beállítások (M)">⚙</button>
+    <button id="btnProjector" title="Projector Mode">🎬 Projektor</button>
+    <button id="btnPause" title="Szünet (K / MediaPlayPause)">⏸</button>
+  </div>
+
+  <div class="overlay" id="quickMenu" role="dialog" aria-label="Gyorsmenü">
+    <div class="panel"><h2>🍺 Gyorsmenü</h2>
+      <div class="menuList" id="quickList">
+        <button data-action="resume">▶ Folytatás</button>
+        <button data-action="radio">📻 Rádió: következő állomás</button>
+        <button data-action="event-football">⚽ Focimeccs a tévén</button>
+        <button data-action="event-birthday">🎂 Születésnap</button>
+        <button data-action="event-musician">🎸 Zenész hívása</button>
+        <button data-action="projector">🎬 Projector Mode ki/be</button>
+        <button data-action="settings">⚙ Beállítások</button>
+        <button data-action="save">💾 Mentés most</button>
+        <button data-action="close">✕ Bezárás (Esc)</button>
+      </div>
+      <p class="hint">Navigáció: ↑/↓ vagy D-pad, OK/Enter választ, Esc/Vissza bezár.</p>
+    </div>
+  </div>
+
+  <div class="overlay" id="settingsPanel" role="dialog" aria-label="Beállítások">
+    <div class="panel"><h2>⚙ Beállítások</h2>
+      <h3>Teljesítmény</h3>
+      <div class="row"><label for="setProfile">Teljesítményprofil</label>
+        <select id="setProfile">
+          <option value="ultraLow">Ultra Low – max 10 vendég, cél 24 FPS</option>
+          <option value="low">Low – max 20 vendég, cél 30 FPS</option>
+          <option value="medium">Medium – max 40 vendég, cél 40 FPS</option>
+          <option value="high">High – max 60 vendég, cél 60 FPS</option>
+          <option value="ultra">Ultra – max 100 vendég, cél 60 FPS</option>
+        </select></div>
+      <div class="row"><label><input type="checkbox" id="setAutoQuality"> Automatikus minőségcsökkentés FPS alapján</label></div>
+      <div class="row"><label><input type="checkbox" id="setShowFps"> FPS kijelzés</label></div>
+      <h3>Kijelző / projektor</h3>
+      <div class="row"><label for="setOverscan">Overscan margó (px)</label>
+        <input id="setOverscan" type="range" min="0" max="80" step="2" value="0"><span id="overscanVal">0</span></div>
+      <div class="row"><label for="setUiScale">UI méretezés</label>
+        <input id="setUiScale" type="range" min="70" max="160" step="5" value="100"><span id="uiScaleVal">100%</span></div>
+      <div class="row"><label for="setContrast">Kontraszt/fényerő profil</label>
+        <select id="setContrast">
+          <option value="normal">Normál</option>
+          <option value="proj-light">Projektor – világos terem</option>
+          <option value="proj-dark">Projektor – sötét terem</option>
+          <option value="high-contrast">Magas kontraszt</option>
+        </select></div>
+      <div class="row"><label><input type="checkbox" id="setBigCaptions"> Nagy feliratok</label></div>
+      <div class="row"><label><input type="checkbox" id="setProjectorCaption"> Rádió/dalcím felirat Projector Mode-ban</label></div>
+      <h3>Hang</h3>
+      <div class="row"><label><input type="checkbox" id="setSfx"> Hanghatások (pohércsörgés, moraj, csengő, kassza, nevetés)</label></div>
+      <div class="row"><label for="setSfxVol">Effekt hangerő</label>
+        <input id="setSfxVol" type="range" min="0" max="100" value="60"></div>
+      <div class="row"><label for="setStation">Rádióállomás</label><select id="setStation"></select></div>
+      <h3>Frissítés</h3>
+      <div class="row"><label for="setVersionUrl">version.json URL</label>
+        <input id="setVersionUrl" type="url" placeholder="https://pelda.hu/version.json" style="flex:1 1 16em"></div>
+      <div class="row"><label><input type="checkbox" id="setCheckOnStart"> Frissítés ellenőrzése induláskor</label></div>
+      <div class="row"><button id="btnCheckUpdate">🔄 Frissítés ellenőrzése</button>
+        <span class="hint" id="updateResult">Jelenlegi verzió: <b id="curVersion"></b></span></div>
+      <p class="hint">Androidon a frissítést a natív oldal végzi, a webes motor csak kijelzi az eredményt.</p>
+      <h3>Adatok</h3>
+      <div class="row"><button id="btnResetSave">🗑 Mentett állapot törlése</button>
+        <button id="btnCloseSettings">✕ Bezárás (Esc)</button></div>
+      <p class="hint">Irányítás: ←/→ rádióváltás · ↑/↓ kamera vagy menü · OK/Enter gyorsmenü ·
+        hosszú OK / kattintás vendégre: karakterinfo · M: beállítások · K: szünet ·
+        egérgörgő: zoom, húzás: kamera, pinch: zoom. Gamepad: D-pad, A=OK, B=Vissza, Start=menü, Y=szünet.</p>
+    </div>
+  </div>
+
+  <div class="overlay" id="charPanel" role="dialog" aria-label="Karakter információ">
+    <div class="panel"><h2 id="charTitle">Vendég</h2>
+      <dl class="kv" id="charKv"></dl>
+      <div class="row"><button id="btnFollow">🎥 Követés kamerával</button>
+        <button id="btnCloseChar">✕ Bezárás (Esc)</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+var APP_VERSION = "1.0.0";
+var $ = function(id){ return document.getElementById(id); };
+var clamp = function(v,a,b){ return Math.max(a, Math.min(b, v)); };
+var rand = function(a,b){ return a + Math.random()*(b-a); };
+var randi = function(a,b){ return Math.floor(rand(a,b+1)); };
+var pick = function(arr){ return arr[Math.floor(Math.random()*arr.length)]; };
+var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+var PROFILES = {
+  ultraLow:{maxGuests:10,  targetFps:24, label:"Ultra Low"},
+  low:     {maxGuests:20,  targetFps:30, label:"Low"},
+  medium:  {maxGuests:40,  targetFps:40, label:"Medium"},
+  high:    {maxGuests:60,  targetFps:60, label:"High"},
+  ultra:   {maxGuests:100, targetFps:60, label:"Ultra"}
+};
+
+/* Rádióállomások – nyilvánosan ismert stream minták.
+   ELLENŐRIZENDŐ: élesítés előtt minden URL-t ellenőrizni kell, mert a szolgáltatók
+   időnként változtatják a stream végpontokat. */
+var STATIONS = [
+  {name:"Petőfi Rádió",   url:"https://icast.connectmedia.hu/4736/mr2.mp3"},   /* ELLENŐRIZENDŐ */
+  {name:"Kossuth Rádió",  url:"https://icast.connectmedia.hu/4736/mr1.mp3"},   /* ELLENŐRIZENDŐ */
+  {name:"Bartók Rádió",   url:"https://icast.connectmedia.hu/4736/mr3.mp3"},   /* ELLENŐRIZENDŐ */
+  {name:"Dankó Rádió",    url:"https://icast.connectmedia.hu/4736/mr4.mp3"},   /* ELLENŐRIZENDŐ */
+  {name:"Rádió 1",        url:"https://icast.connectmedia.hu/5201/live.mp3"}, /* ELLENŐRIZENDŐ */
+  {name:"Retro Rádió",    url:"https://icast.connectmedia.hu/5001/live.mp3"}, /* ELLENŐRIZENDŐ */
+  {name:"Sláger FM",      url:"https://icast.connectmedia.hu/5022/live.mp3"}, /* ELLENŐRIZENDŐ */
+  {name:"Best FM",        url:"https://icast.connectmedia.hu/5101/live.mp3"}  /* ELLENŐRIZENDŐ */
+];
+
+var DRINKS = [
+  {id:"sor",     name:"sör",     price:890,  color:"#f2b233", foam:true},
+  {id:"froccs",  name:"fröccs",  price:750,  color:"#e8d98a", foam:false},
+  {id:"palinka", name:"pálinka", price:1190, color:"#f5f0e0", foam:false},
+  {id:"udito",   name:"üdítő",   price:590,  color:"#c23b2e", foam:false},
+  {id:"kave",    name:"kávé",    price:650,  color:"#4a2c17", foam:false}
+];
+
+var TYPES = [
+  {id:"torzsvendeg", label:"törzsvendég", skin:"#f0c297", hair:"#5a4632", shirt:"#7a4a21", pants:"#3b3b4f", fav:["sor","froccs"]},
+  {id:"melos",      label:"melós",       skin:"#e0a878", hair:"#2e2118", shirt:"#c96a1e", pants:"#2f4a6b", fav:["sor"]},
+  {id:"zenesz",     label:"zenész",      skin:"#f4cfa8", hair:"#17130f", shirt:"#222222", pants:"#111111", fav:["froccs","palinka"]},
+  {id:"nyugdijas",  label:"nyugdíjas",   skin:"#eec39b", hair:"#cfcfcf", shirt:"#6b7a5e", pants:"#5a4a3a", fav:["froccs","kave"]},
+  {id:"diak",       label:"diák",        skin:"#f6d2ac", hair:"#8a5a2b", shirt:"#2e7d6b", pants:"#274156", fav:["sor","udito"]},
+  {id:"drukker",    label:"focidrukker", skin:"#e8b088", hair:"#3a2a1a", shirt:"#b03030", pants:"#22284a", fav:["sor"]},
+  {id:"pincerno",   label:"pincérnő",    skin:"#f8d7b8", hair:"#a33b1f", shirt:"#ffffff", pants:"#7a1f2b", fav:["kave","udito"]},
+  {id:"turista",    label:"turista",     skin:"#eec39b", hair:"#d9b45b", shirt:"#3a86c9", pants:"#c9b48a", fav:["sor","udito"]},
+  {id:"horgasz",    label:"horgász",     skin:"#d99e6b", hair:"#4a3a28", shirt:"#4a6b3a", pants:"#3a4a2e", fav:["sor","palinka"]},
+  {id:"sofor",      label:"sofőr",       skin:"#e8b088", hair:"#241a12", shirt:"#44546b", pants:"#2b2b33", fav:["kave","udito"]}
+];
+var NAMES = ["Laci","Pista","Jóska","Feri","Sanyi","Géza","Béla","Zoli","Karcsi","Imre","Tibi","Öcsi",
+  "Marika","Erzsi","Jutka","Kata","Ági","Zsuzsa","Ica","Piri","Rózsi","Magdi","Éva","Anikó",
+  "Dani","Máté","Bence","Levi","Norbi","Ádám","Gergő","Tamás","Viktor","Csaba","Attila","Róbert",
+  "Hans","Klaus","Pierre","John","Marco","Stefan","Olga","Natasa"];
+var SURNAMES = ["Kovács","Nagy","Tóth","Szabó","Horváth","Kiss","Molnár","Varga","Balogh","Farkas","Papp","Takács"];
+
+var LINES = {
+  foci:["Láttad a meccset tegnap?","Ez a bíró vak volt, mondom!","Góóól! Na, ez az!","A Fradi megint nyert!",
+        "Ilyen tizenegyest nem adnak meg...","A kapus ma mindent fogott.","Jövő héten derbi, ott leszünk!"],
+  munka:["Hétfőn megint korán kelek.","A főnök ma is túlórát kért.","Végre péntek, megérdemeljük.","A műszak ma hosszú volt.",
+         "Holnap megint meló, de ma pihenünk.","Kaptam egy kis bónuszt, erre iszunk!"],
+  ido:["Micsoda eső volt ma!","Holnapra napsütést mondanak.","Ilyen hidegben jól esik egy fröccs.","A Balaton már melegszik.",
+       "Szél van, de legalább nem esik.","Nyáron itt a legjobb a teraszon."],
+  vicc:["Hallottad a legújabb viccet?","Hahaha, ez jó volt!","Na, ezt meséld el még egyszer!","A csapos is nevet rajta!",
+        "Ez a poén aranyat ér.","Komolyan mondom, sírtam a nevetéstől."],
+  vita:["Én ezt teljesen máshogy látom!","Na ne már, ez nem így van!","Hagyd már, inkább igyunk egyet.","Ebben sosem fogunk egyetérteni.",
+        "Jó, jó, te nyertél. Egy kör?","Nyugi, barátok vagyunk!"],
+  enek:["♪ Hej, halászok, halászok... ♪","♪ Szép a rózsám, nincs hibája... ♪","♪ Egy kis malac, röf-röf-röf... ♪",
+        "♪ Az a szép, az a szép... ♪","Énekeljünk még egyet!","♪ Kislány, kislány... ♪"],
+  rendeles:["Csapos, egy sört kérnék!","Egy fröccsöt, legyen szíves!","Még egy kört mindenkinek!","Egy pálinkát az egészségre!",
+            "Egy kávét kérnék, hosszú volt a nap.","Egy üdítőt, ma vezetek."],
+  koszones:["Sziasztok, megjöttem!","Jó estét mindenkinek!","Na, ki hiányzott már?","Szervusztok, törzshelyem!"],
+  bucsu:["Na, én megyek, sziasztok!","Holnap ugyanitt!","Köszönöm a kiszolgálást!","Jó éjszakát mindenkinek!"],
+  altalanos:["Ez a hely a legjobb a környéken.","A sör itt mindig hideg.","Milyen jó a hangulat ma!","Emlékszel a régi időkre?",
+             "A zenegép megint a kedvencemet játssza.","Itt mindenki ismer mindenkit."]
+};
+
+/* ================= Beállítások / mentés ================= */
+var LS_SETTINGS="giraffePub.settings.v1", LS_STATE="giraffePub.state.v1", LS_FAV="giraffePub.radioFav.v1";
+var settings = {
+  profile:"medium", autoQuality:true, showFps:false, overscan:0, uiScale:100,
+  contrast:"normal", bigCaptions:false, projectorCaption:true,
+  sfx:true, sfxVol:60, station:0, radioVol:70,
+  versionUrl:"", checkOnStart:false
+};
+var favorites = [];
+function loadJSON(key, fallback){
+  try{ var raw=localStorage.getItem(key); return raw?JSON.parse(raw):fallback; }catch(e){ return fallback; }
+}
+function saveJSON(key, val){ try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){} }
+(function initSettings(){
+  var s=loadJSON(LS_SETTINGS,null); if(s){ for(var k in settings){ if(k in s) settings[k]=s[k]; } }
+  favorites=loadJSON(LS_FAV,[]);
+})();
+function saveSettings(){ saveJSON(LS_SETTINGS, settings); }
+
+/* ================= Állapot ================= */
+var saved = loadJSON(LS_STATE, null);
+var state = {
+  day: saved&&saved.day?saved.day:1,
+  money: saved&&saved.money?saved.money:0,
+  todayMoney: 0,
+  minutes: 17*60,
+  paused:false, projector:false,
+  mood:60, guests:[], particles:[],
+  tvMatch:false, tvScore:[0,0], tvMinute:0,
+  birthdayGuest:null, musician:null,
+  followGuest:null, eventFocus:null, eventFocusUntil:0
+};
+var quality = {level:0, shadows:true, particles:true, bgAnim:true, renderScale:1, animStep:1};
+var cam = {x:0,y:0,zoom:1, tx:0,ty:0,tzoom:1};
+var WORLD = {w:1280,h:720};
+var nextGuestId=1, spawnTimer=2, saveTimer=20, eventTimer=45;
+
+var TABLES=[
+  {x:250,y:520,r:52},{x:470,y:560,r:52},{x:700,y:530,r:56},
+  {x:930,y:560,r:52},{x:1110,y:500,r:48},{x:360,y:650,r:48},{x:820,y:660,r:50}
+];
+var SEATS=[];
+TABLES.forEach(function(t,ti){
+  for(var i=0;i<4;i++){
+    var a=(i/4)*Math.PI*2 + 0.4;
+    SEATS.push({x:t.x+Math.cos(a)*(t.r+26), y:t.y+Math.sin(a)*(t.r*0.55+20),
+      table:ti, takenBy:null, face:(Math.cos(a)>0?-1:1)});
+  }
+});
+for(var si=0;si<6;si++){ SEATS.push({x:300+si*95,y:392,table:-1,takenBy:null,face:1,bar:true}); }
+/* Állóhelyek, hogy a High (60) és Ultra (100) profil is elérhető legyen */
+for(var sti=0;sti<70;sti++){
+  SEATS.push({x:150+(sti%11)*102+((sti*37)%23), y:452+Math.floor(sti/11)*44,
+    table:-2, takenBy:null, face:(sti%2?1:-1), standing:true});
+}
+var DOOR={x:90,y:470}, BAR={x:240,y:300,w:640,h:70};
+
+function phaseOf(min){
+  if(min<12*60) return "Nyitás / délelőtt";
+  if(min<17*60) return "Délután";
+  if(min<22*60) return "Este";
+  return "Zárás előtt";
+}
+function fmtClock(min){
+  var h=Math.floor(min/60)%24, m=Math.floor(min%60);
+  return (h<10?"0":"")+h+":"+(m<10?"0":"")+m;
+}
+function fmtMoney(v){ return Math.round(v).toLocaleString("hu-HU")+" Ft"; }
+
+/* ================= Hanghatások (WebAudio, generált) ================= */
+var audioCtx=null, murmurGain=null;
+function ensureAudio(){
+  if(audioCtx) { if(audioCtx.state==="suspended") audioCtx.resume(); return; }
+  var AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+  audioCtx=new AC();
+  var len=audioCtx.sampleRate*2, buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate);
+  var d=buf.getChannelData(0), last=0;
+  for(var i=0;i<len;i++){ var w=Math.random()*2-1; last=(last+0.02*w)/1.02; d[i]=last*3.2; }
+  var src=audioCtx.createBufferSource(); src.buffer=buf; src.loop=true;
+  var filt=audioCtx.createBiquadFilter(); filt.type="lowpass"; filt.frequency.value=420;
+  murmurGain=audioCtx.createGain(); murmurGain.gain.value=0;
+  src.connect(filt); filt.connect(murmurGain); murmurGain.connect(audioCtx.destination); src.start();
+}
+function sfxGain(){ return settings.sfx ? (settings.sfxVol/100)*0.5 : 0; }
+function tone(freq,dur,type,vol,slideTo){
+  if(!audioCtx||!settings.sfx) return;
+  var t=audioCtx.currentTime, o=audioCtx.createOscillator(), g=audioCtx.createGain();
+  o.type=type||"sine"; o.frequency.setValueAtTime(freq,t);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+  g.gain.setValueAtTime(vol*sfxGain(),t);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t+dur+0.02);
+}
+function noiseBurst(dur,freq,vol){
+  if(!audioCtx||!settings.sfx) return;
+  var t=audioCtx.currentTime, len=Math.floor(audioCtx.sampleRate*dur);
+  var buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate), d=buf.getChannelData(0);
+  for(var i=0;i<len;i++) d[i]=(Math.random()*2-1)*(1-i/len);
+  var src=audioCtx.createBufferSource(); src.buffer=buf;
+  var f=audioCtx.createBiquadFilter(); f.type="bandpass"; f.frequency.value=freq; f.Q.value=6;
+  var g=audioCtx.createGain(); g.gain.value=vol*sfxGain();
+  src.connect(f); f.connect(g); g.connect(audioCtx.destination); src.start(t);
+}
+var SFX={
+  clink:function(){ tone(rand(2400,3400),0.18,"sine",0.25); tone(rand(3600,4600),0.12,"sine",0.12); },
+  bell:function(){ tone(1568,0.5,"sine",0.3); tone(2093,0.4,"sine",0.18); },
+  cash:function(){ noiseBurst(0.08,3000,0.3); setTimeout(function(){tone(1568,0.35,"triangle",0.3);},90); },
+  laugh:function(){ for(var i=0;i<4;i++){ (function(k){ setTimeout(function(){ noiseBurst(0.09,900+k*160,0.22); },k*130); })(i); } },
+  cheer:function(){ noiseBurst(0.7,1100,0.4); tone(523,0.4,"triangle",0.15); tone(659,0.4,"triangle",0.15); tone(784,0.55,"triangle",0.18); },
+  pour:function(){ noiseBurst(0.5,700,0.12); }
+};
+
+/* ================= Netrádió ================= */
+var radioAudio=null, radioPlaying=false, nowPlayingText="";
+function nativeRadio(){ return (typeof window!=="undefined" && window.AndroidRadio) ? window.AndroidRadio : null; }
+window.onNativeRadioMetadata=function(title){
+  nowPlayingText=title||""; updateRadioUI();
+};
+function radioPlay(){
+  ensureAudio();
+  var st=STATIONS[settings.station], nr=nativeRadio();
+  if(nr && nr.play){ window.AndroidRadio.play(st.url, st.name);
+    if(window.AndroidRadio.setVolume) window.AndroidRadio.setVolume(settings.radioVol/100); }
+  else{
+    if(!radioAudio){ radioAudio=new Audio(); radioAudio.preload="none"; }
+    if(radioAudio.src!==st.url) radioAudio.src=st.url;
+    radioAudio.volume=settings.radioVol/100;
+    var p=radioAudio.play(); if(p&&p.catch) p.catch(function(){ toast("A rádió nem indult el – ellenőrizd a stream URL-t / kapcsolatot."); radioPlaying=false; updateRadioUI(); });
+  }
+  radioPlaying=true; updateRadioUI();
+}
+function radioPause(){
+  var nr=nativeRadio();
+  if(nr && nr.pause) window.AndroidRadio.pause();
+  else if(radioAudio) radioAudio.pause();
+  radioPlaying=false; updateRadioUI();
+}
+function setStation(idx, autoplay){
+  settings.station=((idx%STATIONS.length)+STATIONS.length)%STATIONS.length;
+  nowPlayingText=""; saveSettings();
+  if(autoplay||radioPlaying) radioPlay(); else updateRadioUI();
+  toast("📻 "+STATIONS[settings.station].name);
+}
+function updateRadioUI(){
+  var st=STATIONS[settings.station];
+  $("stationName").textContent=st.name;
+  $("nowPlaying").textContent=nowPlayingText?("♪ "+nowPlayingText):"";
+  $("btnPlayPause").textContent=radioPlaying?"⏸ Rádió":"▶ Rádió";
+  $("btnFav").textContent=favorites.indexOf(st.name)>=0?"★":"☆";
+  $("btnFav").classList.toggle("active", favorites.indexOf(st.name)>=0);
+  $("projectorCaption").textContent=radioPlaying?(st.name+(nowPlayingText?" – ♪ "+nowPlayingText:"")):"";
+  var sel=$("setStation"); if(sel) sel.value=String(settings.station);
+}
+
+/* ================= Vendégek ================= */
+function makeGuest(forceType){
+  var type=forceType||pick(TYPES);
+  return {
+    id:nextGuestId++, name:pick(NAMES)+" "+pick(SURNAMES), type:type,
+    x:DOOR.x, y:DOOR.y, tx:DOOR.x, ty:DOOR.y, face:1, walkPhase:rand(0,6),
+    state:"entering", seat:null, mood:rand(45,85), thirst:rand(55,95),
+    wallet:randi(2500,16000), spent:0, favDrink:pick(type.fav), drink:null, drinkLevel:0,
+    pendingDrink:null, bubble:"", bubbleUntil:0, bubblePriority:0, bubbleSeq:0, bubbleX:null, bubbleY:null, timer:rand(1,3), rounds:0, maxRounds:randi(1,4),
+    scale:rand(0.92,1.08), hat:Math.random()<0.25, glasses:Math.random()<0.2,
+    singing:false, arguing:0, arrivedAt:state.minutes
+  };
+}
+/* ===== Szövegbuborék-kezelés: prioritás + várósor =====
+   Egyszerre csak korlátozott számú buborék látszik (profil/nézet szerint 4-8),
+   a többi beszéd várósorba kerül. Eseményhez kötött és kamerához közeli
+   karakterek beszéde előnyt élvez. A buborékok elrendezése (ütközésmentes
+   oszlopos rendezés) a layoutBubbles() függvényben történik minden frame-ben. */
+var bubbleQueue=[], bubbleSeqCounter=0;
+function maxVisibleBubbles(){
+  var byProfile={ultraLow:4,low:5,medium:6,high:7,ultra:8};
+  var cap=byProfile[settings.profile]||6;
+  if(state.projector) cap=Math.min(cap,6);          /* nagy buborékok projektoron */
+  else if(settings.bigCaptions) cap=Math.min(cap,5);
+  if(typeof view!=="undefined"&&view.w&&view.w<640) cap=Math.min(cap,4);
+  return clamp(cap,4,8);
+}
+function bubblePriorityOf(g,text,explicit){
+  if(explicit) return explicit;
+  if(g===state.birthdayGuest||g===state.musician) return 3;
+  if(/GÓÓÓL|születésnap|Hát ezt nézzétek|Ilyet még nem láttam/.test(text)) return 3;
+  if(g.singing||g.arguing>0) return 2;
+  return 1;
+}
+function activeBubbleGuests(now){
+  return state.guests.filter(function(g){ return g.bubble&&now<g.bubbleUntil; });
+}
+function bubbleDistanceScore(g){
+  var cx=WORLD.w/2+cam.x, cy=WORLD.h/2+cam.y;
+  var d=Math.hypot(g.x-cx,g.y-cy);
+  if(state.eventFocus&&performance.now()<state.eventFocusUntil)
+    d=Math.min(d,Math.hypot(g.x-state.eventFocus.x,g.y-state.eventFocus.y)*0.7);
+  if(state.followGuest===g) d*=0.4;
+  return d;
+}
+function showBubble(g,text,secs,priority,now){
+  g.bubble=text; g.bubblePriority=priority; g.bubbleSeq=++bubbleSeqCounter;
+  g.bubbleUntil=now+(secs||3.4)*1000; g.bubbleX=null; g.bubbleY=null;
+}
+function say(g,text,secs,priority){
+  if(!g||!text) return;
+  var now=performance.now();
+  priority=bubblePriorityOf(g,text,priority);
+  /* Ugyanaz a karakter: az új mondat felülírja a régit, nem foglal új helyet. */
+  if(g.bubble&&now<g.bubbleUntil){ showBubble(g,text,secs,priority,now); return; }
+  var active=activeBubbleGuests(now);
+  if(active.length<maxVisibleBubbles()){ showBubble(g,text,secs,priority,now); return; }
+  /* Tele a képernyő: magas prioritású beszéd lerövidíti a leggyengébbet. */
+  if(priority>=3){
+    var weakest=active.slice().sort(function(a,b){
+      return (a.bubblePriority-b.bubblePriority)||(bubbleDistanceScore(b)-bubbleDistanceScore(a));
+    })[0];
+    if(weakest&&weakest.bubblePriority<priority)
+      weakest.bubbleUntil=Math.min(weakest.bubbleUntil,now+700);
+  }
+  bubbleQueue=bubbleQueue.filter(function(q){ return q.guest!==g; });
+  bubbleQueue.push({guest:g,text:text,secs:secs||3.4,priority:priority,
+    seq:++bubbleSeqCounter,queuedAt:now});
+  if(bubbleQueue.length>24){
+    bubbleQueue.sort(function(a,b){ return (a.priority-b.priority)||(a.seq-b.seq); });
+    bubbleQueue=bubbleQueue.slice(bubbleQueue.length-24);
+  }
+}
+function updateBubbleQueue(now){
+  now=now||performance.now();
+  /* Lejárt / eltávozott vendégek beszéde kikerül a sorból (max ~9 mp várakozás). */
+  bubbleQueue=bubbleQueue.filter(function(q){
+    return state.guests.indexOf(q.guest)>=0&&q.guest.state!=="gone"&&now-q.queuedAt<9000;
+  });
+  var free=maxVisibleBubbles()-activeBubbleGuests(now).length;
+  if(free<=0||!bubbleQueue.length) return;
+  bubbleQueue.sort(function(a,b){
+    return (b.priority-a.priority)||
+      (bubbleDistanceScore(a.guest)-bubbleDistanceScore(b.guest))||(a.seq-b.seq);
+  });
+  while(free>0&&bubbleQueue.length){
+    var q=bubbleQueue.shift();
+    if(q.guest.bubble&&now<q.guest.bubbleUntil) continue;
+    showBubble(q.guest,q.text,q.secs,q.priority,now);
+    free--;
+  }
+}
+function freeSeat(){
+  var seated=SEATS.filter(function(s){return !s.takenBy&&!s.standing;});
+  if(seated.length) return pick(seated);
+  var free=SEATS.filter(function(s){return !s.takenBy;});
+  return free.length?pick(free):null;
+}
+function spawnGuest(forceType){
+  var max=PROFILES[settings.profile].maxGuests;
+  if(state.guests.length>=max) return null;
+  var seat=freeSeat(); if(!seat) return null;
+  var g=makeGuest(forceType);
+  g.seat=seat; seat.takenBy=g.id; g.standing=!!seat.standing;
+  g.tx=seat.x; g.ty=seat.y; g.state="toSeat";
+  state.guests.push(g);
+  SFX.bell();
+  if(Math.random()<0.6) say(g,pick(LINES.koszones));
+  return g;
+}
+var bartender={x:560,y:278,tx:560,face:1,walkPhase:0,serving:null,serveTimer:0,pouring:false};
+var orderQueue=[];
+
+function guestOrder(g){
+  var drink=DRINKS.filter(function(d){return d.id===g.favDrink;})[0]||DRINKS[0];
+  if(Math.random()<0.3) drink=pick(DRINKS);
+  g.pendingDrink=drink; g.state="waiting";
+  say(g,pick(LINES.rendeles),3);
+  orderQueue.push(g);
+}
+function updateBartender(dt){
+  if(!bartender.serving && orderQueue.length){
+    bartender.serving=orderQueue.shift();
+    bartender.serveTimer=0; bartender.pouring=false;
+  }
+  var targetX=560;
+  if(bartender.serving){
+    var g=bartender.serving;
+    targetX=clamp(g.x, BAR.x+40, BAR.x+BAR.w-40);
+    bartender.serveTimer+=dt;
+    if(Math.abs(bartender.x-targetX)<14 && !bartender.pouring){
+      bartender.pouring=true; SFX.pour();
+    }
+    if(bartender.pouring && bartender.serveTimer>1.6){
+      if(state.guests.indexOf(g)>=0 && g.pendingDrink){
+        g.drink=g.pendingDrink; g.drinkLevel=1; g.state="drinking";
+        g.timer=rand(14,30); g.rounds++;
+        g.spent+=g.drink.price; g.wallet-=g.drink.price;
+        state.money+=g.drink.price; state.todayMoney+=g.drink.price;
+        g.thirst=clamp(g.thirst-45,0,100); g.mood=clamp(g.mood+8,0,100);
+        SFX.clink();
+        if(Math.random()<0.4) say(g,"Köszönöm! Egészségünkre! 🍻");
+        burst(g.x,g.y-70,"#ffd76a",6);
+      }
+      bartender.serving=null; bartender.pouring=false;
+    }
+  }
+  var dx=targetX-bartender.x;
+  if(Math.abs(dx)>4){
+    bartender.face=dx>0?1:-1;
+    bartender.x+=clamp(dx,-140*dt,140*dt);
+    bartender.walkPhase+=dt*9;
+  }
+}
+function burst(x,y,color,n){
+  if(!quality.particles||reducedMotion) return;
+  for(var i=0;i<n;i++) state.particles.push({x:x,y:y,vx:rand(-40,40),vy:rand(-70,-15),life:rand(.5,1.1),color:color,r:rand(2,4.5)});
+}
+function neighborsOf(g){
+  return state.guests.filter(function(o){
+    return o!==g && (o.state==="drinking"||o.state==="talking") &&
+      Math.hypot(o.x-g.x,o.y-g.y)<190;
+  });
+}
+function socialize(g){
+  var near=neighborsOf(g);
+  var roll=Math.random();
+  if(state.tvMatch && Math.random()<0.35){ say(g,pick(LINES.foci)); g.mood=clamp(g.mood+3,0,100); return; }
+  if(g.singing || (state.musician && Math.random()<0.3)){
+    say(g,pick(LINES.enek),4,2); g.mood=clamp(g.mood+6,0,100); return;
+  }
+  if(roll<0.16){
+    say(g,pick(LINES.vita)); g.arguing=3;
+    if(near.length){ var o=pick(near); say(o,pick(LINES.vita)); o.arguing=3; o.mood=clamp(o.mood-4,0,100); }
+    g.mood=clamp(g.mood-3,0,100); return;
+  }
+  if(roll<0.34){ say(g,pick(LINES.vicc)); SFX.laugh();
+    near.forEach(function(o){ o.mood=clamp(o.mood+5,0,100); if(Math.random()<0.5) say(o,"😂 Hahaha!"); });
+    g.mood=clamp(g.mood+6,0,100); return;
+  }
+  var topic=pick(["foci","munka","ido","altalanos","altalanos"]);
+  say(g,pick(LINES[topic]));
+  if(near.length && Math.random()<0.55){
+    var o2=pick(near);
+    setTimeout(function(){ if(state.guests.indexOf(o2)>=0) say(o2,pick(LINES[topic])); }, rand(1400,2400));
+  }
+  g.mood=clamp(g.mood+2,0,100);
+}
+function leaveGuest(g,quiet){
+  if(g.seat){ g.seat.takenBy=null; g.seat=null; }
+  g.state="leaving"; g.tx=DOOR.x; g.ty=DOOR.y; g.drink=null;
+  if(!quiet){ say(g,pick(LINES.bucsu)); SFX.cash(); }
+  if(state.followGuest===g) state.followGuest=null;
+  if(state.birthdayGuest===g) state.birthdayGuest=null;
+  if(state.musician===g) state.musician=null;
+}
+function updateGuest(g,dt){
+  var speed=95;
+  if(g.state==="toSeat"||g.state==="leaving"||g.state==="entering"){
+    var dx=g.tx-g.x, dy=g.ty-g.y, dist=Math.hypot(dx,dy);
+    if(dist<6){
+      if(g.state==="leaving"){ g.state="gone"; }
+      else { g.state="ordering"; g.timer=rand(0.6,2.2); if(g.seat) g.face=g.seat.face; }
+    }else{
+      g.face=dx>=0?1:-1;
+      g.x+=dx/dist*speed*dt; g.y+=dy/dist*speed*dt;
+      g.walkPhase+=dt*10;
+    }
+    return;
+  }
+  g.thirst=clamp(g.thirst+dt*0.55,0,100);
+  g.timer-=dt;
+  if(g.arguing>0) g.arguing-=dt;
+  if(g.state==="ordering" && g.timer<=0){ guestOrder(g); }
+  else if(g.state==="drinking"){
+    g.drinkLevel=clamp(g.drinkLevel-dt/22,0,1);
+    if(Math.random()<dt*0.10) socialize(g);
+    if(g.timer<=0 || g.drinkLevel<=0){
+      g.drink=null;
+      var closing=state.minutes>=23*60+30;
+      if(!closing && g.rounds<g.maxRounds && g.wallet>1200 && g.thirst>28){
+        g.state="ordering"; g.timer=rand(2,7);
+      }else{
+        if(Math.random()<0.5) say(g,"Fizetek, köszönöm! 💰");
+        leaveGuest(g);
+      }
+    }
+  }
+}
+function updateSim(dt){
+  state.minutes+=dt*2;
+  if(state.minutes>=24*60){
+    state.minutes=10*60; state.day++; state.todayMoney=0;
+    toast("🌅 Új nap: "+state.day+". nap – nyitás!");
+    state.guests.slice().forEach(function(g){ leaveGuest(g,true); });
+    saveState();
+  }
+  var closing=state.minutes>=23*60+30;
+  spawnTimer-=dt;
+  if(spawnTimer<=0){
+    spawnTimer=rand(2.5,7);
+    var hour=state.minutes/60;
+    var rush=(hour>=17&&hour<22)?0.92:(hour>=12&&hour<17)?0.6:0.35;
+    if(!closing && Math.random()<rush) spawnGuest();
+  }
+  updateBartender(dt);
+  for(var i=state.guests.length-1;i>=0;i--){
+    var g=state.guests[i];
+    updateGuest(g,dt);
+    if(g.state==="gone") state.guests.splice(i,1);
+  }
+  if(state.guests.length){
+    var sum=0; state.guests.forEach(function(g){sum+=g.mood;});
+    var target=sum/state.guests.length + (state.tvMatch?4:0) + (state.musician?5:0) + (state.birthdayGuest?5:0);
+    state.mood+=(clamp(target,0,100)-state.mood)*Math.min(1,dt*0.4);
+  }else state.mood+=(50-state.mood)*Math.min(1,dt*0.2);
+  if(murmurGain) murmurGain.gain.value=settings.sfx?clamp(state.guests.length/40,0,1)*0.16*(settings.sfxVol/100):0;
+  if(state.tvMatch){
+    state.tvMinute+=dt*1.4;
+    if(Math.random()<dt*0.012){
+      var side=Math.random()<0.6?0:1; state.tvScore[side]++;
+      toast("⚽ GÓÓÓL! Állás: "+state.tvScore[0]+" – "+state.tvScore[1]);
+      SFX.cheer();
+      state.guests.forEach(function(g){
+        g.mood=clamp(g.mood+(side===0?12:-4),0,100);
+        if(Math.random()<0.6) say(g,side===0?"GÓÓÓL! 🎉":"Jaj, ne már... 😖",3.4,3);
+        burst(g.x,g.y-80,side===0?"#7ac74f":"#e2553a",5);
+      });
+      focusEvent(1010,210);
+    }
+    if(state.tvMinute>=90){ state.tvMatch=false; toast("⚽ Vége a meccsnek: "+state.tvScore[0]+" – "+state.tvScore[1]); }
+  }
+  eventTimer-=dt;
+  if(eventTimer<=0){
+    eventTimer=rand(70,150);
+    var r=Math.random();
+    if(r<0.33 && !state.tvMatch) startFootball();
+    else if(r<0.66 && !state.birthdayGuest) startBirthday();
+    else if(!state.musician) startMusician();
+  }
+  for(var p=state.particles.length-1;p>=0;p--){
+    var pt=state.particles[p];
+    pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; pt.vy+=90*dt; pt.life-=dt;
+    if(pt.life<=0) state.particles.splice(p,1);
+  }
+  saveTimer-=dt;
+  if(saveTimer<=0){ saveTimer=25; saveState(); }
+}
+function focusEvent(x,y){ state.eventFocus={x:x,y:y}; state.eventFocusUntil=performance.now()+6000; }
+function startFootball(){
+  state.tvMatch=true; state.tvScore=[0,0]; state.tvMinute=0;
+  toast("⚽ Focimeccs kezdődik a tévén!"); SFX.cheer(); focusEvent(1010,210);
+}
+function startBirthday(){
+  var seated=state.guests.filter(function(g){return g.state==="drinking";});
+  var g=seated.length?pick(seated):spawnGuest();
+  if(!g) return;
+  state.birthdayGuest=g; g.mood=100;
+  say(g,"Ma van a születésnapom! 🎂",5,3);
+  state.guests.forEach(function(o){ if(o!==g){ o.mood=clamp(o.mood+8,0,100); if(Math.random()<0.5) say(o,"Boldog születésnapot! 🎉",3.4,2); }});
+  toast("🎂 Születésnap: "+g.name+"!"); SFX.cheer(); SFX.clink();
+  burst(g.x,g.y-90,"#ffb340",22); focusEvent(g.x,g.y-40);
+}
+function startMusician(){
+  var g=spawnGuest(TYPES.filter(function(t){return t.id==="zenesz";})[0]);
+  if(!g){ toast("🎸 A zenész ma nem fért be – tele a kocsma."); return; }
+  g.singing=true; state.musician=g; g.maxRounds=3;
+  toast("🎸 Zenész érkezett: "+g.name); focusEvent(g.x,g.y-40);
+  setTimeout(function(){ if(state.guests.indexOf(g)>=0) say(g,pick(LINES.enek),5,3); },3500);
+}
+function saveState(){
+  saveJSON(LS_STATE,{
+    day:state.day, money:Math.round(state.money),
+    guests:state.guests.slice(0,30).map(function(g){
+      return {name:g.name,type:g.type.id,mood:Math.round(g.mood),wallet:Math.round(g.wallet),spent:g.spent};
+    })
+  });
+}
+
+/* ================= Rajzolás (Canvas 2D vektor) ================= */
+var canvas=$("scene"), ctx=canvas.getContext("2d");
+var view={w:0,h:0,dpr:1,scale:1,ox:0,oy:0};
+function resize(){
+  var app=$("app"), r=app.getBoundingClientRect();
+  view.dpr=clamp(window.devicePixelRatio||1,1,2)*quality.renderScale;
+  view.w=Math.max(320,r.width); view.h=Math.max(240,r.height);
+  canvas.width=Math.round(view.w*view.dpr); canvas.height=Math.round(view.h*view.dpr);
+  view.scale=Math.min(view.w/WORLD.w, view.h/WORLD.h);
+  view.ox=(view.w-WORLD.w*view.scale)/2; view.oy=(view.h-WORLD.h*view.scale)/2;
+}
+window.addEventListener("resize",resize);
+function skyColors(){
+  var h=state.minutes/60;
+  if(h<12) return ["#a8d4f0","#e8f4ff"];
+  if(h<17) return ["#8ec9ee","#fdf3d8"];
+  if(h<20) return ["#e88a4a","#7a4a7a"];
+  return ["#101a3a","#2a3a6b"];
+}
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function drawPub(t){
+  var sky=skyColors(), evening=state.minutes>=17*60;
+  var wall=ctx.createLinearGradient(0,0,0,470);
+  wall.addColorStop(0,evening?"#5a3a22":"#7a5230"); wall.addColorStop(1,evening?"#3d2716":"#5f3f24");
+  ctx.fillStyle=wall; ctx.fillRect(0,0,WORLD.w,470);
+  ctx.fillStyle="rgba(0,0,0,.18)"; ctx.fillRect(0,430,WORLD.w,40);
+  var floor=ctx.createLinearGradient(0,470,0,WORLD.h);
+  floor.addColorStop(0,"#8a5f36"); floor.addColorStop(1,"#5f3d20");
+  ctx.fillStyle=floor; ctx.fillRect(0,470,WORLD.w,WORLD.h-470);
+  ctx.strokeStyle="rgba(0,0,0,.25)"; ctx.lineWidth=2;
+  for(var fx=0;fx<=WORLD.w;fx+=90){ ctx.beginPath(); ctx.moveTo(fx,470); ctx.lineTo(fx-40,WORLD.h); ctx.stroke(); }
+  for(var fy=505;fy<WORLD.h;fy+=42){ ctx.beginPath(); ctx.moveTo(0,fy); ctx.lineTo(WORLD.w,fy); ctx.stroke(); }
+  /* Ablak */
+  ctx.fillStyle="#3a2412"; rr(1030,80,190,190,8); ctx.fill();
+  var sg=ctx.createLinearGradient(0,90,0,260); sg.addColorStop(0,sky[0]); sg.addColorStop(1,sky[1]);
+  ctx.fillStyle=sg; rr(1042,92,166,166,5); ctx.fill();
+  if(state.minutes>=20*60){ ctx.fillStyle="#fff8d8"; ctx.beginPath(); ctx.arc(1170,125,17,0,7); ctx.fill();
+    ctx.fillStyle=sky[0]; ctx.beginPath(); ctx.arc(1180,118,15,0,7); ctx.fill(); }
+  else { ctx.fillStyle="#ffe98a"; ctx.beginPath(); ctx.arc(1085,130,22,0,7); ctx.fill(); }
+  ctx.strokeStyle="#3a2412"; ctx.lineWidth=7;
+  ctx.beginPath(); ctx.moveTo(1125,92); ctx.lineTo(1125,258); ctx.moveTo(1042,175); ctx.lineTo(1208,175); ctx.stroke();
+  /* Ajtó */
+  ctx.fillStyle="#2e1c0e"; rr(38,300,104,190,8); ctx.fill();
+  ctx.fillStyle="#6b4423"; rr(48,310,84,180,6); ctx.fill();
+  ctx.fillStyle=sky[0]; rr(62,326,56,64,4); ctx.fill();
+  ctx.fillStyle="#ffd76a"; ctx.beginPath(); ctx.arc(120,408,6,0,7); ctx.fill();
+  ctx.fillStyle="#fff6e6"; ctx.font="bold 17px system-ui"; ctx.textAlign="center";
+  ctx.fillText("NYITVA",90,288);
+  /* Faliképek */
+  [[180,110,"🦒"],[1010,320,"🍺"]].forEach(function(p){
+    ctx.fillStyle="#2e1c0e"; rr(p[0]-42,p[1]-42,84,84,6); ctx.fill();
+    ctx.fillStyle="#e8d9b8"; rr(p[0]-34,p[1]-34,68,68,4); ctx.fill();
+    ctx.font="44px system-ui"; ctx.fillText(p[2],p[0],p[1]+16);
+  });
+  /* Polc üvegekkel */
+  ctx.fillStyle="#3a2412"; ctx.fillRect(250,150,620,12); ctx.fillRect(250,215,620,12);
+  var bottleCols=["#7ac74f","#c23b2e","#3a86c9","#f2b233","#8a4ac9","#2e9e8a"];
+  for(var b=0;b<16;b++){
+    var bx=268+b*38, bh=34+((b*37)%18);
+    ctx.fillStyle=bottleCols[b%bottleCols.length];
+    rr(bx,150-bh,17,bh,4); ctx.fill(); ctx.fillRect(bx+5,150-bh-9,7,10);
+    ctx.fillStyle=bottleCols[(b+3)%bottleCols.length];
+    rr(bx+8,215-bh,15,bh,4); ctx.fill(); ctx.fillRect(bx+12,215-bh-8,6,9);
+  }
+  /* Tévé */
+  ctx.fillStyle="#111111"; rr(905,78,210,128,8); ctx.fill();
+  if(state.tvMatch){
+    var tg=ctx.createLinearGradient(0,86,0,198); tg.addColorStop(0,"#2e7d32"); tg.addColorStop(1,"#43a047");
+    ctx.fillStyle=tg; rr(913,86,194,112,5); ctx.fill();
+    ctx.strokeStyle="rgba(255,255,255,.8)"; ctx.lineWidth=2;
+    ctx.strokeRect(925,98,170,88); ctx.beginPath(); ctx.moveTo(1010,98); ctx.lineTo(1010,186); ctx.stroke();
+    ctx.beginPath(); ctx.arc(1010,142,20,0,7); ctx.stroke();
+    var px=1010+Math.sin(t*0.0016)*62, py=142+Math.cos(t*0.0023)*30;
+    ctx.fillStyle="#ffffff"; ctx.beginPath(); ctx.arc(px,py,5,0,7); ctx.fill();
+    ctx.fillStyle="rgba(0,0,0,.65)"; ctx.fillRect(913,86,194,26);
+    ctx.fillStyle="#ffffff"; ctx.font="bold 17px system-ui";
+    ctx.fillText("⚽ "+state.tvScore[0]+" – "+state.tvScore[1]+"   "+Math.floor(state.tvMinute)+"'",1010,105);
+  }else{
+    ctx.fillStyle="#1c2a3a"; rr(913,86,194,112,5); ctx.fill();
+    ctx.fillStyle="#9fc7e8"; ctx.font="bold 19px system-ui";
+    ctx.fillText("📺 GIRAFFE TV",1010,132);
+    ctx.font="15px system-ui"; ctx.fillText("meccs: gyorsmenü (OK)",1010,160);
+  }
+  /* Zenegép / rádió */
+  ctx.fillStyle="#7a1f2b"; rr(1152,330,96,150,44); ctx.fill();
+  ctx.fillStyle="#ffb340"; rr(1166,344,68,66,32); ctx.fill();
+  var glow=quality.bgAnim&&!reducedMotion?(0.55+0.35*Math.sin(t*0.004)):0.7;
+  ctx.fillStyle="rgba(255,240,180,"+glow+")"; ctx.beginPath(); ctx.arc(1200,378,20,0,7); ctx.fill();
+  ctx.fillStyle="#2b2b33"; rr(1170,424,60,40,6); ctx.fill();
+  ctx.fillStyle="#fff6e6"; ctx.font="bold 13px system-ui"; ctx.fillText("RÁDIÓ",1200,448);
+  /* Lámpák + hangulatvilágítás */
+  [300,560,820,1080].forEach(function(lx,i){
+    var flick=quality.bgAnim&&!reducedMotion?Math.sin(t*0.003+i*1.7)*3:0;
+    ctx.strokeStyle="#221407"; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.moveTo(lx,0); ctx.lineTo(lx,64+flick); ctx.stroke();
+    ctx.fillStyle="#2e4a3a"; ctx.beginPath();
+    ctx.moveTo(lx-34,96+flick); ctx.lineTo(lx+34,96+flick); ctx.lineTo(lx+14,62+flick); ctx.lineTo(lx-14,62+flick); ctx.closePath(); ctx.fill();
+    ctx.fillStyle="#ffe9a8"; ctx.beginPath(); ctx.arc(lx,100+flick,11,0,7); ctx.fill();
+    if(evening&&quality.shadows){
+      var lg=ctx.createRadialGradient(lx,110,10,lx,110,230);
+      lg.addColorStop(0,"rgba(255,190,90,.30)"); lg.addColorStop(1,"rgba(255,190,90,0)");
+      ctx.fillStyle=lg; ctx.beginPath(); ctx.arc(lx,110,230,0,7); ctx.fill();
+    }
+  });
+  /* Pult */
+  ctx.fillStyle="#4a2e16"; rr(BAR.x,BAR.y,BAR.w,BAR.h+58,8); ctx.fill();
+  ctx.fillStyle="#8a5a2b"; rr(BAR.x-14,BAR.y-16,BAR.w+28,30,8); ctx.fill();
+  ctx.fillStyle="rgba(255,255,255,.14)"; ctx.fillRect(BAR.x-14,BAR.y-16,BAR.w+28,7);
+  [420,500,580].forEach(function(tx){
+    ctx.fillStyle="#c9c9c9"; ctx.fillRect(tx,BAR.y-52,10,38);
+    ctx.fillStyle="#8a8a8a"; rr(tx-4,BAR.y-60,34,13,5); ctx.fill();
+    ctx.fillStyle="#b03030"; ctx.beginPath(); ctx.arc(tx+5,BAR.y-66,7,0,7); ctx.fill();
+  });
+  for(var m=0;m<7;m++) drawMug(300+m*86,BAR.y-26,0.9,DRINKS[0],1);
+  ctx.fillStyle="#ffd76a"; ctx.font="bold 34px system-ui";
+  ctx.shadowColor="rgba(0,0,0,.6)"; ctx.shadowBlur=6;
+  ctx.fillText("🦒 GIRAFFE PUB",560,64); ctx.shadowBlur=0;
+}
+function drawMug(x,y,s,drink,level){
+  ctx.save(); ctx.translate(x,y); ctx.scale(s,s);
+  ctx.fillStyle="rgba(220,235,245,.85)"; rr(-11,-24,22,26,4); ctx.fill();
+  if(level>0){ ctx.fillStyle=drink.color; var hh=20*level; ctx.fillRect(-9,-2-hh,18,hh); }
+  if(drink.foam&&level>0.4){ ctx.fillStyle="#fff8e6";
+    ctx.beginPath(); ctx.arc(-6,-24,6,0,7); ctx.arc(2,-27,7,0,7); ctx.arc(8,-23,5,0,7); ctx.fill(); }
+  ctx.strokeStyle="rgba(220,235,245,.9)"; ctx.lineWidth=4;
+  ctx.beginPath(); ctx.arc(15,-12,7,-1.2,1.2); ctx.stroke();
+  ctx.restore();
+}
+function drawTables(){
+  TABLES.forEach(function(tb,ti){
+    SEATS.filter(function(s){return s.table===ti;}).forEach(function(s){
+      ctx.fillStyle="#5a3a1e"; rr(s.x-17,s.y-8,34,16,5); ctx.fill();
+      ctx.fillStyle="#6b4423"; rr(s.x-17,s.y-30,34,24,5); ctx.fill();
+    });
+    if(quality.shadows){ ctx.fillStyle="rgba(0,0,0,.28)";
+      ctx.beginPath(); ctx.ellipse(tb.x,tb.y+26,tb.r+8,16,0,0,7); ctx.fill(); }
+    ctx.fillStyle="#7a4a21"; ctx.beginPath(); ctx.ellipse(tb.x,tb.y,tb.r,tb.r*0.42,0,0,7); ctx.fill();
+    ctx.fillStyle="#96602e"; ctx.beginPath(); ctx.ellipse(tb.x,tb.y-5,tb.r-4,(tb.r-4)*0.42,0,0,7); ctx.fill();
+    ctx.fillStyle="#4a2e16"; ctx.fillRect(tb.x-6,tb.y+8,12,34);
+  });
+  SEATS.filter(function(s){return s.bar;}).forEach(function(s){
+    ctx.fillStyle="#7a1f2b"; ctx.beginPath(); ctx.ellipse(s.x,s.y,21,10,0,0,7); ctx.fill();
+    ctx.fillStyle="#333333"; ctx.fillRect(s.x-3,s.y,6,34);
+  });
+}
+function drawCharacter(g,t){
+  var sitting=(g.state==="ordering"||g.state==="waiting"||g.state==="drinking")&&!g.standing;
+  var walking=(g.state==="toSeat"||g.state==="leaving");
+  var bob=walking&&!reducedMotion?Math.abs(Math.sin(g.walkPhase))*4:0;
+  var sway=sitting&&!reducedMotion?Math.sin(t*0.0016+g.id)*1.6:0;
+  var x=g.x+sway, y=g.y-bob, s=g.scale, f=g.face;
+  ctx.save(); ctx.translate(x,y); ctx.scale(f*s,s);
+  if(quality.shadows){ ctx.fillStyle="rgba(0,0,0,.3)";
+    ctx.beginPath(); ctx.ellipse(0,4,24,7,0,0,7); ctx.fill(); }
+  var legSwing=walking&&!reducedMotion?Math.sin(g.walkPhase)*13:0;
+  ctx.strokeStyle=g.type.pants; ctx.lineWidth=11; ctx.lineCap="round";
+  if(sitting){
+    ctx.beginPath(); ctx.moveTo(0,-34); ctx.lineTo(17,-30); ctx.lineTo(18,-4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-4,-34); ctx.lineTo(9,-27); ctx.lineTo(9,-3); ctx.stroke();
+  }else{
+    ctx.beginPath(); ctx.moveTo(0,-40); ctx.lineTo(legSwing,-2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,-40); ctx.lineTo(-legSwing,-2); ctx.stroke();
+  }
+  ctx.fillStyle="#241a12";
+  ctx.fillRect((sitting?12:legSwing-4),-7,15,7);
+  if(!sitting) ctx.fillRect(-legSwing-4,-7,15,7);
+  ctx.fillStyle=g.type.shirt; rr(-16,-86,32,50,11); ctx.fill();
+  ctx.fillStyle="rgba(0,0,0,.16)"; rr(-16,-52,32,9,4); ctx.fill();
+  ctx.strokeStyle=g.type.shirt; ctx.lineWidth=10;
+  var armSwing=walking&&!reducedMotion?Math.sin(g.walkPhase)*9:0;
+  ctx.beginPath(); ctx.moveTo(-12,-78); ctx.lineTo(-20+armSwing,-48); ctx.stroke();
+  var handX=24, handY=-50;
+  if(g.drink){ handX=25; handY=-62+Math.sin(t*0.002+g.id)*2; }
+  if(g.arguing>0){ handX=27; handY=-88+Math.sin(t*0.02+g.id)*6; }
+  if(g.singing){ handX=26; handY=-84+Math.sin(t*0.004+g.id)*7; }
+  ctx.beginPath(); ctx.moveTo(12,-78); ctx.lineTo(handX,handY); ctx.stroke();
+  ctx.fillStyle=g.type.skin; ctx.beginPath(); ctx.arc(handX,handY,6,0,7); ctx.fill();
+  ctx.beginPath(); ctx.arc(-20+armSwing,-48,6,0,7); ctx.fill();
+  ctx.fillStyle=g.type.skin; ctx.beginPath(); ctx.arc(0,-102,17,0,7); ctx.fill();
+  ctx.fillStyle=g.type.hair; ctx.beginPath(); ctx.arc(0,-108,17,Math.PI,0); ctx.fill();
+  ctx.fillRect(-17,-110,6,20);
+  if(g.hat){ ctx.fillStyle="#3a5a2e"; ctx.fillRect(-20,-118,40,6); rr(-13,-134,26,18,5); ctx.fill(); }
+  ctx.fillStyle="#241a12"; ctx.beginPath(); ctx.arc(7,-102,2.4,0,7); ctx.fill();
+  ctx.strokeStyle="#8a4a2b"; ctx.lineWidth=2.4; ctx.beginPath();
+  if(g.mood>=60) ctx.arc(6,-95,6,0.15,Math.PI-0.6);
+  else if(g.mood<35) ctx.arc(6,-88,6,Math.PI+0.5,Math.PI*2-0.5);
+  else { ctx.moveTo(2,-92); ctx.lineTo(11,-92); }
+  ctx.stroke();
+  if(g.glasses){ ctx.strokeStyle="#222222"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(7,-102,7,0,7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,-102); ctx.lineTo(-15,-104); ctx.stroke(); }
+  if(g.type.id==="pincerno"){ ctx.fillStyle="#ffffff"; rr(-11,-72,22,30,5); ctx.fill(); }
+  if(g.type.id==="drukker"){ ctx.fillStyle="#ffffff"; ctx.font="bold 13px system-ui"; ctx.textAlign="center"; ctx.fillText("⚽",0,-58); }
+  ctx.restore();
+  if(g.drink) drawMug(x+f*27*s, y-58*s, 0.95*s, g.drink, Math.max(0.15,g.drinkLevel));
+  if(g===state.birthdayGuest){ ctx.font="26px system-ui"; ctx.textAlign="center"; ctx.fillText("🎂",x,y-148*s); }
+  if(g===state.musician){ ctx.font="26px system-ui"; ctx.textAlign="center"; ctx.fillText("🎸",x+30*s,y-70*s); }
+}
+function drawBartender(t){
+  var servingX=bartender.serving?clamp(bartender.serving.x,BAR.x+40,BAR.x+BAR.w-40):560;
+  var fake={x:bartender.x,y:BAR.y+34,face:bartender.face,scale:1.04,walkPhase:bartender.walkPhase,
+    state:Math.abs(bartender.x-servingX)>6?"toSeat":"drinking",
+    type:{skin:"#f0c297",hair:"#2e2118",shirt:"#ffffff",pants:"#2b2b33",id:"csapos"},
+    mood:80,drink:bartender.pouring?DRINKS[0]:null,drinkLevel:0.9,arguing:0,singing:false,hat:false,glasses:false,id:0};
+  drawCharacter(fake,t);
+  ctx.fillStyle="#7a1f2b"; rr(bartender.x-15,BAR.y-38,30,34,5); ctx.fill();
+  ctx.font="15px system-ui"; ctx.textAlign="center"; ctx.fillStyle="#fff6e6";
+  ctx.fillText("🍺 Csapos",bartender.x,BAR.y-128);
+}
+function wrapText(text,maxW){
+  var words=text.split(" "), lines=[], line="";
+  words.forEach(function(w){
+    var test=line?line+" "+w:w;
+    if(ctx.measureText(test).width>maxW&&line){ lines.push(line); line=w; } else line=test;
+  });
+  if(line) lines.push(line);
+  return lines;
+}
+/* ===== Buborék-elrendezés: ütközésmentes, képernyőn belül =====
+   Minden frame-ben összegyűjtjük a látható buborékokat, kiszámítjuk a
+   téglalapjukat (szélesség a szövegből, magasság a sorokból), majd
+   prioritási sorrendben elhelyezzük őket: ütközéskor a buborék függőlegesen
+   (oszlopba rendezve) és szükség esetén vízszintesen eltolódik, de sosem
+   fedi a másikat és nem lóg ki a látható területről. A farka (pointer)
+   mindig a beszélő karakterre mutat. */
+function visibleWorldRect(){
+  var scale=(view.scale||1)*(cam.zoom||1);
+  if(!view.w||!view.h||!scale) return {x:0,y:0,w:WORLD.w,h:WORLD.h};
+  var w=view.w/scale, h=view.h/scale;
+  var x=WORLD.w/2+cam.x-w/2, y=WORLD.h/2+cam.y-h/2;
+  var x0=Math.max(0,x), y0=Math.max(0,y);
+  var x1=Math.min(WORLD.w,x+w), y1=Math.min(WORLD.h,y+h);
+  if(x1-x0<120||y1-y0<120) return {x:0,y:0,w:WORLD.w,h:WORLD.h};
+  /* HUD (felül) és rádiósáv (alul) alá se kerüljön buborék normál módban. */
+  if(!state.projector){
+    var topInset=Math.min(92,54/scale), botInset=Math.min(92,58/scale);
+    if(y1-y0>topInset+botInset+160){ y0+=topInset; y1-=botInset; }
+  }
+  return {x:x0,y:y0,w:x1-x0,h:y1-y0};
+}
+function measureBubble(g,big){
+  var fs=big?21:16;
+  ctx.font="600 "+fs+"px system-ui";
+  var lines=wrapText(g.bubble,big?300:220);
+  var w=0; lines.forEach(function(l){ w=Math.max(w,ctx.measureText(l).width); });
+  w=Math.ceil(w)+26;
+  var h=lines.length*(fs+5)+16;
+  return {guest:g,lines:lines,fs:fs,w:w,h:h,
+    ax:g.x, ay:g.y-134*(g.scale||1),
+    priority:g.bubblePriority||1, seq:g.bubbleSeq||0,
+    prevX:(typeof g.bubbleX==="number"?g.bubbleX:null),
+    prevY:(typeof g.bubbleY==="number"?g.bubbleY:null), x:0, y:0};
+}
+function rectsOverlap(a,b,pad){
+  return a.x<b.x+b.w+pad&&a.x+a.w+pad>b.x&&a.y<b.y+b.h+pad&&a.y+a.h+pad>b.y;
+}
+function layoutBubbles(items,bounds){
+  var pad=8, placed=[];
+  var minX=bounds.x+6, minY=bounds.y+6;
+  var maxX=bounds.x+bounds.w-6, maxY=bounds.y+bounds.h-6;
+  /* Magas prioritás és a kamera fókuszához közeli beszélő kap előbb helyet. */
+  var order=items.slice().sort(function(a,b){
+    return (b.priority-a.priority)||
+      (bubbleDistanceScore(a.guest)-bubbleDistanceScore(b.guest))||(a.seq-b.seq);
+  });
+  order.forEach(function(it){
+    var w=Math.min(it.w,Math.max(80,maxX-minX)), h=it.h;
+    it.w=w;
+    var desiredX=clamp(it.ax-w/2,minX,Math.max(minX,maxX-w));
+    var desiredY=clamp(it.ay-14-h,minY,Math.max(minY,maxY-h));
+    var xs=[desiredX,minX,Math.max(minX,maxX-w)], ys=[desiredY,minY,Math.max(minY,maxY-h)];
+    if(it.prevX!==null){ xs.push(it.prevX); ys.push(it.prevY); }
+    placed.forEach(function(p){
+      xs.push(p.x-w-pad,p.x+p.w+pad,p.x,p.x+p.w-w);
+      ys.push(p.y-h-pad,p.y+p.h+pad,p.y,p.y+p.h-h);
+    });
+    function uniq(vals,lo,hi){
+      var seen={}, out=[];
+      vals.forEach(function(v){
+        v=clamp(Math.round(v),lo,Math.max(lo,hi));
+        if(!seen[v]){ seen[v]=1; out.push(v); }
+      });
+      return out;
+    }
+    xs=uniq(xs,minX,maxX-w); ys=uniq(ys,minY,maxY-h);
+    var best=null;
+    function consider(x,y){
+      var cand={x:x,y:y,w:w,h:h};
+      for(var i=0;i<placed.length;i++) if(rectsOverlap(cand,placed[i],pad)) return;
+      var dx=x-desiredX, dy=y-desiredY;
+      var score=dx*dx*1.7+dy*dy;                       /* függőleges oszlop előnyben */
+      if(y>it.ay) score+=26000;                          /* lehetőleg a fej fölött */
+      if(it.prevX!==null) score+=(x-it.prevX)*(x-it.prevX)*0.35+(y-it.prevY)*(y-it.prevY)*0.35;
+      if(!best||score<best.score) best={x:x,y:y,score:score};
+    }
+    xs.forEach(function(x){ ys.forEach(function(y){ consider(x,y); }); });
+    if(!best){ /* finom rácsos tartalék: valahol biztosan van szabad hely */
+      for(var gy=minY;gy<=maxY-h&&!best;gy+=10)
+        for(var gx=minX;gx<=maxX-w;gx+=16) consider(gx,gy);
+    }
+    if(!best){ it.hidden=true; return; }  /* végső esetben inkább nem rajzoljuk, mint átfedjük */
+    it.x=best.x; it.y=best.y; it.hidden=false;
+    it.guest.bubbleX=best.x; it.guest.bubbleY=best.y;
+    placed.push(it);
+  });
+  return placed;
+}
+function drawBubbleItem(it){
+  var x=it.x, y=it.y, w=it.w, h=it.h, fs=it.fs;
+  /* Farok: a buborék karakterhez legközelebbi oldaláról a beszélő fejéhez. */
+  var cx=x+w/2, cy=y+h/2, base1, base2;
+  if(it.ay>=y+h-4){            /* buborék a fej fölött: farok lefelé */
+    var bx=clamp(it.ax,x+16,x+w-16);
+    base1=[bx-9,y+h-3]; base2=[bx+9,y+h-3];
+  }else if(it.ay<=y+4){        /* buborék a fej alatt: farok felfelé */
+    var tx=clamp(it.ax,x+16,x+w-16);
+    base1=[tx-9,y+3]; base2=[tx+9,y+3];
+  }else if(it.ax<cx){          /* buborék jobbra: farok balra */
+    var ly=clamp(it.ay,y+14,y+h-14);
+    base1=[x+3,ly-9]; base2=[x+3,ly+9];
+  }else{                       /* buborék balra: farok jobbra */
+    var ry=clamp(it.ay,y+14,y+h-14);
+    base1=[x+w-3,ry-9]; base2=[x+w-3,ry+9];
+  }
+  ctx.fillStyle="rgba(255,252,244,.97)";
+  ctx.beginPath(); ctx.moveTo(base1[0],base1[1]); ctx.lineTo(base2[0],base2[1]);
+  ctx.lineTo(it.ax,it.ay); ctx.closePath(); ctx.fill();
+  ctx.shadowColor="rgba(0,0,0,.35)"; ctx.shadowBlur=6; ctx.shadowOffsetY=2;
+  rr(x,y,w,h,12); ctx.fill();
+  ctx.shadowBlur=0; ctx.shadowOffsetY=0;
+  ctx.strokeStyle="rgba(90,58,28,.55)"; ctx.lineWidth=1.6; rr(x,y,w,h,12); ctx.stroke();
+  ctx.fillStyle="#2b1c0e"; ctx.textAlign="center";
+  ctx.font="600 "+fs+"px system-ui";
+  it.lines.forEach(function(l,i){ ctx.fillText(l,x+w/2,y+fs+6+i*(fs+5)); });
+}
+function drawBubbles(now){
+  updateBubbleQueue(now);
+  var big=state.projector||settings.bigCaptions;
+  var bounds=visibleWorldRect();
+  var items=activeBubbleGuests(now)
+    .filter(function(g){
+      return g.x>bounds.x-50&&g.x<bounds.x+bounds.w+50&&
+             g.y>bounds.y-40&&g.y<bounds.y+bounds.h+80;
+    })
+    .sort(function(a,b){
+      return ((b.bubblePriority||1)-(a.bubblePriority||1))||
+        (bubbleDistanceScore(a)-bubbleDistanceScore(b))||((a.bubbleSeq||0)-(b.bubbleSeq||0));
+    })
+    .slice(0,maxVisibleBubbles())
+    .map(function(g){ return measureBubble(g,big); });
+  layoutBubbles(items,bounds).forEach(drawBubbleItem);
+}
+/* Tesztelhetőség: a layout logika kívülről is ellenőrizhető. */
+window.GiraffePubBubbles={layoutBubbles:layoutBubbles,rectsOverlap:rectsOverlap,
+  maxVisibleBubbles:maxVisibleBubbles,measureBubble:measureBubble};
+function render(t){
+  ctx.setTransform(view.dpr,0,0,view.dpr,0,0);
+  ctx.fillStyle="#000000"; ctx.fillRect(0,0,view.w,view.h);
+  var k=reducedMotion?1:0.06;
+  cam.x+=(cam.tx-cam.x)*k; cam.y+=(cam.ty-cam.y)*k; cam.zoom+=(cam.tzoom-cam.zoom)*k;
+  ctx.translate(view.w/2,view.h/2);
+  ctx.scale(view.scale*cam.zoom,view.scale*cam.zoom);
+  ctx.translate(-WORLD.w/2-cam.x,-WORLD.h/2-cam.y);
+  drawPub(t);
+  drawBartender(t);
+  drawTables();
+  var sorted=state.guests.slice().sort(function(a,b){return a.y-b.y;});
+  sorted.forEach(function(g){ drawCharacter(g,t); });
+  state.particles.forEach(function(p){
+    ctx.globalAlpha=clamp(p.life,0,1); ctx.fillStyle=p.color;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7); ctx.fill(); ctx.globalAlpha=1;
+  });
+  drawBubbles(t);
+  if(state.minutes>=20*60){ ctx.fillStyle="rgba(10,8,30,.22)"; ctx.fillRect(0,0,WORLD.w,WORLD.h); }
+}
+
+/* ================= HUD / toast ================= */
+var toastTimer=null;
+function toast(msg,secs){
+  var el=$("toast"); el.textContent=msg; el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){ el.classList.remove("show"); },(secs||3.6)*1000);
+}
+function updateHUD(){
+  $("hudClock").textContent="🕐 "+fmtClock(state.minutes)+" · "+state.day+". nap";
+  $("hudPhase").textContent=phaseOf(state.minutes);
+  $("hudMoney").textContent="💰 "+fmtMoney(state.money)+" (ma: "+fmtMoney(state.todayMoney)+")";
+  $("hudMood").textContent=Math.round(state.mood);
+  $("moodBar").style.width=clamp(state.mood,0,100)+"%";
+  $("hudGuests").textContent="👥 "+state.guests.length+" / "+PROFILES[settings.profile].maxGuests+" vendég";
+}
+
+/* ================= Menük / fókusz ================= */
+var openPanelId=null;
+function openPanel(id){
+  closePanels();
+  openPanelId=id;
+  var el=$(id); el.classList.add("open");
+  var first=el.querySelector("button,select,input");
+  if(first) setTimeout(function(){ first.focus(); },30);
+}
+function closePanels(){
+  ["quickMenu","settingsPanel","charPanel"].forEach(function(id){ $(id).classList.remove("open"); });
+  openPanelId=null;
+}
+function focusables(){
+  if(!openPanelId) return [];
+  return Array.prototype.slice.call($(openPanelId).querySelectorAll("button,select,input"))
+    .filter(function(el){ return el.offsetParent!==null; });
+}
+function moveFocus(dir){
+  var list=focusables(); if(!list.length) return;
+  var idx=list.indexOf(document.activeElement);
+  idx=(idx+dir+list.length)%list.length;
+  list[idx].focus();
+}
+function quickAction(action){
+  closePanels();
+  if(action==="radio") setStation(settings.station+1,true);
+  else if(action==="event-football") startFootball();
+  else if(action==="event-birthday") startBirthday();
+  else if(action==="event-musician") startMusician();
+  else if(action==="projector") toggleProjector();
+  else if(action==="settings") openPanel("settingsPanel");
+  else if(action==="save"){ saveState(); saveSettings(); toast("💾 Mentve."); }
+}
+$("quickList").addEventListener("click",function(e){
+  var b=e.target.closest("button"); if(b){ ensureAudio(); quickAction(b.dataset.action); }
+});
+function showCharInfo(g){
+  if(!g) return;
+  $("charTitle").textContent=g.name+" · "+g.type.label;
+  var fav=DRINKS.filter(function(d){return d.id===g.favDrink;})[0];
+  $("charKv").innerHTML=
+    "<dt>Hangulat</dt><dd>"+Math.round(g.mood)+" / 100</dd>"+
+    "<dt>Szomjúság</dt><dd>"+Math.round(g.thirst)+" / 100</dd>"+
+    "<dt>Pénztárca</dt><dd>"+fmtMoney(g.wallet)+"</dd>"+
+    "<dt>Elköltött</dt><dd>"+fmtMoney(g.spent)+" ("+g.rounds+" kör)</dd>"+
+    "<dt>Kedvenc ital</dt><dd>"+(fav?fav.name:"–")+"</dd>"+
+    "<dt>Érkezett</dt><dd>"+fmtClock(g.arrivedAt)+"</dd>"+
+    "<dt>Állapot</dt><dd>"+({toSeat:"helyet keres",ordering:"rendel",waiting:"italra vár",drinking:"iszik és beszélget",leaving:"távozik"}[g.state]||g.state)+"</dd>";
+  $("btnFollow").onclick=function(){ state.followGuest=g; closePanels(); toast("🎥 Követés: "+g.name); };
+  openPanel("charPanel");
+}
+function togglePause(){
+  state.paused=!state.paused;
+  document.body.classList.toggle("paused",state.paused);
+  $("btnPause").textContent=state.paused?"▶":"⏸";
+  toast(state.paused?"⏸ Szünet":"▶ Folytatás");
+}
+function toggleProjector(){
+  state.projector=!state.projector;
+  document.body.classList.toggle("projector",state.projector);
+  document.body.classList.toggle("show-caption",state.projector&&settings.projectorCaption);
+  if(state.projector){
+    toast("🎬 PROJECTOR MODE – OK: gyorsmenü, Esc: kilépés",4.5);
+    if(document.documentElement.requestFullscreen && !document.fullscreenElement){
+      var p=document.documentElement.requestFullscreen(); if(p&&p.catch)p.catch(function(){});
+    }
+  }else{
+    cam.tx=0; cam.ty=0; cam.tzoom=1; state.followGuest=null;
+    if(document.exitFullscreen&&document.fullscreenElement) document.exitFullscreen();
+  }
+  updateRadioUI();
+}
+
+/* ================= Beállítások ================= */
+function applySettings(){
+  document.documentElement.style.setProperty("--overscan",settings.overscan+"px");
+  document.documentElement.style.setProperty("--ui-scale",settings.uiScale/100);
+  document.body.className=document.body.className.replace(/profile-\S+/g,"").trim();
+  document.body.classList.add("profile-"+settings.contrast);
+  document.body.classList.toggle("show-fps",settings.showFps);
+  document.body.classList.toggle("big-captions",settings.bigCaptions);
+  document.body.classList.toggle("projector",state.projector);
+  document.body.classList.toggle("show-caption",state.projector&&settings.projectorCaption);
+  document.body.classList.toggle("paused",state.paused);
+  $("setProfile").value=settings.profile;
+  $("setAutoQuality").checked=settings.autoQuality;
+  $("setShowFps").checked=settings.showFps;
+  $("setOverscan").value=settings.overscan; $("overscanVal").textContent=settings.overscan;
+  $("setUiScale").value=settings.uiScale; $("uiScaleVal").textContent=settings.uiScale+"%";
+  $("setContrast").value=settings.contrast;
+  $("setBigCaptions").checked=settings.bigCaptions;
+  $("setProjectorCaption").checked=settings.projectorCaption;
+  $("setSfx").checked=settings.sfx;
+  $("setSfxVol").value=settings.sfxVol;
+  $("volSlider").value=settings.radioVol;
+  $("setVersionUrl").value=settings.versionUrl||"";
+  $("setCheckOnStart").checked=settings.checkOnStart;
+  $("curVersion").textContent=APP_VERSION;
+  resize(); updateRadioUI(); updateHUD();
+}
+function bindSettings(){
+  var sel=$("setStation");
+  STATIONS.forEach(function(st,i){
+    var o=document.createElement("option"); o.value=String(i); o.textContent=st.name; sel.appendChild(o);
+  });
+  $("setProfile").addEventListener("change",function(e){ settings.profile=e.target.value; saveSettings(); updateHUD();
+    toast("Teljesítményprofil: "+PROFILES[settings.profile].label+" (max "+PROFILES[settings.profile].maxGuests+" vendég)"); });
+  $("setAutoQuality").addEventListener("change",function(e){ settings.autoQuality=e.target.checked; saveSettings(); });
+  $("setShowFps").addEventListener("change",function(e){ settings.showFps=e.target.checked; saveSettings(); applySettings(); });
+  $("setOverscan").addEventListener("input",function(e){ settings.overscan=+e.target.value; saveSettings(); applySettings(); });
+  $("setUiScale").addEventListener("input",function(e){ settings.uiScale=+e.target.value; saveSettings(); applySettings(); });
+  $("setContrast").addEventListener("change",function(e){ settings.contrast=e.target.value; saveSettings(); applySettings(); });
+  $("setBigCaptions").addEventListener("change",function(e){ settings.bigCaptions=e.target.checked; saveSettings(); applySettings(); });
+  $("setProjectorCaption").addEventListener("change",function(e){ settings.projectorCaption=e.target.checked; saveSettings(); applySettings(); });
+  $("setSfx").addEventListener("change",function(e){ settings.sfx=e.target.checked; saveSettings(); ensureAudio(); });
+  $("setSfxVol").addEventListener("input",function(e){ settings.sfxVol=+e.target.value; saveSettings(); });
+  sel.addEventListener("change",function(e){ setStation(+e.target.value,false); });
+  $("setVersionUrl").addEventListener("change",function(e){ settings.versionUrl=e.target.value.trim(); saveSettings(); });
+  $("setCheckOnStart").addEventListener("change",function(e){ settings.checkOnStart=e.target.checked; saveSettings(); });
+  $("btnCheckUpdate").addEventListener("click",function(){ checkUpdate(true); });
+  $("btnResetSave").addEventListener("click",function(){
+    try{ localStorage.removeItem(LS_STATE); }catch(e){}
+    state.money=0; state.todayMoney=0; state.day=1; updateHUD(); toast("🗑 Mentett állapot törölve.");
+  });
+  $("btnCloseSettings").addEventListener("click",closePanels);
+  $("btnCloseChar").addEventListener("click",closePanels);
+  ["quickMenu","settingsPanel","charPanel"].forEach(function(id){
+    $(id).addEventListener("click",function(e){ if(e.target===this) closePanels(); });
+  });
+}
+function checkUpdate(manual){
+  var url=settings.versionUrl;
+  if(!url){ if(manual) $("updateResult").innerHTML="Nincs megadva version.json URL. Jelenlegi verzió: <b>"+APP_VERSION+"</b>"; return; }
+  $("updateResult").textContent="Ellenőrzés…";
+  fetch(url,{cache:"no-store"}).then(function(r){
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    return r.json();
+  }).then(function(data){
+    var v=data.version||data.latestVersion||"?";
+    var log=data.changelog||data.notes||"";
+    var newer=String(v)!==APP_VERSION;
+    $("updateResult").innerHTML=(newer?"🆕 Új verzió elérhető: <b>"+String(v).replace(/</g,"&lt;")+"</b>":"✅ Naprakész: <b>"+APP_VERSION+"</b>")+
+      (log?"<br>"+String(log).replace(/</g,"&lt;"):"")+
+      (newer?"<br><span class='hint'>Androidon a frissítést a natív oldal végzi.</span>":"");
+    if(newer) toast("🆕 Új verzió: "+v);
+  }).catch(function(err){
+    $("updateResult").textContent="⚠ Nem sikerült ellenőrizni ("+err.message+"). Jelenlegi verzió: "+APP_VERSION;
+  });
+}
+
+/* ================= Bemenet ================= */
+var okDownAt=0, okLongFired=false;
+function nearestGuestToCenter(){
+  var cx=WORLD.w/2+cam.x, cy=WORLD.h/2+cam.y, best=null, bd=1e9;
+  state.guests.forEach(function(g){ var d=Math.hypot(g.x-cx,g.y-cy); if(d<bd){bd=d;best=g;} });
+  return best;
+}
+document.addEventListener("keydown",function(e){
+  ensureAudio();
+  var key=e.key;
+  if(key==="MediaPlayPause"||key==="MediaPlay"||key==="MediaPause"){ e.preventDefault(); togglePause(); return; }
+  if((key==="k"||key==="K")&&!openPanelId){ togglePause(); return; }
+  if(key==="m"||key==="M"||key==="ContextMenu"){ e.preventDefault();
+    if(openPanelId==="settingsPanel") closePanels(); else openPanel("settingsPanel"); return; }
+  if(key==="Escape"||key==="BrowserBack"||key==="GoBack"){
+    e.preventDefault();
+    if(openPanelId) closePanels();
+    else if(state.projector) toggleProjector();
+    return;
+  }
+  if(openPanelId){
+    if(key==="ArrowDown"||key==="ArrowRight"){ e.preventDefault(); moveFocus(1); }
+    else if(key==="ArrowUp"||key==="ArrowLeft"){ e.preventDefault(); moveFocus(-1); }
+    else if(key==="Enter"||key===" "){
+      var a=document.activeElement;
+      if(a&&a.tagName==="BUTTON"){ e.preventDefault(); a.click(); }
+    }
+    return;
+  }
+  if(key==="ArrowLeft"){ e.preventDefault(); setStation(settings.station-1,radioPlaying); }
+  else if(key==="ArrowRight"){ e.preventDefault(); setStation(settings.station+1,radioPlaying); }
+  else if(key==="ArrowUp"){ e.preventDefault(); cam.tzoom=clamp(cam.tzoom*1.15,0.7,2.6); }
+  else if(key==="ArrowDown"){ e.preventDefault(); cam.tzoom=clamp(cam.tzoom/1.15,0.7,2.6);
+    if(cam.tzoom<=1.01){ cam.tx=0; cam.ty=0; cam.tzoom=1; } }
+  else if(key==="Enter"||key===" "){
+    if(!e.repeat){ okDownAt=performance.now(); okLongFired=false;
+      setTimeout(function(){
+        if(okDownAt&&performance.now()-okDownAt>=650&&!openPanelId){
+          okLongFired=true; showCharInfo(state.followGuest||nearestGuestToCenter());
+        }
+      },680);
+    }
+  }
+  else if(key==="p"||key==="P"){ toggleProjector(); }
+  else if(key==="f"||key==="F"){ toggleFav(); }
+});
+document.addEventListener("keyup",function(e){
+  if((e.key==="Enter"||e.key===" ")&&okDownAt){
+    var held=performance.now()-okDownAt; okDownAt=0;
+    if(!okLongFired&&held<650&&!openPanelId) openPanel("quickMenu");
+  }
+});
+function toggleFav(){
+  var name=STATIONS[settings.station].name, i=favorites.indexOf(name);
+  if(i>=0) favorites.splice(i,1); else favorites.push(name);
+  saveJSON(LS_FAV,favorites); updateRadioUI();
+  toast(i>=0?"☆ Kedvenc eltávolítva: "+name:"★ Kedvenc: "+name);
+}
+var padPrev=[];
+function pollGamepad(){
+  if(!navigator.getGamepads) return;
+  var pads=navigator.getGamepads(), pad=null;
+  for(var i=0;i<pads.length;i++) if(pads[i]&&pads[i].connected){ pad=pads[i]; break; }
+  if(!pad) return;
+  var pressed=function(idx){ return pad.buttons[idx]&&pad.buttons[idx].pressed; };
+  var edge=function(idx){ var now=pressed(idx), was=padPrev[idx]; padPrev[idx]=now; return now&&!was; };
+  if(edge(14)){ if(openPanelId) moveFocus(-1); else setStation(settings.station-1,radioPlaying); }
+  if(edge(15)){ if(openPanelId) moveFocus(1); else setStation(settings.station+1,radioPlaying); }
+  if(edge(12)){ if(openPanelId) moveFocus(-1); else cam.tzoom=clamp(cam.tzoom*1.15,0.7,2.6); }
+  if(edge(13)){ if(openPanelId) moveFocus(1); else cam.tzoom=clamp(cam.tzoom/1.15,0.7,2.6); }
+  if(edge(0)){ ensureAudio();
+    if(openPanelId){ var a=document.activeElement; if(a&&a.tagName==="BUTTON") a.click(); }
+    else openPanel("quickMenu");
+  }
+  if(edge(1)){ if(openPanelId) closePanels(); else if(state.projector) toggleProjector(); }
+  if(edge(9)){ if(openPanelId==="settingsPanel") closePanels(); else openPanel("settingsPanel"); }
+  if(edge(3)) togglePause();
+  var ax=pad.axes[0]||0, ay=pad.axes[1]||0;
+  if(Math.abs(ax)>0.25||Math.abs(ay)>0.25){ cam.tx=clamp(cam.tx+ax*14,-420,420); cam.ty=clamp(cam.ty+ay*10,-240,240); }
+}
+
+/* Egér / érintés */
+var pointers={}, dragMoved=0, downAt=0, pinchDist=0;
+function screenToWorld(cx,cy){
+  var r=canvas.getBoundingClientRect();
+  var sx=cx-r.left, sy=cy-r.top;
+  return {x:(sx-view.w/2)/(view.scale*cam.zoom)+WORLD.w/2+cam.x,
+          y:(sy-view.h/2)/(view.scale*cam.zoom)+WORLD.h/2+cam.y};
+}
+canvas.addEventListener("pointerdown",function(e){
+  ensureAudio();
+  try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
+  pointers[e.pointerId]={x:e.clientX,y:e.clientY};
+  dragMoved=0; downAt=performance.now();
+  var ids=Object.keys(pointers);
+  if(ids.length===2){
+    var a=pointers[ids[0]], b=pointers[ids[1]];
+    pinchDist=Math.hypot(a.x-b.x,a.y-b.y);
+  }
+});
+canvas.addEventListener("pointermove",function(e){
+  if(!pointers[e.pointerId]) return;
+  var prev=pointers[e.pointerId];
+  var dx=e.clientX-prev.x, dy=e.clientY-prev.y;
+  pointers[e.pointerId]={x:e.clientX,y:e.clientY};
+  var ids=Object.keys(pointers);
+  if(ids.length===2){
+    var a=pointers[ids[0]], b=pointers[ids[1]];
+    var d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(pinchDist>0) cam.tzoom=clamp(cam.tzoom*(d/pinchDist),0.7,2.6);
+    pinchDist=d; dragMoved+=10; return;
+  }
+  dragMoved+=Math.abs(dx)+Math.abs(dy);
+  if(dragMoved>6){
+    cam.tx=clamp(cam.tx-dx/(view.scale*cam.zoom),-420,420);
+    cam.ty=clamp(cam.ty-dy/(view.scale*cam.zoom),-240,240);
+    state.followGuest=null;
+  }
+});
+function pointerEnd(e){
+  var wasTap=dragMoved<=6 && performance.now()-downAt<600;
+  delete pointers[e.pointerId];
+  if(wasTap&&!openPanelId){
+    var w=screenToWorld(e.clientX,e.clientY), best=null, bd=90;
+    state.guests.forEach(function(g){
+      var d=Math.hypot(g.x-w.x,(g.y-55)-w.y);
+      if(d<bd){ bd=d; best=g; }
+    });
+    if(best) showCharInfo(best);
+  }
+}
+canvas.addEventListener("pointerup",pointerEnd);
+canvas.addEventListener("pointercancel",function(e){ delete pointers[e.pointerId]; });
+canvas.addEventListener("wheel",function(e){
+  e.preventDefault();
+  cam.tzoom=clamp(cam.tzoom*(e.deltaY<0?1.12:0.89),0.7,2.6);
+  if(cam.tzoom<=1.01){ cam.tx=0; cam.ty=0; cam.tzoom=1; }
+},{passive:false});
+canvas.addEventListener("dblclick",function(){ cam.tx=0; cam.ty=0; cam.tzoom=1; state.followGuest=null; });
+
+$("btnPrevStation").addEventListener("click",function(){ ensureAudio(); setStation(settings.station-1,radioPlaying); });
+$("btnNextStation").addEventListener("click",function(){ ensureAudio(); setStation(settings.station+1,radioPlaying); });
+$("btnPlayPause").addEventListener("click",function(){ ensureAudio(); if(radioPlaying) radioPause(); else radioPlay(); });
+$("btnFav").addEventListener("click",toggleFav);
+$("volSlider").addEventListener("input",function(e){
+  settings.radioVol=+e.target.value; saveSettings();
+  var nr=nativeRadio();
+  if(nr&&nr.setVolume) window.AndroidRadio.setVolume(settings.radioVol/100);
+  if(radioAudio) radioAudio.volume=settings.radioVol/100;
+});
+$("btnQuick").addEventListener("click",function(){ ensureAudio(); openPanel("quickMenu"); });
+$("btnSettings").addEventListener("click",function(){ openPanel("settingsPanel"); });
+$("btnProjector").addEventListener("click",toggleProjector);
+$("btnPause").addEventListener("click",togglePause);
+
+/* ================= Teljesítmény / FPS ================= */
+var fpsFrames=0, fpsTime=0, fpsValue=0, qualityTimer=0;
+function applyQualityLevel(level){
+  quality.level=level;
+  quality.shadows=level<2;
+  quality.particles=level<1;
+  quality.bgAnim=level<2;
+  quality.renderScale=level>=3?0.66:(level>=2?0.8:1);
+  quality.animStep=level>=3?2:1;
+  resize();
+}
+function updatePerformance(dt){
+  fpsFrames++; fpsTime+=dt; qualityTimer+=dt;
+  if(fpsTime>=0.5){
+    fpsValue=Math.round(fpsFrames/fpsTime);
+    fpsFrames=0; fpsTime=0;
+    $("fpsPill").textContent="FPS: "+fpsValue+" · "+PROFILES[settings.profile].label+
+      (quality.level?" · minőség -"+quality.level:"");
+  }
+  if(settings.autoQuality&&qualityTimer>3){
+    qualityTimer=0;
+    var target=PROFILES[settings.profile].targetFps;
+    if(fpsValue>0&&fpsValue<target*0.75&&quality.level<4){
+      applyQualityLevel(quality.level+1);
+      toast("⚙ Teljesítmény: minőség csökkentve ("+quality.level+". szint) a sima futásért.");
+    }else if(fpsValue>target*1.15&&quality.level>0){
+      applyQualityLevel(quality.level-1);
+    }
+  }
+}
+
+/* ================= Projector kamera ================= */
+var projectorTimer=0;
+function updateProjectorCam(dt){
+  if(!state.projector||reducedMotion) return;
+  projectorTimer-=dt;
+  var target=null;
+  if(state.followGuest&&state.guests.indexOf(state.followGuest)>=0) target=state.followGuest;
+  else if(state.eventFocus&&performance.now()<state.eventFocusUntil) target=state.eventFocus;
+  else if(projectorTimer<=0){
+    projectorTimer=rand(7,13);
+    var interesting=state.guests.filter(function(g){return g.bubble&&performance.now()<g.bubbleUntil;});
+    var g=interesting.length?pick(interesting):(state.guests.length?pick(state.guests):null);
+    if(g){ state.eventFocus={x:g.x,y:g.y-40}; state.eventFocusUntil=performance.now()+6500; target=state.eventFocus; }
+    else { cam.tx=0; cam.ty=0; cam.tzoom=1; return; }
+  }
+  if(target){
+    cam.tx=clamp(target.x-WORLD.w/2,-420,420);
+    cam.ty=clamp(target.y-WORLD.h/2,-240,240);
+    cam.tzoom=1.45;
+  }
+}
+
+/* ================= Fő ciklus ================= */
+var lastT=performance.now(), frameCount=0, hudTimer=0;
+function loop(now){
+  requestAnimationFrame(loop);
+  var dt=Math.min(0.05,(now-lastT)/1000); lastT=now;
+  frameCount++;
+  pollGamepad();
+  updatePerformance(dt);
+  if(!state.paused){
+    updateSim(dt);
+    updateProjectorCam(dt);
+    if(state.followGuest&&!state.projector&&state.guests.indexOf(state.followGuest)>=0){
+      cam.tx=clamp(state.followGuest.x-WORLD.w/2,-420,420);
+      cam.ty=clamp(state.followGuest.y-40-WORLD.h/2,-240,240);
+      if(cam.tzoom<1.3) cam.tzoom=1.3;
+    }
+  }
+  hudTimer-=dt;
+  if(hudTimer<=0){ hudTimer=0.4; updateHUD(); }
+  if(quality.animStep===1||frameCount%quality.animStep===0||state.paused) render(now);
+}
+
+/* ================= Indulás ================= */
+bindSettings();
+applySettings();
+resize();
+for(var gi=0;gi<7;gi++){
+  var g0=spawnGuest();
+  if(g0){ g0.x=g0.tx; g0.y=g0.ty; g0.state="ordering"; g0.timer=rand(0.3,3); }
+}
+updateHUD(); updateRadioUI();
+toast("🍺 Üdv a GIRAFFE PUB-ban! OK/Enter: gyorsmenü · ←/→: rádió · M: beállítások",5);
+if(settings.checkOnStart&&settings.versionUrl) checkUpdate(false);
+window.addEventListener("beforeunload",function(){ saveState(); saveSettings(); });
+requestAnimationFrame(loop);
+/* ===== Specifikáció 1-18 kiegészítés: típusok, párbeszéd-generátor, események, állatok, időjárás, üzemmódok, Radio Browser ===== */
+(function(){
+ var extraTypes="nyugdíjas,traktoros,metálos,rocker,punk,polgármester,villanyszerelő,kőműves,falusi filozófus,turista,postás,zenész,focirajongó,horgász,vadász,motoros,informatikus,költő,örökké panaszkodó törzsvendég,melós,diák,sofőr,kertész,asztalos,festő,kovács,erdész,mezőőr,tanító,orvos,állatorvos,gyógyszerész,boltos,vasutas,buszvezető,tűzoltó,szakács,cukrász,pék,hentes,szabó,cipész,órás,autószerelő,hegesztő,lakatos,ács,bádogos,kéményseprő,harangozó,kántor,néptáncos,harmonikás,hegedűs,dobos,gitáros,énekes,színész,újságíró,fotós,festőművész,író,könyvtáros,régész,csillagász,meteorológus,mérnök,építész,ügyvéd,bankár,kereskedő,vállalkozó,gazda,méhész,szőlész,borász,pálinkafőző,sörfőző,vándor,kalandor,tengerész,kamionos,futár,raktáros,portás,éjjeliőr,gondnok,színikritikus,matematikus,fizikus,kémikus,biológus,geológus,levéltáros,muzeológus,fordító,szobrász,karmester,temetőőr,üveges,rádiószerelő,tv-szerelő,állattenyésztő,ingatlanos,biztosítási ügynök,közjegyző,bíró".split(",");
+ var skins=["#f0c297","#e0a878","#f4cfa8","#d99e6b"],hairs=["#2e2118","#5a4632","#cfcfcf","#8a5a2b","#17130f"],shirts=["#7a4a21","#24507a","#2e6b3a","#8e1f2f","#c9a227","#5b3a7a","#1f6b6b","#a0522d"];
+ extraTypes.forEach(function(label,i){ if(!TYPES.some(function(t){return t.label===label})) TYPES.push({id:"tipus"+i,label:label,skin:skins[i%skins.length],hair:hairs[i%hairs.length],shirt:shirts[i%shirts.length],pants:"#333344",fav:["sor","froccs"]}); });
+ var topics={idojaras:["az időjárás","a holnapi eső","ez a szél","a hajnali köd","a kánikula","az első hó","a zivatar","a szárazság"],
+  autok:["a régi Ladám","a Trabant","a dízelmotor","a kuplung","a téli gumi","a karburátor","az akkumulátor","a műszaki vizsga"],
+  pletyka:["a szomszéd új kerítése","a polgármester macskája","a boltos fia","a postás biciklije","a tanító néni kertje","a kocsmáros titka"],
+  regi:["régen a téeszben","a katonaságnál","az első munkahelyemen","a régi lakodalmak","a gyerekkorom","a nyári aratás","a régi mozi"],
+  zene:["ez a dal","a régi zenekar","a harmonika","a gitárszóló","a népdalok","a rockzene","a diszkó","a rezesbanda"],
+  horgaszat:["a harcsa","a ponty","a csali","a Tisza","a hajnali horgászat","a kapás","a horgászbot"],
+  filozofia:["az élet értelme","az idő múlása","a szerencse","a sors","az emberi természet","a boldogság","a barátság"],
+  szomszed:["a szomszéd","a kerítés","a kutyaugatás","a fűnyírás vasárnap","a közös kút","a gyümölcsfa"],
+  traktor:["a traktorom","az MTZ","a szántás","a dízel ára","a pótkocsi","a vetés","az aratás"],
+  osszeeskuves:["a holdraszállás","az UFO-k","a titkos alagutak","a falu alatti kincs","az időutazók","a beszélő macska"],
+  humor:["a kecske és a létra","a postás és a kutya","a tyúk, aki átment az úton","a beszélő korsó","a táncoló seprű"]};
+ var openers=["Figyelj csak,","Na, azt hallottad, hogy","Szerintem","Őszintén szólva","Tudod, mi jut eszembe?","Emlékszel még, amikor","Azt mondják,","Ha engem kérdezel,","Komolyan mondom,","Hát, barátom,","Képzeld el,","Mondok én neked valamit:","Azt beszélik a faluban,","Ne nevess, de","Bizony, bizony,","Hallod-e,","Na figyelj, ez jó:","Azt tudtad, hogy","Én már csak tudom,","A nagyapám mindig mondta:"];
+ var details=["és mindenki csak nézett.","aztán jött a csattanó.","de a vége mégis jó lett.","és azóta is emlegetjük.","pedig senki nem hitte el.","és a kutya is bólintott.","aztán csend lett a kocsmában.","és még a csapos is nevetett.","de ezt csak neked mondom.","és holnap újra kezdődik.","pedig egyszerű volt az egész.","és a végén mindenki fizetett egy kört."];
+ var combos=0;
+ Object.keys(topics).forEach(function(k){ LINES[k]=LINES[k]||[]; topics[k].forEach(function(subj){ openers.forEach(function(op){ details.forEach(function(d){ combos++; if(LINES[k].length<420) LINES[k].push(op+" "+subj+" megint szóba került, "+d); }); }); }); });
+ var eventBase=[["kecske besétál a kocsmába","szokatlan"],["vendég lóval érkezik","ritka"],["traktor áll meg a bejárat előtt","hétköznapi"],["pingvin ül a pulthoz","legendás"],["elromlik a sörcsap","szokatlan"],["áramszünet lesz","szokatlan"],["elalszik a kocsmáros","hétköznapi"],["rezesbanda vonul be","ritka"],["metálkoncert kezdődik a sarokban","ritka"],["táncverseny indul","szokatlan"],["macska ellopja a vacsorát","hétköznapi"],["robotporszívó üldöz egy vendéget","ritka"],["UFO száll le a parkolóban","rendkívül abszurd"],["Elvis-hasonmás lép be","legendás"],["lovag rendel egy korsóval","legendás"],["dinoszaurusz néz be az ablakon","rendkívül abszurd"],["a TV önálló életre kel","ritka"],["vendég szaltót ugrik","szokatlan"],["a polgármester beszédet mond","hétköznapi"],["lakodalom érkezik","ritka"],["cirkuszi társulat tér be","legendás"],["harmonikás vendég játszik","hétköznapi"],["szovjet teherautó parkol le","ritka"],["zsiráf néz be az ablakon","legendás"],["tyúk tojik a biliárdasztalra","szokatlan"],["a zenegép magától indul","szokatlan"],["vendég születésnapot ünnepel","hétköznapi"],["focimeccsen gól születik a TV-ben","hétköznapi"]];
+ var actors=[""," a törzsvendégek nagy örömére"," és mindenki fotózik"," miközben a csapos a fejét fogja"," és a kutya is felébred"," a szomszéd asztal tapsol"," és valaki rendel egy kört"," a falu krónikájába is bekerül"," és a rádió is elhallgat egy pillanatra"];
+ var animals="kutya,macska,tyúk,liba,kecske,malac,ló,egér,galamb,pingvin,majom,zsiráf,kacsa,nyúl,béka,teknős,szamár,tehén,bárány,pulyka,kakas,veréb,varjú,bagoly,róka,sün,mókus,patkány,menyét,gólya,fecske,denevér,csiga,lepke,méh,darázs,hangya,pók,hal,rák,polip,medve,farkas,szarvas,őz,vaddisznó,borz,hód,vidra,flamingó,papagáj,kanári".split(",");
+ var modes=["Megfigyelő","Interaktív","Kocsmáros","Káosz","Realista","TV","Éjszakai","PROJECTOR MODE"];
+ var modeIdx=0, weather="napsütés";
+ var bar=document.getElementById("radioBar");
+ function addBtn(label,fn){ var b=document.createElement("button"); b.textContent=label; b.onclick=fn; if(bar)bar.appendChild(b); return b; }
+ function fireEvent(){ var e=eventBase[Math.floor(Math.random()*eventBase.length)]; var txt="★ "+e[0].charAt(0).toUpperCase()+e[0].slice(1)+actors[Math.floor(Math.random()*actors.length)]+" ("+e[1]+")"; toast(txt,6);
+   state.guests.slice(0,6).forEach(function(g){ if(Math.random()<.6) say(g,["Hát ezt nézzétek!","Ilyet még nem láttam!","Na, ez bekerül a krónikába!","Ezért érdemes ide járni!"][Math.floor(Math.random()*4)],4,3); });
+   if(Math.random()<.18) setTimeout(fireEvent,6000); }
+ addBtn("★ Esemény",fireEvent);
+ addBtn("🐾 Állat",function(){ toast("Egy "+animals[Math.floor(Math.random()*animals.length)]+" besétált a kocsmába!",5); });
+ var modeBtn=addBtn("Üzemmód: Megfigyelő",function(){ modeIdx=(modeIdx+1)%modes.length; var m=modes[modeIdx]; modeBtn.textContent="Üzemmód: "+m; toast("Üzemmód: "+m,4);
+   if(m==="PROJECTOR MODE"||m==="TV"){ if(!state.projector) toggleProjector(); } else if(state.projector) toggleProjector();
+   if(m==="Káosz") setTimeout(fireEvent,1500); });
+ addBtn("🌦 Időjárás",function(){ weather=["napsütés","felhős","eső","szél","köd","zivatar","hó"][Math.floor(Math.random()*7)]; toast("Időjárás: "+weather,4); });
+ addBtn("📻 Keresés",function(){ var q=prompt("Rádió keresése név/ország/műfaj szerint (Radio Browser):","Hungary"); if(!q)return;
+   fetch("https://de1.api.radio-browser.info/json/stations/search?limit=20&hidebroken=true&order=clickcount&reverse=true&name="+encodeURIComponent(q))
+   .then(function(r){return r.json()}).then(function(data){ var found=data.filter(function(s){return s.url_resolved||s.url});
+     if(!found.length){toast("Nincs találat a Radio Browserban.",4);return;}
+     var s=found[0]; if(typeof STATIONS!=="undefined"){ STATIONS.unshift({name:s.name,url:s.url_resolved||s.url,genre:s.tags||""}); setStation(0,true); }
+     toast("Rádió: "+s.name+" ("+found.length+" találat)",5);
+   }).catch(function(){ toast("A Radio Browser nem érhető el.",4); }); });
+ setInterval(function(){ if(!state.paused&&Math.random()<.35) fireEvent(); },75000);
+ if(!settings.versionUrl){ settings.versionUrl="https://zsirafmix.github.io/giraffe-pub-simulator/version.json"; }
+ window.GiraffePubSpec={types:TYPES.length,animals:animals.length,events:eventBase.length*actors.length,sentenceCombos:combos,modes:modes,fireEvent:fireEvent};
+})();
+
+</script>
+</body>
+</html>
