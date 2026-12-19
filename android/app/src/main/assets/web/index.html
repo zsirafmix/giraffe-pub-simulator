@@ -74,16 +74,19 @@ select,input[type=text],input[type=url]{font:inherit;color:var(--text);backgroun
 .row{display:flex;align-items:center;gap:.7em;flex-wrap:wrap;margin:.55em 0}
 .row label{flex:1 1 12em}
 .hint{color:var(--muted);font-size:.88em;line-height:1.45}
-#toast{position:absolute;left:50%;bottom:5.2em;transform:translateX(-50%);z-index:20;display:none;
+#toast{pointer-events:none;position:absolute;left:50%;bottom:5.2em;transform:translateX(-50%);z-index:20;display:none;
   background:var(--panel);border:2px solid var(--accent);border-radius:.8em;padding:.6em 1.1em;
   font-size:calc(16px*var(--ui-scale));max-width:92vw;text-align:center}
 #toast.show{display:block}
 #projectorCaption{position:absolute;left:0;right:0;bottom:1.2em;z-index:6;display:none;text-align:center;
   font-size:calc(26px*var(--ui-scale));font-weight:700;color:#fff;text-shadow:0 2px 10px #000,0 0 24px #000;pointer-events:none;padding:0 1em}
 body.projector #hud,body.projector #radioBar{display:none}
+#btnExitProjector{position:absolute;top:.6em;right:.6em;z-index:8;display:none;opacity:.35}
+#btnExitProjector:hover,#btnExitProjector:focus-visible{opacity:1}
+body.projector #btnExitProjector{display:block}
 body.projector.show-caption #projectorCaption{display:block}
 body.big-captions{--ui-scale:1.25}
-#pausedBadge{position:absolute;top:3.4em;left:50%;transform:translateX(-50%);z-index:7;display:none;
+#pausedBadge{pointer-events:none;position:absolute;top:3.4em;left:50%;transform:translateX(-50%);z-index:7;display:none;
   background:rgba(0,0,0,.7);border:2px solid var(--accent);border-radius:.8em;padding:.4em 1.2em;
   font-size:calc(20px*var(--ui-scale));font-weight:700}
 body.paused #pausedBadge{display:block}
@@ -109,6 +112,7 @@ body.paused #pausedBadge{display:block}
 
   <div id="pausedBadge">⏸ SZÜNET</div>
   <div id="projectorCaption"></div>
+  <button id="btnExitProjector" title="Kilépés a Projector Mode-ból (Esc)">✕</button>
   <div id="toast" role="status"></div>
 
   <div id="radioBar">
@@ -220,7 +224,7 @@ body.paused #pausedBadge{display:block}
 
 <script>
 "use strict";
-var APP_VERSION = "1.0.1";
+var APP_VERSION = "1.0.2";
 var $ = function(id){ return document.getElementById(id); };
 var clamp = function(v,a,b){ return Math.max(a, Math.min(b, v)); };
 var rand = function(a,b){ return a + Math.random()*(b-a); };
@@ -246,7 +250,7 @@ var STATIONS = [
   {name:"Dankó Rádió",   uuid:"f8b84389-4cc8-4dfb-b47c-3ff3c0901769", url:"https://mr-stream.connectmedia.hu/4748/mr7.mp3", tags:"folk,public radio", codec:"MP3", bitrate:192, favicon:""},
   {name:"Rádió 1",       uuid:"a7789334-2f1d-4f95-9a64-b169a963e99c", url:"https://icast.connectmedia.hu/5202/live.mp3", tags:"pop,dance", codec:"MP3", bitrate:128, favicon:"https://radio1.hu/template/radio1/assets/img/favicon/apple-touch-icon.png"},
   {name:"Retro Rádió",   uuid:"98b22cd2-0ec8-4bb1-a5f6-f168de7548b5", url:"https://icast.connectmedia.hu/5001/live.mp3", tags:"80s,90s,pop,retro,rock", codec:"MP3", bitrate:128, favicon:"https://retroradio.hu/wp-content/themes/retroradio/assets/dist/img/favicon/android-icon-192x192.png"},
-  {name:"Sláger FM",     uuid:"961429cd-0601-11e8-ae97-52543be04c81", url:"http://92.61.114.159:7812/slagerfm256.mp3", tags:"pop,hungarian", codec:"MP3", bitrate:256, favicon:"https://i.imgur.com/rku29tm.png"},
+  {name:"Sláger FM",     uuid:"961429cd-0601-11e8-ae97-52543be04c81", url:"https://slagerfm.netregator.hu:7813/slagerfm256.mp3", tags:"pop,hungarian", codec:"MP3", bitrate:256, favicon:"https://i.imgur.com/rku29tm.png"},
   {name:"Best FM",       uuid:"ad1ccf58-9748-4f2f-946e-11026b171ab7", url:"https://icast.connectmedia.hu/5101/live.mp3", tags:"pop", codec:"MP3", bitrate:128, favicon:"https://bestfmbudapest.hu/wp-content/themes/bestfm/assets/dist/img/favicon.png"}
 ];
 
@@ -313,6 +317,8 @@ function saveJSON(key, val){ try{ localStorage.setItem(key, JSON.stringify(val))
 (function initSettings(){
   var s=loadJSON(LS_SETTINGS,null); if(s){ for(var k in settings){ if(k in s) settings[k]=s[k]; } }
   favorites=loadJSON(LS_FAV,[]);
+  favorites.forEach(function(f){ if(f&&typeof f==="object"&&f.url&&f.url.indexOf("92.61.114.159")>=0) f.url="https://slagerfm.netregator.hu:7813/slagerfm256.mp3"; });
+  if(!(settings.station>=0&&settings.station<100)) settings.station=0;
   favorites.forEach(function(f){ if(f&&typeof f==="object"&&f.url&&
     !STATIONS.some(function(x){return f.uuid&&x.uuid===f.uuid;})) STATIONS.push(f); });
 })();
@@ -534,20 +540,60 @@ function scheduleNpChecks(){
     },60000));
   })();
 }
-function radioPlay(){
+var radioFailCount=0, radioRetryTimer=null, radioLoading=false;
+function radioFail(why){
+  if(!radioPlaying) return;
+  radioFailCount++;
+  var st=STATIONS[settings.station];
+  if(radioFailCount<=2){
+    toast("📻 "+st.name+" nem válaszol, újrapróbálom ("+radioFailCount+"/2)…");
+    clearTimeout(radioRetryTimer);
+    radioRetryTimer=setTimeout(function(){ if(radioPlaying) radioPlay(true); },1500*radioFailCount);
+  }else if(radioFailCount<=2+STATIONS.length){
+    toast("📻 "+st.name+" nem elérhető, váltok a következő állomásra.");
+    setStation(settings.station+1,true);
+  }else{
+    radioPlaying=false; radioLoading=false; radioFailCount=0; clearNpTimers(); updateRadioUI();
+    toast("📻 Egyik állomás sem érhető el. Ellenőrizd az internetkapcsolatot, majd nyomd meg újra a ▶ Rádió gombot.",6);
+  }
+}
+window.onNativeRadioState=function(playing){
+  if(playing){ radioPlaying=true; radioLoading=false; radioFailCount=0; updateRadioUI(); }
+  else if(radioPlaying&&!radioLoading){ /* natív hiba a próbálkozások után */
+    radioPlaying=false; clearNpTimers(); updateRadioUI();
+    toast("📻 A rádió leállt (stream hiba). Próbálj másik állomást a ⏭ gombbal.",5);
+  }
+};
+function radioPlay(isRetry){
   ensureAudio();
   var st=STATIONS[settings.station], nr=nativeRadio();
+  if(!st){ toast("Nincs kiválasztott állomás."); return; }
+  if(location.protocol==="https:"&&/^http:\/\//i.test(st.url)&&!nr){
+    toast("📻 "+st.name+" csak HTTP-n érhető el, az HTTPS oldal blokkolja. Váltok HTTPS állomásra.",5);
+    radioPlaying=true; radioFailCount=3; setStation(settings.station+1,true); return;
+  }
+  radioLoading=true;
   if(nr && nr.play){ window.AndroidRadio.play(st.url, st.name);
-    if(window.AndroidRadio.setVolume) window.AndroidRadio.setVolume(settings.radioVol/100); }
+    if(window.AndroidRadio.setVolume) window.AndroidRadio.setVolume(settings.radioVol/100);
+    setTimeout(function(){ if(radioLoading){radioLoading=false; updateRadioUI();} },4000); }
   else{
-    if(!radioAudio){ radioAudio=new Audio(); radioAudio.preload="none"; }
-    if(radioAudio.src!==st.url) radioAudio.src=st.url;
+    if(!radioAudio){ radioAudio=new Audio(); radioAudio.preload="none";
+      radioAudio.addEventListener("playing",function(){ radioLoading=false; radioFailCount=0; updateRadioUI(); });
+      radioAudio.addEventListener("error",function(){ if(radioPlaying) radioFail("error"); });
+      radioAudio.addEventListener("stalled",function(){ if(radioPlaying&&radioLoading) radioFail("stalled"); });
+    }
+    radioAudio.src=st.url; radioAudio.load(); /* mindig az élő adás elejére ugrunk */
     radioAudio.volume=settings.radioVol/100;
-    var p=radioAudio.play(); if(p&&p.catch) p.catch(function(){ toast("A rádió nem indult el – ellenőrizd a stream URL-t / kapcsolatot."); radioPlaying=false; clearNpTimers(); updateRadioUI(); });
+    var p=radioAudio.play();
+    if(p&&p.catch) p.catch(function(err){
+      if(err&&err.name==="AbortError") return; /* szünet/állomásváltás szakította meg */
+      radioFail("play");
+    });
   }
   radioPlaying=true; rbClickCount(st.uuid); scheduleNpChecks(); updateRadioUI();
 }
 function radioPause(){
+  clearTimeout(radioRetryTimer); radioFailCount=0; radioLoading=false;
   var nr=nativeRadio();
   if(nr && nr.pause) window.AndroidRadio.pause();
   else if(radioAudio) radioAudio.pause();
@@ -572,7 +618,7 @@ function updateRadioUI(){
     else logo.style.display="none"; }
   $("nowPlaying").textContent=nowPlayingText?("♪ "+nowPlayingText):"";
   var src=$("npSource"); if(src) src.textContent=nowPlayingText&&nowPlayingSource?("("+nowPlayingSource+")"):"";
-  $("btnPlayPause").textContent=radioPlaying?"⏸ Rádió":"▶ Rádió";
+  $("btnPlayPause").textContent=radioLoading?"⏳ Rádió":(radioPlaying?"⏸ Rádió":"▶ Rádió");
   $("btnFav").textContent=isFavorite(st)?"★":"☆";
   $("btnFav").classList.toggle("active", isFavorite(st));
   $("projectorCaption").textContent=radioPlaying?(st.name+(nowPlayingText?" – ♪ "+nowPlayingText:"")):"";
@@ -605,10 +651,18 @@ function radioBrowserSearch(){
   var box=$("rbResults"); box.innerHTML="<p class='hint'>Keresés…</p>";
   rbFetch(q).then(function(data){
     var found=(data||[]).filter(function(x){return x.url_resolved||x.url;});
-    if(!found.length){ box.innerHTML="<p class='hint'>Nincs találat.</p>"; return; }
     box.innerHTML="";
+    var httpHidden=0;
+    if(location.protocol==="https:"){
+      var before=found.length;
+      found=found.filter(function(x){ return /^https:\/\//i.test(x.url_resolved||x.url); });
+      httpHidden=before-found.length; /* HTTP streamet az HTTPS oldal mixed contentként blokkolná */
+    }
+    if(!found.length){ box.innerHTML="<p class='hint'>Nincs találat."+(httpHidden?" ("+httpHidden+" HTTP állomás elrejtve, mert HTTPS oldalon nem szólna.)":"")+"</p>"; return; }
+    if(httpHidden){ var note=document.createElement("p"); note.className="hint";
+      note.textContent=httpHidden+" HTTP állomás elrejtve (HTTPS oldalon blokkolva lenne)."; box.appendChild(note); }
     found.forEach(function(s){
-      var b=document.createElement("button"); b.className="stationItem";
+      var b=document.createElement("button"); b.type="button"; b.className="stationItem";
       var meta=[s.country,s.tags,s.codec+(s.bitrate?" "+s.bitrate+" kbps":"")].filter(Boolean).join(" · ");
       b.innerHTML=(s.favicon?"<img src='"+s.favicon.replace(/'/g,"")+"' alt='' onerror='this.style.display=\"none\"'>":"")+
         "<span>"+String(s.name).replace(/</g,"&lt;")+"<span class='meta'>"+meta.replace(/</g,"&lt;")+"</span></span>";
@@ -1525,7 +1579,7 @@ function openPanel(id){
   if(first) setTimeout(function(){ first.focus(); },30);
 }
 function closePanels(){
-  ["quickMenu","settingsPanel","charPanel"].forEach(function(id){ $(id).classList.remove("open"); });
+  ["quickMenu","settingsPanel","charPanel","radioSearchPanel"].forEach(function(id){ $(id).classList.remove("open"); });
   openPanelId=null;
 }
 function focusables(){
@@ -1541,6 +1595,7 @@ function moveFocus(dir){
 }
 function quickAction(action){
   closePanels();
+  if(action==="resume"){ if(state.paused) togglePause(); }
   if(action==="radio") setStation(settings.station+1,true);
   else if(action==="profanity"){ toggleProfanity(); openPanel("quickMenu"); }
   else if(action==="event-football") startFootball();
@@ -1585,6 +1640,8 @@ function toggleProjector(){
     }
   }else{
     cam.tx=0; cam.ty=0; cam.tzoom=1; state.followGuest=null;
+    var mb=$("btnMode");
+    if(mb&&/PROJECTOR|TV/.test(mb.textContent)){ mb.textContent="Üzemmód: Megfigyelő"; window.GiraffePubMode="Megfigyelő"; }
     if(document.exitFullscreen&&document.fullscreenElement) document.exitFullscreen();
   }
   updateRadioUI();
@@ -1592,6 +1649,7 @@ function toggleProjector(){
 
 /* ================= Beállítások ================= */
 function applySettings(){
+  if(!(settings.station>=0&&settings.station<STATIONS.length)) settings.station=0;
   document.documentElement.style.setProperty("--overscan",settings.overscan+"px");
   document.documentElement.style.setProperty("--ui-scale",settings.uiScale/100);
   document.body.className=document.body.className.replace(/profile-\S+/g,"").trim();
@@ -1645,7 +1703,7 @@ function bindSettings(){
   });
   $("btnCloseSettings").addEventListener("click",closePanels);
   $("btnCloseChar").addEventListener("click",closePanels);
-  ["quickMenu","settingsPanel","charPanel"].forEach(function(id){
+  ["quickMenu","settingsPanel","charPanel","radioSearchPanel"].forEach(function(id){
     $(id).addEventListener("click",function(e){ if(e.target===this) closePanels(); });
   });
 }
@@ -1677,8 +1735,14 @@ function nearestGuestToCenter(){
   return best;
 }
 document.addEventListener("keydown",function(e){
-  ensureAudio();
   var key=e.key;
+  var tag=(e.target&&e.target.tagName)||"";
+  if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT"){
+    if(key==="Escape"){ e.preventDefault(); closePanels(); }
+    else if(key==="Enter"&&openPanelId==="radioSearchPanel"){ e.preventDefault(); radioBrowserSearch(); }
+    return; /* gépelés közben nem futnak a gyorsbillentyűk (m/k/p/f, nyilak) */
+  }
+  ensureAudio();
   if(key==="MediaPlayPause"||key==="MediaPlay"||key==="MediaPause"){ e.preventDefault(); togglePause(); return; }
   if((key==="k"||key==="K")&&!openPanelId){ togglePause(); return; }
   if(key==="m"||key==="M"||key==="ContextMenu"){ e.preventDefault();
@@ -1704,6 +1768,9 @@ document.addEventListener("keydown",function(e){
   else if(key==="ArrowDown"){ e.preventDefault(); cam.tzoom=clamp(cam.tzoom/1.15,0.7,2.6);
     if(cam.tzoom<=1.01){ cam.tx=0; cam.ty=0; cam.tzoom=1; } }
   else if(key==="Enter"||key===" "){
+    var ae=document.activeElement;
+    if(ae&&(ae.tagName==="BUTTON"||ae.tagName==="INPUT"||ae.tagName==="SELECT")) return; /* a fókuszált gomb natív kattintása él, nem nyílik mellé gyorsmenü */
+    e.preventDefault();
     if(!e.repeat){ okDownAt=performance.now(); okLongFired=false;
       setTimeout(function(){
         if(okDownAt&&performance.now()-okDownAt>=650&&!openPanelId){
@@ -1716,6 +1783,8 @@ document.addEventListener("keydown",function(e){
   else if(key==="f"||key==="F"){ toggleFav(); }
 });
 document.addEventListener("keyup",function(e){
+  var tag=(e.target&&e.target.tagName)||"";
+  if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT"||tag==="BUTTON"){ okDownAt=0; return; }
   if((e.key==="Enter"||e.key===" ")&&okDownAt){
     var held=performance.now()-okDownAt; okDownAt=0;
     if(!okLongFired&&held<650&&!openPanelId) openPanel("quickMenu");
@@ -1812,7 +1881,7 @@ canvas.addEventListener("wheel",function(e){
   cam.tzoom=clamp(cam.tzoom*(e.deltaY<0?1.12:0.89),0.7,2.6);
   if(cam.tzoom<=1.01){ cam.tx=0; cam.ty=0; cam.tzoom=1; }
 },{passive:false});
-canvas.addEventListener("dblclick",function(){ cam.tx=0; cam.ty=0; cam.tzoom=1; state.followGuest=null; });
+canvas.addEventListener("dblclick",function(){ if(state.projector){ openPanel("quickMenu"); return; } cam.tx=0; cam.ty=0; cam.tzoom=1; state.followGuest=null; });
 
 $("btnRadioSearch").addEventListener("click",function(){ openPanel("radioSearchPanel"); });
 $("btnRbSearch").addEventListener("click",radioBrowserSearch);
@@ -1831,6 +1900,7 @@ $("btnQuick").addEventListener("click",function(){ ensureAudio(); openPanel("qui
 $("btnSettings").addEventListener("click",function(){ openPanel("settingsPanel"); });
 $("btnProjector").addEventListener("click",toggleProjector);
 $("btnPause").addEventListener("click",togglePause);
+$("btnExitProjector").addEventListener("click",function(){ if(state.projector) toggleProjector(); });
 
 /* ================= Teljesítmény / FPS ================= */
 var fpsFrames=0, fpsTime=0, fpsValue=0, qualityTimer=0;
@@ -1946,7 +2016,7 @@ requestAnimationFrame(loop);
  var modes=["Megfigyelő","Interaktív","Kocsmáros","Káosz","Realista","TV","Éjszakai","PROJECTOR MODE"];
  var modeIdx=0, weather="napsütés";
  var bar=document.getElementById("radioBar");
- function addBtn(label,fn){ var b=document.createElement("button"); b.textContent=label; b.onclick=fn; if(bar)bar.appendChild(b); return b; }
+ function addBtn(label,fn){ var b=document.createElement("button"); b.type="button"; b.textContent=label; b.onclick=function(){ ensureAudio(); fn(); }; if(bar)bar.appendChild(b); return b; }
  function fireEvent(){ var e=eventBase[Math.floor(Math.random()*eventBase.length)]; var txt="★ "+e[0].charAt(0).toUpperCase()+e[0].slice(1)+actors[Math.floor(Math.random()*actors.length)]+" ("+e[1]+")"; toast(txt,6);
    state.guests.slice(0,6).forEach(function(g){ if(Math.random()<.6) say(g,["Hát ezt nézzétek!","Ilyet még nem láttam!","Na, ez bekerül a krónikába!","Ezért érdemes ide járni!"][Math.floor(Math.random()*4)],4,3); });
    if(Math.random()<.18) setTimeout(fireEvent,6000); }
@@ -1955,8 +2025,8 @@ requestAnimationFrame(loop);
  var modeBtn=addBtn("Üzemmód: Megfigyelő",function(){ modeIdx=(modeIdx+1)%modes.length; var m=modes[modeIdx]; modeBtn.textContent="Üzemmód: "+m; window.GiraffePubMode=m; toast("Üzemmód: "+m,4);
    if(m==="PROJECTOR MODE"||m==="TV"){ if(!state.projector) toggleProjector(); } else if(state.projector) toggleProjector();
    if(m==="Káosz") setTimeout(fireEvent,1500); });
+ modeBtn.id="btnMode";
  addBtn("🌦 Időjárás",function(){ weather=["napsütés","felhős","eső","szél","köd","zivatar","hó"][Math.floor(Math.random()*7)]; toast("Időjárás: "+weather,4); });
- addBtn("📻 Keresés",function(){ openPanel("radioSearchPanel"); });
  setInterval(function(){ if(!state.paused&&Math.random()<.35) fireEvent(); },75000);
  if(!settings.versionUrl){ settings.versionUrl="https://zsirafmix.github.io/giraffe-pub-simulator/version.json"; }
  window.GiraffePubSpec={types:TYPES.length,animals:animals.length,events:eventBase.length*actors.length,sentenceCombos:combos,modes:modes,fireEvent:fireEvent};

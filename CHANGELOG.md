@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 – 2026-12-19
+- Rádiójavítás: Sláger FM HTTP stream HTTPS-re cserélve (https://slagerfm.netregator.hu:7813/slagerfm256.mp3), mert az HTTPS GitHub Pages oldal a HTTP streamet mixed contentként blokkolta. Mind a 8 beépített állomás élőben ellenőrizve (200, audio/mpeg, ICY fejlécek). Radio Browser kereső HTTPS oldalon elrejti a csak HTTP-s állomásokat. Lejátszási hiba esetén automatikus újrapróbálás (2×), majd váltás a következő állomásra, végtelen ciklus nélkül; betöltésjelzés a rádiógombon; szünet után az élő adás elejéről indul.
+- Gombjavítások: a rádiókereső panel most bezáródik (bezáró gomb, Esc, háttérkattintás – korábban nyitva maradt és blokkolta a felületet); gyorsmenü „Folytatás” oldja a szünetet; keresőmezőben gépelve nem futnak a gyorsbillentyűk (m/k/p/f), Enter indítja a keresést; fókuszált gombon Space/Enter nem nyit mellé gyorsmenüt; duplikált keresőgomb eltávolítva; Projector Mode-ból érintéssel is ki lehet lépni (✕ gomb, dupla koppintás gyorsmenüt nyit); üzemmód-felirat szinkronban marad; toast/szünetjelzés nem blokkol kattintást.
+- Android: távirányító eseményei document-re, buborékolással érkeznek (korábban window-ra mentek, a motor nem kapta meg); natív rádió állapotjelzését a JS fogadja (onNativeRadioState), pufferelés nem kapcsolja ki a UI-t.
+- Teszt: tests/button-radio-audit-test.js (gombkötés, duplikált ID, HTTPS állomások, panelbezárás).
+
 ## 1.0.1 – 2026-12-19
 - Radio Browser API teljessé téve: keresés név/ország/műfaj szerint de1/de2/nl1 tükrökkel, állomáslista logóval, műfajcímkékkel, codec/bitrate kijelzéssel, kattintásszámlálás, kedvencek teljes állomásadatokkal; beépített magyar állomások Radio Browser UUID-val (élőben ellenőrizve).
 - ICY metadata: Androidon Media3 IcyInfo StreamTitle a JS-be, zenegép/HUD/projector kijelzés; weben közvetlen ICY olvasás próbája CORS-engedély esetén, csendes tartalékkal.

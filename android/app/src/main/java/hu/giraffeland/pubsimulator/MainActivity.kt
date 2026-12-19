@@ -100,8 +100,10 @@ class MainActivity : Activity() {
                 else -> "MediaPlayPause"
             }
             val type = if (event.action == KeyEvent.ACTION_DOWN) "keydown" else "keyup"
+            // document-re küldjük buborékolással, mert a motor document keydown-t figyel;
+            // window-ra küldve (bubbles nélkül) az esemény sosem érte el a handlert.
             web.evaluateJavascript(
-                "window.dispatchEvent(new KeyboardEvent('$type',{key:'$jsKey',repeat:${event.repeatCount > 0}}))",
+                "document.dispatchEvent(new KeyboardEvent('$type',{key:'$jsKey',repeat:${event.repeatCount > 0},bubbles:true,cancelable:true}))",
                 null
             )
             return true
@@ -136,7 +138,11 @@ class MainActivity : Activity() {
                             jsState(false)
                         }
                     }
-                    override fun onIsPlayingChanged(isPlaying: Boolean) = jsState(isPlaying)
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        // Csak a tényleges indulást jelezzük; a pufferelés alatti false
+                        // nem kapcsolhatja ki a UI-t. Végleges hibánál onPlayerError jelez.
+                        if (isPlaying) { retryCount = 0; jsState(true) }
+                    }
                 })
             }
         }
