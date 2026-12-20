@@ -5,7 +5,7 @@
 Vektorgrafikus magyar kocsmaszimulátor: végtelenített, önálló életet élő interaktív rajzfilm procedurálisan generált vendégekkel, beszélgetésekkel, valódi internetes rádióval, abszurd eseményekkel, állatokkal, napszakkal és időjárással. Böngészőben, Android telefonon/tableten, Android TV-n és projektoron is fut.
 
 - **Élő webes változat (GitHub Pages):** https://zsirafmix.github.io/giraffe-pub-simulator/
-- **Verzió:** 1.0.4 (a felületen is látszik: HUD-ban a cím mellett és a gyorsmenüben, „v1.0.4” formában)
+- **Verzió:** 1.0.5 (a felületen is látszik: HUD-ban a cím mellett és a gyorsmenüben, „v1.0.5” formában)
 - **Android package:** `hu.giraffeland.pubsimulator`
 
 ## Mit tud?
@@ -25,6 +25,7 @@ Vektorgrafikus magyar kocsmaszimulátor: végtelenített, önálló életet él�
 - **TV folyamatos adással (1.0.4-től):** a képcsöves TV-n alapból mindig megy animált adás – focimeccs (élő állással, góllal, vendégreakciókkal), híradó futó hírcsíkkal, időjárás, reklám és film váltakozik; hangya/zaj csak csatornaváltáskor látszik röviden. A TV a gyorsmenüből és a beállításokból kapcsolható ki/be.
 - **Automatikus kamera (1.0.4-től):** normál nézetben is finoman mozog a kamera: időnként lassan ráközelít egy vendégre vagy akcióra (verekedés, zenész, állat, gól, születésnap), majd visszatér a teljes képhez. Beállításokban kikapcsolható; kattintásra, húzásra, görgetésre vagy billentyűre azonnal visszaadja az irányítást.
 - **Csapos (1.0.4-től):** a pult mögött jár fel-alá, kiszolgáláskor a vendéghez lép és tölt; a pult takarja az alsótestét, csak deréktól felfelé látszik.
+- **Grafika (1.0.5-től):** gazdagabb vektorgrafika profilfüggő részletszinttel. Tér: tapétaminta, lambéria, mennyezeti gerendák, kopott padlódeszkák erezetével, mintás szőnyeg, függönyök, falióra a szimulált idővel, naptár, magyar zászló, plakát, tükrös italospolc címkés üvegekkel és lógatott poharakkal, kockás terítők, hamutartók/alátétek, betétes pultpanelek réz lábtartóval, részletes sörcsapok. Fények: előrenderelt (cache-elt) lámpa-/TV-/zenegép-fényfoltok és fénykúpok, ablakon beszűrődő fénycsík napszak szerint, esti meleg tónus, vignetta, lágy árnyékok – frame-enkénti drága gradiens nélkül. Karakteranimáció: két szegmenses láb térdhajlítással, testdőlés járáskor, gesztikulálás és fejbólintás beszédkor, korsó szájhoz emelése iváskor, nevetés vállrázkódással, tánc ringással, pislogás, légzés, kipirult arc. Effektek: cigarettafüst spirál, pára a sörcsapoknál, porszemek a lámpafényben, sörhab buborékokkal, időjárás (eső/hó/köd/felhő) az ablakon kívül. Részletszint profil szerint: Ultra Low = alap (0), Low = kevés részlet (1), Medium = teljes (2), High/Ultra = extra effektek (3); az automatikus minőségcsökkentés a részletszintet is lejjebb veszi, így gyenge projektoron sem lassul érdemben.
 - **Állatok:** 52 faj (kutya, macska, tyúk, liba, kecske, malac, ló, egér, galamb, pingvin, majom, zsiráf stb.). Nincs állat gomb: maguktól sétálnak be az ajtón, módonkénti gyakorisággal (Káosz 12–25 mp-enként, legfeljebb 3 egyszerre; alap 45–90 mp, legfeljebb 2; Realista 2–4 percenként, legfeljebb 1; Éjszakai 5–10 percenként, legfeljebb 1), kószálnak, humoros helyzeteket okoznak, a vendégek reagálnak rájuk, majd természetesen távoznak. Az állatok mellett nincs semmilyen felirat vagy szövegbuborék. Az abszurd eseményekhez kötött állatérkezések (kecske, pingvin, zsiráf stb.) külön is működnek.
 - **Napszak és időjárás:** dinamikus nappal-éjszaka, napsütés/eső/hó/köd/zivatar/szél az ablakon át, valós és gyorsított idő.
 - **Berendezés:** pult sörcsappal, italos polcok, asztalok/székek, biliárd, csocsó, darts, zenegép, képcsöves TV, falióra, naptár, ventilátor, játékgép, hűtő, mosdó, ajtó, ablakok utcára régi autókkal és kerékpárokkal.
@@ -43,15 +44,15 @@ Vektorgrafikus magyar kocsmaszimulátor: végtelenített, önálló életet él�
 
 ## Teljesítményprofilok
 
-| Profil | Max vendég | Cél FPS |
-|---|---:|---:|
-| Ultra Low | 10 | 25–30 |
-| Low | 20 | 30 |
-| Medium | 40 | 30–60 |
-| High | 60 | 60 |
-| Ultra | 100 | 60 |
+| Profil | Max vendég | Cél FPS | Grafikai részletszint |
+|---|---:|---:|---:|
+| Ultra Low | 10 | 25–30 | 0 – alap |
+| Low | 20 | 30 | 1 – kevés részlet |
+| Medium | 40 | 30–60 | 2 – teljes |
+| High | 60 | 60 | 3 – extra effektek |
+| Ultra | 100 | 60 | 3 – extra effektek |
 
-Automatikus FPS-mérés és minőségcsökkentés (árnyék, belső renderfelbontás, animáció). A motor Canvas 2D vektoros renderelő – ez egyben a tartalék mód is, grafikai inkompatibilitás miatt nem lesz fekete képernyő.
+Automatikus FPS-mérés és minőségcsökkentés (árnyék, grafikai részletszint, belső renderfelbontás, animáció). A fényfoltok és a vignetta előrenderelt sprite-ok, így a gazdagabb grafika nem frame-enkénti gradiensszámításból áll. A motor Canvas 2D vektoros renderelő – ez egyben a tartalék mód is, grafikai inkompatibilitás miatt nem lesz fekete képernyő.
 
 ## Technikai megjegyzés (dokumentált eltérés)
 

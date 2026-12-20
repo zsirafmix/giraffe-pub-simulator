@@ -16,7 +16,7 @@ const start = html.indexOf('var FALLBACK_VERSION_URL');
 const end = html.indexOf('window.onNativeUpdateResult');
 ok(start >= 0 && end > start, 'frissítési JS blokk nem található');
 let settings = { driveVersionFileId: '', versionUrl: '' };
-const APP_VERSION = '1.0.4', APP_VERSION_CODE = 5;
+const APP_VERSION = '1.0.5', APP_VERSION_CODE = 6;
 const api = eval(html.slice(start, end) +
   '\n;({compareVersions, isNewerVersion, parseVersionInfo, updateSource, driveDirectUrl})');
 const { compareVersions, isNewerVersion, parseVersionInfo, updateSource, driveDirectUrl } = api;
@@ -25,17 +25,17 @@ const { compareVersions, isNewerVersion, parseVersionInfo, updateSource, driveDi
 ok(compareVersions('1.0.10', '1.0.9') > 0, '1.0.10 > 1.0.9');
 ok(compareVersions('1.0.3', '1.0.3') === 0, 'azonos verzió');
 ok(compareVersions('v1.1', '1.0.9') > 0, 'v előtag');
-ok(isNewerVersion({ version: '1.0.5', versionCode: 6 }), 'versionCode újabb');
+ok(isNewerVersion({ version: '1.0.6', versionCode: 7 }), 'versionCode újabb');
 ok(!isNewerVersion({ version: '9.9.9', versionCode: 4 }), 'versionCode dönt, nem a szöveg');
 ok(!isNewerVersion({ version: '1.0.2', versionCode: 3 }), 'régebbi nem új');
-ok(isNewerVersion({ version: '1.0.5' }), 'versionCode nélkül szöveg dönt');
-ok(!isNewerVersion({ version: '1.0.4' }), 'azonos szöveg nem új');
+ok(isNewerVersion({ version: '1.0.6' }), 'versionCode nélkül szöveg dönt');
+ok(!isNewerVersion({ version: '1.0.5' }), 'azonos szöveg nem új');
 ok(!isNewerVersion(null) && !isNewerVersion({}), 'üres adat nem új');
 
 // 2) JSON feldolgozás
-const info = parseVersionInfo({ version: '1.0.4', versionCode: 5, changelog: 'x',
+const info = parseVersionInfo({ version: '1.0.5', versionCode: 6, changelog: 'x',
   apkUrl: 'https://drive.google.com/uc?export=download&id=ABC', apkSize: 123, sha256: 'AB12' });
-ok(info && info.versionCode === 5 && info.sha256 === 'ab12' && info.apkSize === 123, 'parseVersionInfo mezők');
+ok(info && info.versionCode === 6 && info.sha256 === 'ab12' && info.apkSize === 123, 'parseVersionInfo mezők');
 ok(parseVersionInfo(null) === null && parseVersionInfo({}) === null, 'hibás JSON -> null');
 ok(parseVersionInfo({ latestVersion: '2.0', notes: 'n' }).version === '2.0', 'latestVersion/notes tartalék');
 
@@ -72,7 +72,7 @@ ok(kt.includes('DRIVE_VERSION_JSON_FILE_ID'), 'Drive azonosító konstans');
 ok(kt.includes('1ONJNTQgKG3RJj8WUikLGgbloUXThSPOG'), 'Drive mappa azonosító dokumentálva');
 ok(html.includes('window.AndroidUpdate.check(!!manual'), 'JS natív híd hívás');
 ok(html.includes('id="setDriveVersionId"'), 'Drive azonosító beállítás mező');
-ok(html.includes('APP_VERSION = "1.0.4"') && html.includes('APP_VERSION_CODE = 5'), 'verzió 1.0.4 / code 5');
+ok(html.includes('APP_VERSION = "1.0.5"') && html.includes('APP_VERSION_CODE = 6'), 'verzió 1.0.5 / code 6');
 ok(html.includes('if(window.AndroidUpdate||settings.checkOnStart) checkUpdate(false);'),
   'induláskori ellenőrzés');
 

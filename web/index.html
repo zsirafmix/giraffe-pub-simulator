@@ -103,7 +103,7 @@ body.paused #pausedBadge{display:block}
 
   <div id="hud">
     <span class="brand">🦒 GIRAFFE PUB</span>
-    <span class="versionBadge" id="versionBadge" title="Alkalmazás verziója">v1.0.4</span>
+    <span class="versionBadge" id="versionBadge" title="Alkalmazás verziója">v1.0.5</span>
     <span class="pill" id="hudClock">🕐 17:00 · 1. nap</span>
     <span class="pill" id="hudPhase">Este</span>
     <span class="pill" id="hudMoney">💰 0 Ft</span>
@@ -149,7 +149,7 @@ body.paused #pausedBadge{display:block}
         <button data-action="close">✕ Bezárás (Esc)</button>
       </div>
       <p class="hint">Navigáció: ↑/↓ vagy D-pad, OK/Enter választ, Esc/Vissza bezár.<br>
-      GIRAFFE PUB SIMULATOR <span id="quickVersion">v1.0.4</span></p>
+      GIRAFFE PUB SIMULATOR <span id="quickVersion">v1.0.5</span></p>
     </div>
   </div>
 
@@ -240,8 +240,8 @@ body.paused #pausedBadge{display:block}
 
 <script>
 "use strict";
-var APP_VERSION = "1.0.4";
-var APP_VERSION_CODE = 5;
+var APP_VERSION = "1.0.5";
+var APP_VERSION_CODE = 6;
 var $ = function(id){ return document.getElementById(id); };
 var clamp = function(v,a,b){ return Math.max(a, Math.min(b, v)); };
 var rand = function(a,b){ return a + Math.random()*(b-a); };
@@ -250,12 +250,21 @@ var pick = function(arr){ return arr[Math.floor(Math.random()*arr.length)]; };
 var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 var PROFILES = {
-  ultraLow:{maxGuests:10,  targetFps:24, label:"Ultra Low"},
-  low:     {maxGuests:20,  targetFps:30, label:"Low"},
-  medium:  {maxGuests:40,  targetFps:40, label:"Medium"},
-  high:    {maxGuests:60,  targetFps:60, label:"High"},
-  ultra:   {maxGuests:100, targetFps:60, label:"Ultra"}
+  ultraLow:{maxGuests:10,  targetFps:24, label:"Ultra Low", detail:0},
+  low:     {maxGuests:20,  targetFps:30, label:"Low",       detail:1},
+  medium:  {maxGuests:40,  targetFps:40, label:"Medium",    detail:2},
+  high:    {maxGuests:60,  targetFps:60, label:"High",      detail:3},
+  ultra:   {maxGuests:100, targetFps:60, label:"Ultra",     detail:3}
 };
+/* Grafikai részletszint profil szerint: 0 = alap (gyenge projektor),
+   1 = kevés részlet, 2 = teljes tér/fény/animáció, 3 = extra effektek.
+   Az automatikus minőségcsökkentés (quality.level) tovább csökkenti. */
+var DETAIL_LEVELS={ultraLow:0,low:1,medium:2,high:3,ultra:3};
+function detailLevelFor(profile,qualityLevel){
+  var base=(profile in DETAIL_LEVELS)?DETAIL_LEVELS[profile]:2;
+  var drop=qualityLevel>=3?2:(qualityLevel>=1?1:0);
+  return clamp(base-drop,0,3);
+}
 
 /* Rádióállomások – Radio Browser UUID-kkel (élőben ellenőrizve 2026-12-19).
    A uuid a Tuneping tartalék dalcím-lekérdezéshez és a Radio Browser
@@ -522,11 +531,12 @@ var state = {
   paused:false, projector:false,
   mood:60, guests:[], particles:[], animals:[],
   tvMatch:false, tvScore:[0,0], tvMinute:0,
-  tvProgram:"foci", tvProgramTimer:45, tvStatic:0, tvHeadline:0,
+  tvProgram:"foci", tvProgramTimer:45, tvStatic:0, tvHeadline:0, weather:"napsütés",
   birthdayGuest:null, musician:null,
   followGuest:null, eventFocus:null, eventFocusUntil:0
 };
-var quality = {level:0, shadows:true, particles:true, bgAnim:true, renderScale:1, animStep:1};
+var quality = {level:0, shadows:true, particles:true, bgAnim:true, renderScale:1, animStep:1, detail:2};
+function detailLevel(){ return detailLevelFor(settings.profile,quality.level); }
 var cam = {x:0,y:0,zoom:1, tx:0,ty:0,tzoom:1};
 var WORLD = {w:1280,h:720};
 var nextGuestId=1, spawnTimer=2, saveTimer=20, eventTimer=45, animalTimer=rand(14,30), nextAnimalId=1, musicianTimer=rand(60,140);
@@ -929,7 +939,7 @@ function makeGuest(forceType){
     wallet:randi(2500,16000), spent:0, favDrink:pick(type.fav), drink:null, drinkLevel:0,
     pendingDrink:null, bubble:"", bubbleUntil:0, bubblePriority:0, bubbleSeq:0, bubbleX:null, bubbleY:null, timer:rand(1,3), rounds:0, maxRounds:randi(1,4),
     scale:rand(0.92,1.08), hat:Math.random()<0.25, glasses:Math.random()<0.2,
-    singing:false, arguing:0, arrivedAt:state.minutes
+    singing:false, arguing:0, laughUntil:0, danceUntil:0, arrivedAt:state.minutes
   };
 }
 /* ===== Szövegbuborék-kezelés: prioritás + várósor =====
@@ -1269,7 +1279,9 @@ function socialize(g){
   var roll=Math.random();
   if(settings.tvOn&&state.tvProgram==="foci" && Math.random()<0.35){ say(g,pick(LINES.foci)); g.mood=clamp(g.mood+3,0,100); return; }
   if(g.singing || (state.musician && Math.random()<0.3)){
-    say(g,pick(LINES.enek),4,2); g.mood=clamp(g.mood+6,0,100); return;
+    say(g,pick(LINES.enek),4,2); g.mood=clamp(g.mood+6,0,100);
+    if(state.musician&&g!==state.musician) g.danceUntil=performance.now()+rand(4000,9000);
+    return;
   }
   if(roll<0.16){
     say(g,pick(LINES.vita)); g.arguing=3;
@@ -1278,8 +1290,9 @@ function socialize(g){
         setTimeout(function(){ startFight(g,o); },900); }
     g.mood=clamp(g.mood-3,0,100); return;
   }
-  if(roll<0.34){ say(g,pick(LINES.vicc)); SFX.laugh();
-    near.forEach(function(o){ o.mood=clamp(o.mood+5,0,100); if(Math.random()<0.5) say(o,"😂 Hahaha!"); });
+  if(roll<0.34){ say(g,pick(LINES.vicc)); SFX.laugh(); g.laughUntil=performance.now()+2600;
+    near.forEach(function(o){ o.mood=clamp(o.mood+5,0,100); o.laughUntil=performance.now()+rand(1800,3400);
+      if(Math.random()<0.5) say(o,"😂 Hahaha!"); });
     g.mood=clamp(g.mood+6,0,100); return;
   }
   var topic=pick(["foci","munka","ido","altalanos","altalanos"]);
@@ -1671,18 +1684,125 @@ function skyColors(){
 }
 function rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
   ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+/* ===== Grafikai segédek: előrenderelt fényfolt/vignetta (olcsó, cache-elt) ===== */
+function detRand(n){ var x=Math.sin(n*127.1+311.7)*43758.5453; return x-Math.floor(x); }
+var glowSprite=null, vignetteSprite=null;
+function makeGlowSprite(){
+  if(glowSprite) return glowSprite;
+  try{
+    var c=document.createElement("canvas"); c.width=c.height=256;
+    var g=c.getContext("2d");
+    var gr=g.createRadialGradient(128,128,4,128,128,128);
+    gr.addColorStop(0,"rgba(255,216,150,.9)");
+    gr.addColorStop(0.35,"rgba(255,182,92,.34)");
+    gr.addColorStop(1,"rgba(255,160,60,0)");
+    g.fillStyle=gr; g.fillRect(0,0,256,256);
+    glowSprite=c;
+  }catch(e){ glowSprite=null; }
+  return glowSprite;
+}
+function drawGlow(x,y,r,alpha){
+  var sp=makeGlowSprite(); if(!sp||alpha<=0) return;
+  ctx.save(); ctx.globalAlpha=clamp(alpha,0,1);
+  ctx.drawImage(sp,x-r,y-r,r*2,r*2); ctx.restore();
+}
+function drawVignette(alpha){
+  if(!vignetteSprite){
+    try{
+      var c=document.createElement("canvas"); c.width=640; c.height=360;
+      var g=c.getContext("2d");
+      var gr=g.createRadialGradient(320,180,120,320,180,420);
+      gr.addColorStop(0,"rgba(12,6,2,0)");
+      gr.addColorStop(0.72,"rgba(12,6,2,.18)");
+      gr.addColorStop(1,"rgba(12,6,2,.62)");
+      g.fillStyle=gr; g.fillRect(0,0,640,360);
+      vignetteSprite=c;
+    }catch(e){ vignetteSprite=null; }
+  }
+  if(!vignetteSprite) return;
+  ctx.save(); ctx.globalAlpha=clamp(alpha,0,1);
+  ctx.drawImage(vignetteSprite,0,0,WORLD.w,WORLD.h); ctx.restore();
+}
 function drawPub(t){
-  var sky=skyColors(), evening=state.minutes>=17*60;
+  var sky=skyColors(), evening=state.minutes>=17*60, dl=detailLevel();
   var wall=ctx.createLinearGradient(0,0,0,470);
   wall.addColorStop(0,evening?"#5a3a22":"#7a5230"); wall.addColorStop(1,evening?"#3d2716":"#5f3f24");
   ctx.fillStyle=wall; ctx.fillRect(0,0,WORLD.w,470);
+  if(dl>=2){ /* tapétaminta: halvány rombuszpontok */
+    ctx.fillStyle="rgba(255,224,170,.055)";
+    for(var wy=34;wy<344;wy+=52) for(var wx=((wy/52)%2?40:0)+22;wx<WORLD.w;wx+=80){
+      ctx.save(); ctx.translate(wx,wy); ctx.rotate(Math.PI/4); ctx.fillRect(-4,-4,8,8); ctx.restore();
+    }
+  }
+  if(dl>=3){ /* kopásfoltok a falon */
+    for(var wi=0;wi<9;wi++){
+      ctx.fillStyle="rgba(30,16,6,"+(0.05+detRand(wi*3+1)*0.07)+")";
+      ctx.beginPath();
+      ctx.ellipse(detRand(wi*7+2)*WORLD.w,60+detRand(wi*11+3)*300,
+        40+detRand(wi*13+4)*90,18+detRand(wi*17+5)*40,detRand(wi)*0.6-0.3,0,7);
+      ctx.fill();
+    }
+  }
+  if(dl>=1){ /* lambéria + szegélyléc */
+    ctx.fillStyle=evening?"#38220f":"#4c3018"; ctx.fillRect(0,356,WORLD.w,114);
+    ctx.strokeStyle="rgba(0,0,0,.35)"; ctx.lineWidth=2;
+    ctx.beginPath();
+    for(var lx2=18;lx2<WORLD.w;lx2+=36){ ctx.moveTo(lx2,360); ctx.lineTo(lx2,470); }
+    ctx.stroke();
+    ctx.strokeStyle="rgba(255,214,150,.10)"; ctx.lineWidth=1;
+    ctx.beginPath();
+    for(var lx3=20;lx3<WORLD.w;lx3+=36){ ctx.moveTo(lx3,360); ctx.lineTo(lx3,470); }
+    ctx.stroke();
+    ctx.fillStyle="#6b4423"; ctx.fillRect(0,348,WORLD.w,11);
+    ctx.fillStyle="rgba(255,230,180,.16)"; ctx.fillRect(0,348,WORLD.w,3);
+  }
   ctx.fillStyle="rgba(0,0,0,.18)"; ctx.fillRect(0,430,WORLD.w,40);
   var floor=ctx.createLinearGradient(0,470,0,WORLD.h);
   floor.addColorStop(0,"#8a5f36"); floor.addColorStop(1,"#5f3d20");
   ctx.fillStyle=floor; ctx.fillRect(0,470,WORLD.w,WORLD.h-470);
+  if(dl>=1){ /* padlódeszkák váltakozó tónussal + erezet */
+    for(var pb=0;pb<6;pb++){
+      if(pb%2) { ctx.fillStyle="rgba(0,0,0,.10)"; ctx.fillRect(0,470+pb*42,WORLD.w,42); }
+      else { ctx.fillStyle="rgba(255,220,170,.045)"; ctx.fillRect(0,470+pb*42,WORLD.w,42); }
+    }
+    if(dl>=2){
+      ctx.strokeStyle="rgba(46,26,10,.28)"; ctx.lineWidth=1.4;
+      for(var gi2=0;gi2<26;gi2++){
+        var gx=detRand(gi2*19+6)*WORLD.w, gy=482+detRand(gi2*23+7)*222;
+        ctx.beginPath(); ctx.moveTo(gx,gy);
+        ctx.quadraticCurveTo(gx+34,gy+3-detRand(gi2*29)*6,gx+72,gy+2);
+        ctx.stroke();
+      }
+    }
+    if(dl>=3){ /* görcsök, kopott foltok */
+      for(var ki=0;ki<12;ki++){
+        ctx.strokeStyle="rgba(40,22,8,.4)"; ctx.lineWidth=1.6;
+        ctx.beginPath();
+        ctx.ellipse(detRand(ki*31+8)*WORLD.w,486+detRand(ki*37+9)*216,7,3.4,0,0,7);
+        ctx.stroke();
+      }
+    }
+  }
   ctx.strokeStyle="rgba(0,0,0,.25)"; ctx.lineWidth=2;
   for(var fx=0;fx<=WORLD.w;fx+=90){ ctx.beginPath(); ctx.moveTo(fx,470); ctx.lineTo(fx-40,WORLD.h); ctx.stroke(); }
   for(var fy=505;fy<WORLD.h;fy+=42){ ctx.beginPath(); ctx.moveTo(0,fy); ctx.lineTo(WORLD.w,fy); ctx.stroke(); }
+  if(dl>=2){ /* kopott szőnyeg középen, mintás szegéllyel */
+    ctx.fillStyle="rgba(122,31,43,.5)";
+    ctx.beginPath(); ctx.moveTo(330,712); ctx.lineTo(430,566); ctx.lineTo(880,566); ctx.lineTo(990,712); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle="rgba(232,201,140,.5)"; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(356,700); ctx.lineTo(448,580); ctx.lineTo(866,580); ctx.lineTo(962,700); ctx.closePath(); ctx.stroke();
+    ctx.fillStyle="rgba(232,201,140,.35)";
+    for(var ri=0;ri<9;ri++){ var rx=470+ri*46;
+      ctx.save(); ctx.translate(rx,640); ctx.rotate(Math.PI/4); ctx.fillRect(-6,-6,12,12); ctx.restore(); }
+  }
+  if(dl>=1){ /* mennyezeti gerendák */
+    ctx.fillStyle="#2e1c0e"; ctx.fillRect(0,0,WORLD.w,16);
+    [110,410,710,1010].forEach(function(bx){
+      ctx.fillStyle="#3a2412"; ctx.fillRect(bx,0,30,34);
+      ctx.fillStyle="rgba(255,220,170,.10)"; ctx.fillRect(bx,30,30,4);
+    });
+  }
   /* Ablak */
   ctx.fillStyle="#3a2412"; rr(1030,80,190,190,8); ctx.fill();
   var sg=ctx.createLinearGradient(0,90,0,260); sg.addColorStop(0,sky[0]); sg.addColorStop(1,sky[1]);
@@ -1690,8 +1810,96 @@ function drawPub(t){
   if(state.minutes>=20*60){ ctx.fillStyle="#fff8d8"; ctx.beginPath(); ctx.arc(1170,125,17,0,7); ctx.fill();
     ctx.fillStyle=sky[0]; ctx.beginPath(); ctx.arc(1180,118,15,0,7); ctx.fill(); }
   else { ctx.fillStyle="#ffe98a"; ctx.beginPath(); ctx.arc(1085,130,22,0,7); ctx.fill(); }
+  if(dl>=1){ /* kinti táj: dombok, házak, utcai lámpa */
+    ctx.save(); rr(1042,92,166,166,5); ctx.clip();
+    ctx.fillStyle=evening?"rgba(24,30,52,.85)":"rgba(90,130,90,.75)";
+    ctx.beginPath(); ctx.moveTo(1042,258); ctx.quadraticCurveTo(1100,196,1150,232);
+    ctx.quadraticCurveTo(1186,210,1208,226); ctx.lineTo(1208,258); ctx.closePath(); ctx.fill();
+    ctx.fillStyle=evening?"#141c30":"#6b7a6e";
+    ctx.fillRect(1062,214,34,30); ctx.fillRect(1146,222,28,24);
+    ctx.beginPath(); ctx.moveTo(1058,214); ctx.lineTo(1079,198); ctx.lineTo(1100,214); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(1142,222); ctx.lineTo(1160,208); ctx.lineTo(1178,222); ctx.closePath(); ctx.fill();
+    if(evening){ ctx.fillStyle="#ffd76a";
+      ctx.fillRect(1070,224,7,8); ctx.fillRect(1084,224,7,8); ctx.fillRect(1156,230,6,7); }
+    ctx.strokeStyle=evening?"#0e1424":"#4c5a4e"; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(1128,258); ctx.lineTo(1128,214); ctx.stroke();
+    if(evening) drawGlow(1128,210,34,0.8);
+    ctx.fillStyle="#ffe9a8"; ctx.beginPath(); ctx.arc(1128,210,5,0,7); ctx.fill();
+    /* időjárás az ablakon kívül */
+    var wth=state.weather||"napsütés";
+    if(!reducedMotion&&(wth==="eső"||wth==="zivatar")){
+      var drops=dl>=3?52:(dl>=2?36:20);
+      ctx.strokeStyle="rgba(200,225,255,.55)"; ctx.lineWidth=1.6;
+      ctx.beginPath();
+      for(var di=0;di<drops;di++){
+        var dxp=1046+detRand(di*41+10)*158;
+        var dyp=92+((detRand(di*43+11)*220 + t*(wth==="zivatar"?0.55:0.38))%178);
+        ctx.moveTo(dxp,dyp); ctx.lineTo(dxp-3,dyp+13);
+      }
+      ctx.stroke();
+      if(wth==="zivatar"&&dl>=2&&Math.sin(t*0.0011)>0.985){
+        ctx.fillStyle="rgba(230,238,255,.5)"; ctx.fillRect(1042,92,166,166);
+      }
+    }else if(!reducedMotion&&wth==="hó"){
+      var flakes=dl>=3?46:(dl>=2?32:18);
+      ctx.fillStyle="rgba(255,255,255,.9)";
+      for(var fi=0;fi<flakes;fi++){
+        var fxp=1046+detRand(fi*47+12)*158+Math.sin(t*0.001+fi)*6;
+        var fyp=92+((detRand(fi*53+13)*200 + t*0.045)%176);
+        ctx.beginPath(); ctx.arc(fxp,fyp,dl>=2?2.6:2,0,7); ctx.fill();
+      }
+    }else if(wth==="köd"){
+      ctx.fillStyle="rgba(225,232,238,.42)"; ctx.fillRect(1042,150,166,108);
+      ctx.fillStyle="rgba(225,232,238,.3)"; ctx.fillRect(1042,116,166,44);
+    }else if(wth==="felhős"||wth==="szél"){
+      ctx.fillStyle="rgba(240,244,248,.75)";
+      for(var ci=0;ci<3;ci++){
+        var cxp=1070+ci*52+(!reducedMotion?Math.sin(t*0.0004+ci*2)*(wth==="szél"?16:7):0);
+        ctx.beginPath(); ctx.arc(cxp,118+ci*14,17,0,7); ctx.arc(cxp+18,122+ci*14,13,0,7); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
   ctx.strokeStyle="#3a2412"; ctx.lineWidth=7;
   ctx.beginPath(); ctx.moveTo(1125,92); ctx.lineTo(1125,258); ctx.moveTo(1042,175); ctx.lineTo(1208,175); ctx.stroke();
+  if(dl>=1){ /* függönyök + karnis */
+    ctx.strokeStyle="#221407"; ctx.lineWidth=5;
+    ctx.beginPath(); ctx.moveTo(1018,72); ctx.lineTo(1232,72); ctx.stroke();
+    ctx.fillStyle="#c9a227";
+    ctx.beginPath(); ctx.arc(1016,72,7,0,7); ctx.arc(1234,72,7,0,7); ctx.fill();
+    [0,1].forEach(function(side){
+      var cx0=side?1196:1054, dir=side?1:-1;
+      ctx.fillStyle=evening?"#6e1b28":"#8e2434";
+      ctx.beginPath();
+      ctx.moveTo(cx0,74);
+      ctx.quadraticCurveTo(cx0+dir*30,150,cx0+dir*16,272);
+      ctx.lineTo(cx0-dir*14,272);
+      ctx.quadraticCurveTo(cx0-dir*4,170,cx0-dir*16,74);
+      ctx.closePath(); ctx.fill();
+      if(dl>=2){ ctx.strokeStyle="rgba(0,0,0,.35)"; ctx.lineWidth=2.4;
+        for(var fold=0;fold<3;fold++){
+          ctx.beginPath();
+          ctx.moveTo(cx0-dir*8+dir*fold*9,80);
+          ctx.quadraticCurveTo(cx0+dir*8+dir*fold*6,170,cx0-dir*2+dir*fold*7,266);
+          ctx.stroke();
+        }
+        ctx.fillStyle="#c9a227"; ctx.fillRect(cx0-dir*15,206,32,7); /* megkötő */
+      }
+    });
+    if(dl>=2){ /* drapéria felül */
+      ctx.fillStyle=evening?"#6e1b28":"#8e2434";
+      ctx.beginPath(); ctx.moveTo(1038,74); ctx.lineTo(1212,74);
+      for(var sc=0;sc<5;sc++) ctx.quadraticCurveTo(1195-sc*35,102,1178-sc*35,74);
+      ctx.closePath(); ctx.fill();
+    }
+    /* ablakon beszűrődő fénycsík a padlóra */
+    if(dl>=2){
+      var dayF=state.minutes<12*60?0.13:(state.minutes<17*60?0.16:(state.minutes<20*60?0.10:0.035));
+      ctx.fillStyle="rgba(255,226,160,"+dayF+")";
+      ctx.beginPath(); ctx.moveTo(1050,262); ctx.lineTo(1204,262);
+      ctx.lineTo(1120,520); ctx.lineTo(880,520); ctx.closePath(); ctx.fill();
+    }
+  }
   /* Ajtó */
   ctx.fillStyle="#2e1c0e"; rr(38,300,104,190,8); ctx.fill();
   ctx.fillStyle="#6b4423"; rr(48,310,84,180,6); ctx.fill();
@@ -1699,14 +1907,79 @@ function drawPub(t){
   ctx.fillStyle="#ffd76a"; ctx.beginPath(); ctx.arc(120,408,6,0,7); ctx.fill();
   ctx.fillStyle="#fff6e6"; ctx.font="bold 17px system-ui"; ctx.textAlign="center";
   ctx.fillText("NYITVA",90,288);
-  /* Faliképek */
+  /* Faliképek, óra, naptár, zászló, plakát */
   [[180,110,"🦒"],[1010,320,"🍺"]].forEach(function(p){
     ctx.fillStyle="#2e1c0e"; rr(p[0]-42,p[1]-42,84,84,6); ctx.fill();
     ctx.fillStyle="#e8d9b8"; rr(p[0]-34,p[1]-34,68,68,4); ctx.fill();
     ctx.font="44px system-ui"; ctx.fillText(p[2],p[0],p[1]+16);
+    if(dl>=2){ ctx.strokeStyle="rgba(201,162,39,.7)"; ctx.lineWidth=2; rr(p[0]-37,p[1]-37,74,74,4); ctx.stroke(); }
   });
+  if(dl>=1){
+    /* falióra a szimulált idővel */
+    ctx.fillStyle="#2e1c0e"; ctx.beginPath(); ctx.arc(920,292,37,0,7); ctx.fill();
+    ctx.fillStyle="#f2e8d2"; ctx.beginPath(); ctx.arc(920,292,31,0,7); ctx.fill();
+    ctx.strokeStyle="#5a4632"; ctx.lineWidth=2;
+    for(var hm=0;hm<12;hm++){ var ha=hm/12*Math.PI*2;
+      ctx.beginPath();
+      ctx.moveTo(920+Math.sin(ha)*25,292-Math.cos(ha)*25);
+      ctx.lineTo(920+Math.sin(ha)*29,292-Math.cos(ha)*29); ctx.stroke(); }
+    var hh=(state.minutes/60)%12, mm=state.minutes%60;
+    ctx.strokeStyle="#241a12"; ctx.lineWidth=4; ctx.lineCap="round";
+    ctx.beginPath(); ctx.moveTo(920,292);
+    ctx.lineTo(920+Math.sin(hh/12*Math.PI*2)*16,292-Math.cos(hh/12*Math.PI*2)*16); ctx.stroke();
+    ctx.lineWidth=2.6;
+    ctx.beginPath(); ctx.moveTo(920,292);
+    ctx.lineTo(920+Math.sin(mm/60*Math.PI*2)*24,292-Math.cos(mm/60*Math.PI*2)*24); ctx.stroke();
+    ctx.fillStyle="#b03030"; ctx.beginPath(); ctx.arc(920,292,3.4,0,7); ctx.fill();
+    /* naptár */
+    ctx.fillStyle="#f5efdd"; rr(62,150,66,88,4); ctx.fill();
+    ctx.fillStyle="#b03030"; rr(62,150,66,20,4); ctx.fill();
+    ctx.fillStyle="#ffffff"; ctx.font="bold 12px system-ui"; ctx.textAlign="center";
+    ctx.fillText(state.day+". NAP",95,164);
+    if(dl>=2){ ctx.fillStyle="#8a7a5e";
+      for(var cr=0;cr<5;cr++) for(var cc=0;cc<5;cc++)
+        ctx.fillRect(70+cc*11,178+cr*11,7,7);
+      ctx.strokeStyle="#b03030"; ctx.lineWidth=2.2;
+      ctx.beginPath(); ctx.arc(73+(state.day%5)*11,181+Math.floor(state.day/5)%5*11,7,0,7); ctx.stroke();
+    }
+    /* magyar zászló */
+    ctx.strokeStyle="#221407"; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.moveTo(188,196); ctx.lineTo(188,268); ctx.stroke();
+    var wave=(!reducedMotion&&dl>=2)?Math.sin(t*0.003)*3:0;
+    ctx.fillStyle="#c0392b"; ctx.fillRect(188,198,54,15);
+    ctx.fillStyle="#f5f0e6"; ctx.fillRect(188,213+wave*0.4,54,15);
+    ctx.fillStyle="#2e6b3a"; ctx.fillRect(188,228+wave*0.7,54,15);
+    /* plakát */
+    ctx.save(); ctx.translate(952,404); ctx.rotate(-0.02);
+    ctx.fillStyle="#e8d9b8"; rr(-44,-34,88,68,3); ctx.fill();
+    ctx.strokeStyle="#8e1f2f"; ctx.lineWidth=3; rr(-40,-30,80,60,3); ctx.stroke();
+    ctx.fillStyle="#8e1f2f"; ctx.font="bold 19px system-ui"; ctx.textAlign="center";
+    ctx.fillText("FRÖCCS",0,-4);
+    ctx.font="12px system-ui"; ctx.fillStyle="#5a4632";
+    ctx.fillText("hidegen jó",0,16);
+    ctx.restore();
+    if(dl>=3){ /* kis fényképek sorban */
+      for(var ph=0;ph<3;ph++){
+        ctx.fillStyle="#f5efdd"; rr(144+ph*36,292,30,44,2); ctx.fill();
+        ctx.font="20px system-ui"; ctx.textAlign="center";
+        ctx.fillText(["🦒","🍺","🎻"][ph],159+ph*36,322);
+      }
+    }
+  }
   /* Polc üvegekkel */
+  if(dl>=1){ /* tükrös hátlap */
+    ctx.fillStyle=evening?"rgba(46,34,24,.85)":"rgba(70,54,38,.85)";
+    ctx.fillRect(244,92,632,136);
+    if(dl>=2){ ctx.fillStyle="rgba(255,240,210,.07)";
+      ctx.beginPath(); ctx.moveTo(320,228); ctx.lineTo(560,92); ctx.lineTo(660,92); ctx.lineTo(430,228); ctx.closePath(); ctx.fill(); }
+    ctx.strokeStyle="#2e1c0e"; ctx.lineWidth=4; ctx.strokeRect(244,92,632,136);
+  }
   ctx.fillStyle="#3a2412"; ctx.fillRect(250,150,620,12); ctx.fillRect(250,215,620,12);
+  if(dl>=1){ ctx.fillStyle="rgba(255,230,180,.18)";
+    ctx.fillRect(250,150,620,3); ctx.fillRect(250,215,620,3);
+    ctx.fillStyle="#2e1c0e";
+    [280,540,800].forEach(function(bxx){ ctx.fillRect(bxx,162,8,18); ctx.fillRect(bxx,227,8,18); });
+  }
   var bottleCols=["#7ac74f","#c23b2e","#3a86c9","#f2b233","#8a4ac9","#2e9e8a"];
   for(var b=0;b<16;b++){
     var bx=268+b*38, bh=34+((b*37)%18);
@@ -1714,7 +1987,25 @@ function drawPub(t){
     rr(bx,150-bh,17,bh,4); ctx.fill(); ctx.fillRect(bx+5,150-bh-9,7,10);
     ctx.fillStyle=bottleCols[(b+3)%bottleCols.length];
     rr(bx+8,215-bh,15,bh,4); ctx.fill(); ctx.fillRect(bx+12,215-bh-8,6,9);
+    if(dl>=1){ /* címke + fénycsík az üvegeken */
+      ctx.fillStyle="rgba(245,238,220,.88)";
+      ctx.fillRect(bx+3,150-bh+12,11,13); ctx.fillRect(bx+11,215-bh+11,9,12);
+      ctx.fillStyle="rgba(255,255,255,.4)";
+      ctx.fillRect(bx+2,150-bh+3,3,bh-8); ctx.fillRect(bx+10,215-bh+3,2.6,bh-8);
+      ctx.fillStyle="#c9a227"; ctx.fillRect(bx+5,150-bh-11,7,4); ctx.fillRect(bx+12,215-bh-10,6,4);
+    }
   }
+  if(dl>=2){ /* poharak a polc alatt, lógatva */
+    for(var gl=0;gl<10;gl++){
+      var glx=292+gl*58;
+      ctx.strokeStyle="rgba(220,235,245,.75)"; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(glx,232); ctx.lineTo(glx,240); ctx.stroke();
+      ctx.fillStyle="rgba(210,230,242,.4)";
+      ctx.beginPath(); ctx.moveTo(glx-9,240); ctx.lineTo(glx+9,240);
+      ctx.lineTo(glx+5,256); ctx.lineTo(glx-5,256); ctx.closePath(); ctx.fill();
+    }
+  }
+  if(settings.tvOn&&dl>=1) drawGlow(1010,142,205,evening?0.34:0.16); /* TV fénye */
   /* Tévé: folyamatos adás (foci/híradó/időjárás/reklám/film) */
   ctx.fillStyle="#111111"; rr(905,78,210,128,8); ctx.fill();
   ctx.save(); rr(913,86,194,112,5); ctx.clip();
@@ -1790,7 +2081,12 @@ function drawPub(t){
   ctx.restore();
   if(settings.tvOn){ ctx.fillStyle="#ff5252"; ctx.beginPath(); ctx.arc(1096,196,3.4,0,7); ctx.fill(); }
   /* Zenegép / rádió */
+  if(dl>=1) drawGlow(1200,405,150,(evening?0.30:0.15)+
+    (!reducedMotion&&quality.bgAnim?Math.sin(t*0.004)*0.05:0));
   ctx.fillStyle="#7a1f2b"; rr(1152,330,96,150,44); ctx.fill();
+  if(dl>=2){ ctx.strokeStyle="rgba(255,190,90,.65)"; ctx.lineWidth=3;
+    rr(1158,336,84,138,40); ctx.stroke();
+  }
   ctx.fillStyle="#ffb340"; rr(1166,344,68,66,32); ctx.fill();
   var glow=quality.bgAnim&&!reducedMotion?(0.55+0.35*Math.sin(t*0.004)):0.7;
   ctx.fillStyle="rgba(255,240,180,"+glow+")"; ctx.beginPath(); ctx.arc(1200,378,20,0,7); ctx.fill();
@@ -1808,58 +2104,181 @@ function drawPub(t){
     ctx.fillStyle="#2e4a3a"; ctx.beginPath();
     ctx.moveTo(lx-34,96+flick); ctx.lineTo(lx+34,96+flick); ctx.lineTo(lx+14,62+flick); ctx.lineTo(lx-14,62+flick); ctx.closePath(); ctx.fill();
     ctx.fillStyle="#ffe9a8"; ctx.beginPath(); ctx.arc(lx,100+flick,11,0,7); ctx.fill();
-    if(evening&&quality.shadows){
-      var lg=ctx.createRadialGradient(lx,110,10,lx,110,230);
-      lg.addColorStop(0,"rgba(255,190,90,.30)"); lg.addColorStop(1,"rgba(255,190,90,0)");
-      ctx.fillStyle=lg; ctx.beginPath(); ctx.arc(lx,110,230,0,7); ctx.fill();
+    if(dl>=2){ /* fénykúp a lámpa alatt */
+      ctx.fillStyle="rgba(255,214,140,"+(evening?0.10:0.05)+")";
+      ctx.beginPath(); ctx.moveTo(lx-30,98+flick); ctx.lineTo(lx+30,98+flick);
+      ctx.lineTo(lx+118,330); ctx.lineTo(lx-118,330); ctx.closePath(); ctx.fill();
     }
+    if(dl>=1&&quality.shadows) /* előrenderelt fényfolt, nem frame-enkénti gradiens */
+      drawGlow(lx,112+flick,235,evening?0.55:0.22);
   });
   /* A pult elejét külön rajzoljuk a csapos után (drawBarFront), hogy takarja az alsótestét. */
-  ctx.fillStyle="#ffd76a"; ctx.font="bold 34px system-ui";
-  ctx.shadowColor="rgba(0,0,0,.6)"; ctx.shadowBlur=6;
-  ctx.fillText("🦒 GIRAFFE PUB",560,64); ctx.shadowBlur=0;
+  if(dl>=1){ /* fatábla cégér */
+    ctx.fillStyle="#33200f"; rr(368,14,384,50,9); ctx.fill();
+    ctx.strokeStyle="#c9a227"; ctx.lineWidth=2.4; rr(374,20,372,38,7); ctx.stroke();
+    if(dl>=2){ ctx.strokeStyle="rgba(255,220,170,.14)"; ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.moveTo(384,32); ctx.lineTo(736,30);
+      ctx.moveTo(384,50); ctx.lineTo(736,52); ctx.stroke(); }
+    ctx.fillStyle="#ffd76a"; ctx.font="bold 31px system-ui"; ctx.textAlign="center";
+    ctx.shadowColor="rgba(0,0,0,.6)"; ctx.shadowBlur=5;
+    ctx.fillText("🦒 GIRAFFE PUB",560,50); ctx.shadowBlur=0;
+  }else{
+    ctx.fillStyle="#ffd76a"; ctx.font="bold 34px system-ui"; ctx.textAlign="center";
+    ctx.shadowColor="rgba(0,0,0,.6)"; ctx.shadowBlur=6;
+    ctx.fillText("🦒 GIRAFFE PUB",560,64); ctx.shadowBlur=0;
+  }
 }
 function drawMug(x,y,s,drink,level){
+  var dl=detailLevel();
   ctx.save(); ctx.translate(x,y); ctx.scale(s,s);
   ctx.fillStyle="rgba(220,235,245,.85)"; rr(-11,-24,22,26,4); ctx.fill();
   if(level>0){ ctx.fillStyle=drink.color; var hh=20*level; ctx.fillRect(-9,-2-hh,18,hh); }
+  if(dl>=1){ ctx.fillStyle="rgba(255,255,255,.45)"; ctx.fillRect(-8,-22,3.4,21); }
   if(drink.foam&&level>0.4){ ctx.fillStyle="#fff8e6";
-    ctx.beginPath(); ctx.arc(-6,-24,6,0,7); ctx.arc(2,-27,7,0,7); ctx.arc(8,-23,5,0,7); ctx.fill(); }
+    ctx.beginPath(); ctx.arc(-6,-24,6,0,7); ctx.arc(2,-27,7,0,7); ctx.arc(8,-23,5,0,7); ctx.fill();
+    if(dl>=2){ ctx.fillStyle="rgba(232,201,140,.8)";
+      [[-7,-26,1.8],[-1,-29,2.2],[5,-25,1.6],[8,-27,1.4]].forEach(function(b){
+        ctx.beginPath(); ctx.arc(b[0],b[1],b[2],0,7); ctx.fill(); });
+      ctx.fillStyle="#fff8e6"; rr(6,-24,4.4,9,2); ctx.fill(); /* lecsorgó hab */
+    }
+  }
+  if(dl>=3&&level>0.2){ ctx.fillStyle="rgba(255,255,255,.55)"; /* páracseppek */
+    [[-4,-14],[3,-9],[-1,-5],[6,-16]].forEach(function(d){
+      ctx.beginPath(); ctx.arc(d[0],d[1],1.15,0,7); ctx.fill(); }); }
   ctx.strokeStyle="rgba(220,235,245,.9)"; ctx.lineWidth=4;
   ctx.beginPath(); ctx.arc(15,-12,7,-1.2,1.2); ctx.stroke();
   ctx.restore();
 }
 function drawTables(){
+  var dl=detailLevel();
   TABLES.forEach(function(tb,ti){
     SEATS.filter(function(s){return s.table===ti;}).forEach(function(s){
       ctx.fillStyle="#5a3a1e"; rr(s.x-17,s.y-8,34,16,5); ctx.fill();
-      ctx.fillStyle="#6b4423"; rr(s.x-17,s.y-30,34,24,5); ctx.fill();
+      ctx.fillStyle=ti%2?"#6e2434":"#6b4423"; rr(s.x-17,s.y-30,34,24,5); ctx.fill();
+      if(dl>=1){ ctx.strokeStyle="rgba(0,0,0,.4)"; ctx.lineWidth=2.4;
+        ctx.beginPath();
+        ctx.moveTo(s.x-9,s.y-28); ctx.lineTo(s.x-9,s.y-9);
+        ctx.moveTo(s.x+9,s.y-28); ctx.lineTo(s.x+9,s.y-9); ctx.stroke();
+        ctx.fillStyle="rgba(255,230,190,.16)"; ctx.fillRect(s.x-17,s.y-30,34,4);
+      }
     });
     if(quality.shadows){ ctx.fillStyle="rgba(0,0,0,.28)";
-      ctx.beginPath(); ctx.ellipse(tb.x,tb.y+26,tb.r+8,16,0,0,7); ctx.fill(); }
+      ctx.beginPath(); ctx.ellipse(tb.x,tb.y+26,tb.r+8,16,0,0,7); ctx.fill();
+      if(dl>=2){ ctx.fillStyle="rgba(0,0,0,.16)";
+        ctx.beginPath(); ctx.ellipse(tb.x+8,tb.y+30,tb.r+18,19,0,0,7); ctx.fill(); }
+    }
     ctx.fillStyle="#7a4a21"; ctx.beginPath(); ctx.ellipse(tb.x,tb.y,tb.r,tb.r*0.42,0,0,7); ctx.fill();
     ctx.fillStyle="#96602e"; ctx.beginPath(); ctx.ellipse(tb.x,tb.y-5,tb.r-4,(tb.r-4)*0.42,0,0,7); ctx.fill();
+    if(dl>=2&&ti%2===0){ /* kockás terítő minden második asztalon */
+      ctx.save();
+      ctx.beginPath(); ctx.ellipse(tb.x,tb.y-5,tb.r-7,(tb.r-7)*0.42,0,0,7); ctx.clip();
+      ctx.fillStyle="#a83240"; ctx.fillRect(tb.x-tb.r,tb.y-tb.r,tb.r*2,tb.r);
+      ctx.fillStyle="rgba(245,238,220,.85)";
+      for(var cx2=-3;cx2<4;cx2++) if(cx2%2===0) ctx.fillRect(tb.x+cx2*15-7,tb.y-tb.r,15,tb.r);
+      ctx.fillStyle="rgba(168,50,64,.55)";
+      for(var cy2=0;cy2<3;cy2++) ctx.fillRect(tb.x-tb.r,tb.y-24+cy2*13,tb.r*2,7);
+      ctx.restore();
+      ctx.strokeStyle="rgba(90,20,30,.6)"; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.ellipse(tb.x,tb.y-5,tb.r-7,(tb.r-7)*0.42,0,0,7); ctx.stroke();
+    }else if(dl>=1){ /* faerezet az asztallapon */
+      ctx.strokeStyle="rgba(70,40,16,.4)"; ctx.lineWidth=1.5;
+      for(var ag=0;ag<3;ag++){
+        ctx.beginPath();
+        ctx.ellipse(tb.x,tb.y-5,tb.r-14-ag*11,(tb.r-14-ag*11)*0.42,0,0.25,Math.PI-0.25);
+        ctx.stroke();
+      }
+    }
+    if(dl>=2){ /* alátétek, hamutartó, étlap */
+      ctx.fillStyle="#e8dcc0";
+      ctx.beginPath(); ctx.ellipse(tb.x-tb.r*0.42,tb.y-2,11,4.6,0,0,7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(tb.x+tb.r*0.45,tb.y+1,11,4.6,0,0,7); ctx.fill();
+      ctx.fillStyle="#9aa3ab";
+      ctx.beginPath(); ctx.ellipse(tb.x+6,tb.y-9,10,4.4,0,0,7); ctx.fill();
+      ctx.fillStyle="#5d646b";
+      ctx.beginPath(); ctx.ellipse(tb.x+6,tb.y-10,6.4,2.8,0,0,7); ctx.fill();
+      if(dl>=3&&ti%3===0){ /* kis váza virággal */
+        ctx.fillStyle="#2e6b6b"; rr(tb.x-26,tb.y-22,9,15,3); ctx.fill();
+        ctx.strokeStyle="#2e6b3a"; ctx.lineWidth=2;
+        ctx.beginPath(); ctx.moveTo(tb.x-21,tb.y-22); ctx.lineTo(tb.x-25,tb.y-34);
+        ctx.moveTo(tb.x-21,tb.y-22); ctx.lineTo(tb.x-16,tb.y-35); ctx.stroke();
+        ctx.fillStyle="#d94f70"; ctx.beginPath(); ctx.arc(tb.x-26,tb.y-37,5.4,0,7); ctx.fill();
+        ctx.fillStyle="#f2b233"; ctx.beginPath(); ctx.arc(tb.x-15,tb.y-38,5,0,7); ctx.fill();
+      }
+    }
     ctx.fillStyle="#4a2e16"; ctx.fillRect(tb.x-6,tb.y+8,12,34);
+    if(dl>=1){ ctx.fillStyle="#33200f";
+      ctx.beginPath(); ctx.ellipse(tb.x,tb.y+43,24,6,0,0,7); ctx.fill(); }
   });
   SEATS.filter(function(s){return s.bar;}).forEach(function(s){
-    ctx.fillStyle="#7a1f2b"; ctx.beginPath(); ctx.ellipse(s.x,s.y,21,10,0,0,7); ctx.fill();
-    ctx.fillStyle="#333333"; ctx.fillRect(s.x-3,s.y,6,34);
+    /* magas bárszék: az ülőke a vendég csípője alatt, lába a padlóig ér */
+    if(quality.shadows&&dl>=2){ ctx.fillStyle="rgba(0,0,0,.25)";
+      ctx.beginPath(); ctx.ellipse(s.x,s.y+72,22,6,0,0,7); ctx.fill(); }
+    ctx.fillStyle="#333333"; ctx.fillRect(s.x-3,s.y-32,6,100);
+    ctx.fillStyle="#7a1f2b"; ctx.beginPath(); ctx.ellipse(s.x,s.y-34,21,10,0,0,7); ctx.fill();
+    if(dl>=1){ ctx.fillStyle="rgba(255,210,190,.25)";
+      ctx.beginPath(); ctx.ellipse(s.x-5,s.y-37,11,4.4,-0.2,0,7); ctx.fill();
+      ctx.strokeStyle="#8a8a8a"; ctx.lineWidth=2.6;
+      ctx.beginPath(); ctx.ellipse(s.x,s.y+24,16,4.8,0,0,7); ctx.stroke();
+      ctx.fillStyle="#222222";
+      ctx.beginPath(); ctx.ellipse(s.x,s.y+69,18,5,0,0,7); ctx.fill(); }
   });
 }
 function drawCharacter(g,t){
+  var dl=detailLevel();
   var sitting=(g.state==="ordering"||g.state==="waiting"||g.state==="drinking")&&!g.standing;
-  var walking=(g.state==="toSeat"||g.state==="leaving");
+  var walking=(g.state==="toSeat"||g.state==="leaving"||g.state==="entering");
+  var now=(typeof performance!=="undefined"?performance.now():t);
+  var talking=!!(g.bubble&&now<(g.bubbleUntil||0));
+  var laughing=now<(g.laughUntil||0);
+  var dancing=!reducedMotion&&(now<(g.danceUntil||0)||g.singing);
   var bob=walking&&!reducedMotion?Math.abs(Math.sin(g.walkPhase))*4:0;
   var sway=sitting&&!reducedMotion?Math.sin(t*0.0016+g.id)*1.6:0;
-  var x=g.x+sway, y=g.y-bob, s=g.scale, f=g.face;
-  ctx.save(); ctx.translate(x,y); ctx.scale(f*s,s);
+  var danceBounce=dancing?Math.abs(Math.sin(t*0.008+g.id*1.3))*(sitting?2.4:6):0;
+  var laughShake=laughing&&!reducedMotion?Math.sin(t*0.045+g.id)*1.7:0;
+  var breathe=!reducedMotion?Math.sin(t*0.0022+g.id*2.1)*0.9:0;
+  var x=g.x+sway, y=g.y-bob-danceBounce+laughShake*0.4, sc=g.scale, f=g.face;
+  /* ivás: a korsó időnként a szájhoz emelkedik */
+  var lift=0;
+  if(g.drink&&!walking&&!reducedMotion&&g.type.id!=="csapos"){
+    var ph=((t*0.00011)+(g.id*0.173))%1;
+    if(ph>0.58&&ph<0.86) lift=Math.sin((ph-0.58)/0.28*Math.PI);
+  }
+  var handX=24, handY=-50+breathe;
+  if(g.drink){ handX=25-lift*7; handY=-62+Math.sin(t*0.002+g.id)*2-lift*26; }
+  if(g.arguing>0){ handX=27; handY=-88+Math.sin(t*0.02+g.id)*6; }
+  if(g.fighting){ handX=30+Math.sin(t*0.03+g.id)*8; handY=-92+Math.cos(t*0.037+g.id)*12; }
+  if(g.singing){ handX=26; handY=-84+Math.sin(t*0.004+g.id)*7; }
+  if(dancing&&!g.drink){ handX=25; handY=-96+Math.sin(t*0.009+g.id)*10; }
+  var freeX=-20, freeY=-48+breathe;
+  if(walking&&!reducedMotion) freeX=-20+Math.sin(g.walkPhase)*10;
+  if(talking&&!walking&&!reducedMotion){ /* gesztikuláló szabad kéz */
+    freeX=-23+Math.sin(t*0.007+g.id*2)*5;
+    freeY=-62+Math.cos(t*0.009+g.id)*7;
+  }
+  if(dancing){ freeX=-25; freeY=-94+Math.cos(t*0.009+g.id)*10; }
+  if(laughing&&!g.drink){ freeX=-14; freeY=-66+laughShake*2; }
+  ctx.save(); ctx.translate(x,y); ctx.scale(f*sc,sc);
+  if(walking&&!reducedMotion) ctx.rotate(Math.sin(g.walkPhase)*0.035);       /* testdőlés járáskor */
+  if(dancing) ctx.rotate(Math.sin(t*0.008+g.id*1.3)*0.07);                  /* táncos ringás */
   if(quality.shadows){ ctx.fillStyle="rgba(0,0,0,.3)";
-    ctx.beginPath(); ctx.ellipse(0,4,24,7,0,0,7); ctx.fill(); }
+    ctx.beginPath(); ctx.ellipse(0,4+bob+danceBounce,24,7,0,0,7); ctx.fill();
+    if(dl>=2){ ctx.fillStyle="rgba(0,0,0,.16)";
+      ctx.beginPath(); ctx.ellipse(5,6+bob+danceBounce,32,9,0,0,7); ctx.fill(); }
+  }
   var legSwing=walking&&!reducedMotion?Math.sin(g.walkPhase)*13:0;
   ctx.strokeStyle=g.type.pants; ctx.lineWidth=11; ctx.lineCap="round";
   if(sitting){
-    ctx.beginPath(); ctx.moveTo(0,-34); ctx.lineTo(17,-30); ctx.lineTo(18,-4); ctx.stroke();
+    var tap=(dl>=2&&!reducedMotion&&(talking||dancing))?Math.sin(t*0.012+g.id)*3:0;
+    ctx.beginPath(); ctx.moveTo(0,-34); ctx.lineTo(17,-30); ctx.lineTo(18,-4+tap); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(-4,-34); ctx.lineTo(9,-27); ctx.lineTo(9,-3); ctx.stroke();
+  }else if(dl>=1&&walking){ /* két szegmenses láb, térdhajlítással */
+    var s1=Math.sin(g.walkPhase), s2=Math.sin(g.walkPhase+Math.PI);
+    ctx.beginPath(); ctx.moveTo(0,-40);
+    ctx.lineTo(s1*8+4,-21-Math.max(0,Math.cos(g.walkPhase))*3);
+    ctx.lineTo(s1*14,-2-Math.max(0,s1)*3); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,-40);
+    ctx.lineTo(s2*8+4,-21-Math.max(0,-Math.cos(g.walkPhase))*3);
+    ctx.lineTo(s2*14,-2-Math.max(0,s2)*3); ctx.stroke();
   }else{
     ctx.beginPath(); ctx.moveTo(0,-40); ctx.lineTo(legSwing,-2); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(0,-40); ctx.lineTo(-legSwing,-2); ctx.stroke();
@@ -1867,56 +2286,131 @@ function drawCharacter(g,t){
   ctx.fillStyle="#241a12";
   ctx.fillRect((sitting?12:legSwing-4),-7,15,7);
   if(!sitting) ctx.fillRect(-legSwing-4,-7,15,7);
-  ctx.fillStyle=g.type.shirt; rr(-16,-86,32,50,11); ctx.fill();
-  ctx.fillStyle="rgba(0,0,0,.16)"; rr(-16,-52,32,9,4); ctx.fill();
+  /* törzs légzéssel/nevetéssel */
+  var torsoY=-86+breathe+laughShake;
+  ctx.fillStyle=g.type.shirt; rr(-16,torsoY,32,50,11); ctx.fill();
+  if(dl>=2){ /* ingminta karakterenként */
+    ctx.save(); rr(-16,torsoY,32,50,11); ctx.clip();
+    ctx.fillStyle="rgba(255,255,255,.13)";
+    if(g.id%3===0){ for(var st2=0;st2<4;st2++) ctx.fillRect(-16+st2*9,torsoY,4,50); }
+    else if(g.id%3===1){ for(var st3=0;st3<4;st3++) ctx.fillRect(-16,torsoY+6+st3*12,32,4); }
+    ctx.restore();
+    ctx.fillStyle="rgba(0,0,0,.28)"; /* gombok */
+    [0,1,2].forEach(function(bi){ ctx.beginPath(); ctx.arc(3,torsoY+16+bi*11,1.7,0,7); ctx.fill(); });
+  }
+  ctx.fillStyle="rgba(0,0,0,.16)"; rr(-16,-52,32,9,4); ctx.fill(); /* öv */
+  if(dl>=1){ ctx.fillStyle="#c9a227"; ctx.fillRect(-3,-51,7,7); }   /* övcsat */
   ctx.strokeStyle=g.type.shirt; ctx.lineWidth=10;
-  var armSwing=walking&&!reducedMotion?Math.sin(g.walkPhase)*9:0;
-  ctx.beginPath(); ctx.moveTo(-12,-78); ctx.lineTo(-20+armSwing,-48); ctx.stroke();
-  var handX=24, handY=-50;
-  if(g.drink){ handX=25; handY=-62+Math.sin(t*0.002+g.id)*2; }
-  if(g.arguing>0){ handX=27; handY=-88+Math.sin(t*0.02+g.id)*6; }
-  if(g.fighting){ handX=30+Math.sin(t*0.03+g.id)*8; handY=-92+Math.cos(t*0.037+g.id)*12; }
-  if(g.singing){ handX=26; handY=-84+Math.sin(t*0.004+g.id)*7; }
-  ctx.beginPath(); ctx.moveTo(12,-78); ctx.lineTo(handX,handY); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-12,-78+breathe); ctx.lineTo(freeX,freeY); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(12,-78+breathe); ctx.lineTo(handX,handY); ctx.stroke();
   ctx.fillStyle=g.type.skin; ctx.beginPath(); ctx.arc(handX,handY,6,0,7); ctx.fill();
-  ctx.beginPath(); ctx.arc(-20+armSwing,-48,6,0,7); ctx.fill();
-  ctx.fillStyle=g.type.skin; ctx.beginPath(); ctx.arc(0,-102,17,0,7); ctx.fill();
-  ctx.fillStyle=g.type.hair; ctx.beginPath(); ctx.arc(0,-108,17,Math.PI,0); ctx.fill();
-  ctx.fillRect(-17,-110,6,20);
-  if(g.hat){ ctx.fillStyle="#3a5a2e"; ctx.fillRect(-20,-118,40,6); rr(-13,-134,26,18,5); ctx.fill(); }
-  ctx.fillStyle="#241a12"; ctx.beginPath(); ctx.arc(7,-102,2.4,0,7); ctx.fill();
+  ctx.beginPath(); ctx.arc(freeX,freeY,6,0,7); ctx.fill();
+  /* fej: bólintás beszédkor, hátradőlés nevetéskor */
+  var headTilt=0, headY=-102+breathe*0.7;
+  if(talking&&!reducedMotion) headTilt=Math.sin(t*0.008+g.id*2)*0.09;
+  if(laughing&&!reducedMotion){ headTilt=-0.16+Math.sin(t*0.04+g.id)*0.05; headY-=2; }
+  if(dancing) headTilt=Math.sin(t*0.008+g.id*1.3)*0.12;
+  if(lift>0.4) headTilt=-0.14*lift;
+  ctx.save(); ctx.translate(0,headY); ctx.rotate(headTilt); ctx.translate(0,-headY);
+  ctx.fillStyle=g.type.skin; ctx.beginPath(); ctx.arc(0,headY,17,0,7); ctx.fill();
+  if(dl>=1){ ctx.fillStyle=g.type.skin; /* fül */
+    ctx.beginPath(); ctx.arc(-15,headY+1,4.4,0,7); ctx.fill(); }
+  ctx.fillStyle=g.type.hair; ctx.beginPath(); ctx.arc(0,headY-6,17,Math.PI,0); ctx.fill();
+  ctx.fillRect(-17,headY-8,6,20);
+  if(dl>=2){ ctx.strokeStyle="rgba(0,0,0,.25)"; ctx.lineWidth=1.6;
+    for(var hs=0;hs<3;hs++){ ctx.beginPath();
+      ctx.arc(-4+hs*6,headY-9,7,Math.PI*1.08,Math.PI*1.72); ctx.stroke(); } }
+  if(g.hat){ ctx.fillStyle="#3a5a2e"; ctx.fillRect(-20,headY-16,40,6); rr(-13,headY-32,26,18,5); ctx.fill();
+    if(dl>=1){ ctx.fillStyle="#243d1f"; ctx.fillRect(-13,headY-19,26,5); } }
+  /* szem pislogással */
+  var blink=dl>=1&&!reducedMotion&&(((t/1000)+g.id*1.73)%3.9)<0.13;
+  ctx.fillStyle="#241a12";
+  if(blink){ ctx.strokeStyle="#241a12"; ctx.lineWidth=2.2;
+    ctx.beginPath(); ctx.moveTo(3.4,headY); ctx.lineTo(10.6,headY); ctx.stroke(); }
+  else { ctx.beginPath(); ctx.arc(7,headY,2.4,0,7); ctx.fill(); }
+  if(dl>=1){ /* orr + szemöldök */
+    ctx.strokeStyle="rgba(120,70,40,.75)"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(13,headY+1); ctx.lineTo(15.5,headY+5); ctx.lineTo(12.5,headY+6); ctx.stroke();
+    ctx.strokeStyle=g.type.hair; ctx.lineWidth=2.4;
+    ctx.beginPath(); ctx.moveTo(2.6,headY-6.4+(g.arguing>0?2.4:0));
+    ctx.lineTo(11,headY-7.4-(laughing?1.6:0)); ctx.stroke();
+  }
+  if(dl>=2&&(g.mood>=72||g.rounds>=2)){ /* kipirult arc */
+    ctx.fillStyle="rgba(217,95,80,.4)";
+    ctx.beginPath(); ctx.ellipse(9,headY+7,5.4,3.6,0,0,7); ctx.fill();
+  }
   ctx.strokeStyle="#8a4a2b"; ctx.lineWidth=2.4; ctx.beginPath();
-  if(g.mood>=60) ctx.arc(6,-95,6,0.15,Math.PI-0.6);
-  else if(g.mood<35) ctx.arc(6,-88,6,Math.PI+0.5,Math.PI*2-0.5);
-  else { ctx.moveTo(2,-92); ctx.lineTo(11,-92); }
+  if(laughing){ ctx.fillStyle="#6e2b1e";
+    ctx.beginPath(); ctx.ellipse(6,headY+8,5.6,4.4,0,0,7); ctx.fill();
+    ctx.fillStyle="#ffffff"; ctx.fillRect(1.6,headY+4.6,8.8,2.6); }
+  else if(talking&&!reducedMotion){ ctx.fillStyle="#6e2b1e";
+    ctx.beginPath(); ctx.ellipse(6,headY+7,3.8,2+Math.abs(Math.sin(t*0.016+g.id))*2.6,0,0,7); ctx.fill(); }
+  else if(g.mood>=60) ctx.arc(6,headY+7,6,0.15,Math.PI-0.6);
+  else if(g.mood<35) ctx.arc(6,headY+14,6,Math.PI+0.5,Math.PI*2-0.5);
+  else { ctx.moveTo(2,headY+10); ctx.lineTo(11,headY+10); }
   ctx.stroke();
   if(g.glasses){ ctx.strokeStyle="#222222"; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.arc(7,-102,7,0,7); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0,-102); ctx.lineTo(-15,-104); ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(7,headY,7,0,7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,headY); ctx.lineTo(-15,headY-2); ctx.stroke(); }
+  ctx.restore();
   if(g.type.id==="pincerno"){ ctx.fillStyle="#ffffff"; rr(-11,-72,22,30,5); ctx.fill(); }
   if(g.type.id==="drukker"){ ctx.fillStyle="#ffffff"; ctx.font="bold 13px system-ui"; ctx.textAlign="center"; ctx.fillText("⚽",0,-58); }
   ctx.restore();
-  if(g.drink) drawMug(x+f*27*s, y-58*s, 0.95*s, g.drink, Math.max(0.15,g.drinkLevel));
+  if(g.drink) drawMug(x+f*(handX+3)*sc, y+(handY+7)*sc, 0.95*sc, g.drink, Math.max(0.15,g.drinkLevel));
   if(g.dizzy){ ctx.font="17px system-ui"; ctx.textAlign="center";
     for(var stI=0;stI<3;stI++){ var sa=t*0.006+stI*2.1;
-      ctx.fillText("★",x+Math.cos(sa)*24*s,y-138*s+Math.sin(sa)*6*s); } }
-  if(g.hatOff){ ctx.fillStyle="#3a5a2e"; ctx.fillRect(x-16*s,y-4*s,32*s,5*s); }
-  if(g===state.birthdayGuest){ ctx.font="26px system-ui"; ctx.textAlign="center"; ctx.fillText("🎂",x,y-148*s); }
-  if(g===state.musician){ ctx.font="26px system-ui"; ctx.textAlign="center"; ctx.fillText("🎸",x+30*s,y-70*s); }
+      ctx.fillText("★",x+Math.cos(sa)*24*sc,y-138*sc+Math.sin(sa)*6*sc); } }
+  if(g.hatOff){ ctx.fillStyle="#3a5a2e"; ctx.fillRect(x-16*sc,y-4*sc,32*sc,5*sc); }
+  if(g===state.birthdayGuest){ ctx.font="26px system-ui"; ctx.textAlign="center"; ctx.fillText("🎂",x,y-148*sc); }
+  if(g===state.musician){ ctx.font="26px system-ui"; ctx.textAlign="center"; ctx.fillText("🎸",x+30*sc,y-70*sc); }
 }
 function drawBarFront(){
   /* Pult eleje: a csapos UTÁN rajzoljuk, így a pult takarja az alsótestét,
      csak deréktól felfelé látszik. */
+  var dl=detailLevel();
   ctx.fillStyle="#4a2e16"; rr(BAR.x,BAR.y,BAR.w,BAR.h+58,8); ctx.fill();
   ctx.fillStyle="rgba(0,0,0,.22)";
   for(var px=BAR.x+26;px<BAR.x+BAR.w-20;px+=64) ctx.fillRect(px,BAR.y+16,3,BAR.h+34);
+  if(dl>=1){ /* betétes panelek + réz lábtartó */
+    for(var pn=0;pn<8;pn++){
+      var pnx=BAR.x+18+pn*78;
+      ctx.strokeStyle="rgba(0,0,0,.45)"; ctx.lineWidth=2.4;
+      rr(pnx,BAR.y+24,58,BAR.h+22,5); ctx.stroke();
+      ctx.strokeStyle="rgba(255,220,170,.13)"; ctx.lineWidth=1.4;
+      rr(pnx+4,BAR.y+28,50,BAR.h+14,4); ctx.stroke();
+    }
+    ctx.strokeStyle="#c9a227"; ctx.lineWidth=5; ctx.lineCap="round";
+    ctx.beginPath(); ctx.moveTo(BAR.x+16,BAR.y+BAR.h+44);
+    ctx.lineTo(BAR.x+BAR.w-16,BAR.y+BAR.h+44); ctx.stroke();
+  }
   ctx.fillStyle="#8a5a2b"; rr(BAR.x-14,BAR.y-16,BAR.w+28,30,8); ctx.fill();
   ctx.fillStyle="rgba(255,255,255,.14)"; ctx.fillRect(BAR.x-14,BAR.y-16,BAR.w+28,7);
   [420,500,580].forEach(function(tx){
     ctx.fillStyle="#c9c9c9"; ctx.fillRect(tx,BAR.y-52,10,38);
     ctx.fillStyle="#8a8a8a"; rr(tx-4,BAR.y-60,34,13,5); ctx.fill();
     ctx.fillStyle="#b03030"; ctx.beginPath(); ctx.arc(tx+5,BAR.y-66,7,0,7); ctx.fill();
+    if(dl>=1){ /* csapkar, kifolyó, csepegtetőtálca */
+      ctx.strokeStyle="#6e6e6e"; ctx.lineWidth=4; ctx.lineCap="round";
+      ctx.beginPath(); ctx.moveTo(tx+5,BAR.y-58); ctx.lineTo(tx+5,BAR.y-80); ctx.stroke();
+      ctx.fillStyle="#3a2412"; rr(tx-2,BAR.y-92,14,15,4); ctx.fill();
+      ctx.strokeStyle="#a8a8a8"; ctx.lineWidth=4.4;
+      ctx.beginPath(); ctx.moveTo(tx+24,BAR.y-52);
+      ctx.quadraticCurveTo(tx+30,BAR.y-40,tx+27,BAR.y-30); ctx.stroke();
+      ctx.fillStyle="#555c63"; rr(tx+8,BAR.y-20,38,5,2); ctx.fill();
+    }
   });
+  if(dl>=2){ /* törlőruha, borravalóüveg, étlap a pulton */
+    ctx.fillStyle="#e8e2d2"; rr(700,BAR.y-22,44,9,3); ctx.fill();
+    ctx.fillStyle="#b03030"; ctx.fillRect(700,BAR.y-19,44,2.6);
+    ctx.fillStyle="rgba(210,230,242,.5)"; rr(770,BAR.y-44,22,30,4); ctx.fill();
+    ctx.fillStyle="#c9a227";
+    ctx.beginPath(); ctx.arc(776,BAR.y-20,4.4,0,7); ctx.arc(786,BAR.y-18,4,0,7); ctx.fill();
+    ctx.fillStyle="#f5efdd"; rr(846,BAR.y-46,30,34,2); ctx.fill();
+    ctx.fillStyle="#8e1f2f"; ctx.font="bold 10px system-ui"; ctx.textAlign="center";
+    ctx.fillText("MENÜ",861,BAR.y-32);
+    ctx.fillStyle="#8a7a5e";
+    ctx.fillRect(851,BAR.y-27,20,2.4); ctx.fillRect(851,BAR.y-21,20,2.4);
+  }
   for(var m=0;m<7;m++) drawMug(300+m*86,BAR.y-26,0.9,DRINKS[0],1);
 }
 function drawBartender(t){
@@ -1928,7 +2422,7 @@ function drawBartender(t){
   drawCharacter(fake,t);
   ctx.fillStyle="#7a1f2b"; rr(bartender.x-15,BAR.y-38,30,34,5); ctx.fill();
   ctx.font="15px system-ui"; ctx.textAlign="center"; ctx.fillStyle="#fff6e6";
-  ctx.fillText("🍺 Csapos",bartender.x,BAR.y-128);
+  ctx.fillText("🍺 Csapos",bartender.x,BAR.y-112);
 }
 function wrapText(text,maxW){
   var words=text.split(" "), lines=[], line="";
@@ -2076,6 +2570,56 @@ function drawBubbles(now){
 /* Tesztelhetőség: a layout logika kívülről is ellenőrizhető. */
 window.GiraffePubBubbles={layoutBubbles:layoutBubbles,rectsOverlap:rectsOverlap,
   maxVisibleBubbles:maxVisibleBubbles,measureBubble:measureBubble};
+window.GiraffePubGraphics={detailLevel:detailLevel,detailLevelFor:detailLevelFor,
+  DETAIL_LEVELS:DETAIL_LEVELS,drawAtmosphere:drawAtmosphere};
+/* Hangulati effektek: cigarettafüst, pára, porszemek, meleg tónus, vignetta.
+   Minden profilfüggő; reduced-motion esetén állókép jellegű vagy kikapcsolt. */
+function drawAtmosphere(t){
+  var dl=detailLevel(), evening=state.minutes>=17*60;
+  if(dl>=1&&evening){ /* esti meleg tónus */
+    ctx.fillStyle="rgba(255,138,42,.055)"; ctx.fillRect(0,0,WORLD.w,WORLD.h);
+  }
+  if(dl>=2&&quality.particles&&!reducedMotion){
+    /* cigarettafüst spirál néhány asztalnál */
+    [1,4].forEach(function(ti,idx){
+      var tb=TABLES[ti]; if(!tb) return;
+      for(var pu=0;pu<4;pu++){
+        var cyc=((t*0.00006)+(pu*0.25)+(idx*0.37))%1;
+        var sx=tb.x+8+Math.sin(cyc*9+idx*3)*10*cyc;
+        var sy=tb.y-14-cyc*86;
+        ctx.fillStyle="rgba(225,228,232,"+(0.20*(1-cyc))+")";
+        ctx.beginPath(); ctx.arc(sx,sy,3.4+cyc*10,0,7); ctx.fill();
+      }
+      ctx.fillStyle="rgba(255,120,40,.85)"; /* parázs */
+      ctx.beginPath(); ctx.arc(tb.x+8,tb.y-12,1.9,0,7); ctx.fill();
+    });
+    /* pára a sörcsapok körül */
+    if(dl>=3){
+      for(var st=0;st<3;st++){
+        var sc2=((t*0.00009)+(st*0.33))%1;
+        ctx.fillStyle="rgba(235,242,248,"+(0.16*(1-sc2))+")";
+        ctx.beginPath();
+        ctx.arc(500+Math.sin(sc2*7)*14,BAR.y-70-sc2*54,5+sc2*13,0,7);
+        ctx.fill();
+      }
+    }
+    /* porszemek a lámpafényben */
+    var motes=dl>=3?44:22;
+    ctx.fillStyle="rgba(255,232,180,.5)";
+    [300,560,820,1080].forEach(function(lx,li){
+      for(var mi=0;mi<motes/4;mi++){
+        var seed=li*100+mi*7;
+        var mx=lx+(detRand(seed+1)-0.5)*190+Math.sin(t*0.0004+seed)*9;
+        var my=104+detRand(seed+2)*215+Math.cos(t*0.0003+seed*1.7)*7;
+        var tw=0.35+0.65*Math.abs(Math.sin(t*0.0011+seed*2.3));
+        ctx.globalAlpha=(evening?0.5:0.28)*tw;
+        ctx.beginPath(); ctx.arc(mx,my,1.35,0,7); ctx.fill();
+      }
+    });
+    ctx.globalAlpha=1;
+  }
+  if(dl>=2) drawVignette(evening?0.85:0.5);
+}
 function render(t){
   ctx.setTransform(view.dpr,0,0,view.dpr,0,0);
   ctx.fillStyle="#000000"; ctx.fillRect(0,0,view.w,view.h);
@@ -2095,6 +2639,7 @@ function render(t){
     ctx.globalAlpha=clamp(p.life,0,1); ctx.fillStyle=p.color;
     ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7); ctx.fill(); ctx.globalAlpha=1;
   });
+  drawAtmosphere(t);
   drawBubbles(t);
   if(state.minutes>=20*60){ ctx.fillStyle="rgba(10,8,30,.22)"; ctx.fillRect(0,0,WORLD.w,WORLD.h); }
 }
@@ -2517,6 +3062,7 @@ $("btnExitProjector").addEventListener("click",function(){ if(state.projector) t
 var fpsFrames=0, fpsTime=0, fpsValue=0, qualityTimer=0;
 function applyQualityLevel(level){
   quality.level=level;
+  quality.detail=detailLevelFor(settings.profile,level); /* grafikai részlet is csökken */
   quality.shadows=level<2;
   quality.particles=level<1;
   quality.bgAnim=level<2;
@@ -2701,7 +3247,7 @@ requestAnimationFrame(loop);
  modeBtn.id="btnMode";
  /* Időjárás gomb nincs: az időjárás magától változik 3-6 percenként. */
  setInterval(function(){ if(state.paused) return;
-   weather=["napsütés","felhős","eső","szél","köd","zivatar","hó"][Math.floor(Math.random()*7)];
+   weather=["napsütés","felhős","eső","szél","köd","zivatar","hó"][Math.floor(Math.random()*7)]; state.weather=weather;
    toast("🌦 Időjárás: "+weather,4); },180000+Math.random()*180000);
  /* Abszurd események automatikusan, módonkénti gyakorisággal,
     nyugalmi időszakokkal (az időköz maga a nyugalom). */
