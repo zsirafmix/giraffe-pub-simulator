@@ -1,0 +1,59 @@
+name: Extract source v1.0.3
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'GIRAFFE-PUB-SIMULATOR-SOURCE.zip'
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract source archive into repository
+        run: |
+          set -euo pipefail
+          test -f GIRAFFE-PUB-SIMULATOR-SOURCE.zip
+          rm -rf /tmp/giraffe-source
+          mkdir -p /tmp/giraffe-source
+          unzip -q GIRAFFE-PUB-SIMULATOR-SOURCE.zip -d /tmp/giraffe-source
+          echo "Archive contents:"
+          find /tmp/giraffe-source -maxdepth 2 -print | sort
+          if [ -f /tmp/giraffe-source/version.json ]; then
+            SRC=/tmp/giraffe-source
+          else
+            SRC=$(find /tmp/giraffe-source -mindepth 1 -maxdepth 2 -name version.json -printf '%h\n' | head -n 1)
+          fi
+          test -n "$SRC"
+          echo "Source root: $SRC"
+          grep -q '"version": "1.0.3"' "$SRC/version.json"
+          grep -q '"versionCode": 4' "$SRC/version.json"
+          if [ -f "$SRC/.github/workflows/pages.yml" ]; then
+            echo "pages.yml comparison (existing vs archive):"
+            diff -u .github/workflows/pages.yml "$SRC/.github/workflows/pages.yml" || true
+          else
+            echo "No pages.yml in archive"
+          fi
+          for d in web android docs tests; do
+            if [ -d "$SRC/$d" ]; then
+              mkdir -p "$d"
+              rsync -a --delete "$SRC/$d/" "$d/"
+            fi
+          done
+          rsync -a --exclude '.github/' --exclude 'web/' --exclude 'android/' --exclude 'docs/' --exclude 'tests/' "$SRC/" ./
+          rm -f GIRAFFE-PUB-SIMULATOR-SOURCE.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git diff --cached --stat
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          git commit -m "Publish GIRAFFE PUB SIMULATOR v1.0.3"
+          git push
