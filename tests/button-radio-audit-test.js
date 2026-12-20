@@ -17,7 +17,9 @@ btnIds.forEach(id=>{ ok(html.includes('$("'+id+'")'),'gomb handler nélkül: '+i
   ok(new RegExp('closePanels[\\s\\S]{0,200}'+id).test(html),'closePanels nem zárja: '+id); });
 // 4) beépített állomások mind HTTPS
 const stations=[...html.matchAll(/\{name:"([^"]+)",\s*uuid:"[^"]+", url:"([^"]+)"/g)];
-ok(stations.length===8,'állomásszám: '+stations.length);
+ok(stations.length===8,'kiemelt állomásszám: '+stations.length);
+const builtinRows=[...html.matchAll(/\["[^"]+","[0-9a-f-]{36}","https:\/\/[^"]+"/g)];
+ok(builtinRows.length>=500,'beépített állomáslista kevés: '+builtinRows.length);
 stations.forEach(m=>ok(m[2].startsWith('https://'),'nem HTTPS állomás: '+m[1]+' '+m[2]));
 // 5) rádió hibakezelés + natív állapotfogadó + mixed content védelem
 ['radioFail','onNativeRadioState','mixed content','addEventListener("error"','httpHidden'].forEach(k=>
@@ -32,7 +34,7 @@ ok(html.includes('btnExitProjector'),'nincs projektor kilépő gomb');
 ['🐾 Állat','★ Esemény','Zenész hívása','event-musician','event-football','event-birthday'].forEach(k=>
   ok(!html.includes(k),'kézi indítógomb maradt: '+k));
 // 8) verzió + verziókijelzés (HUD cím mellett és gyorsmenüben, APP_VERSION konstansból)
-ok(html.includes('APP_VERSION = "1.0.3"'),'verzió nem 1.0.3');
+ok(html.includes('APP_VERSION = "1.0.4"'),'verzió nem 1.0.4');
 ok(html.includes('id="versionBadge"'),'nincs verziókijelzés a HUD-ban');
 ok(html.includes('$("versionBadge").textContent="v"+APP_VERSION'),'HUD verzió nem az APP_VERSION konstansból jön');
 ok(html.includes('id="quickVersion"'),'nincs verziókijelzés a gyorsmenüben');

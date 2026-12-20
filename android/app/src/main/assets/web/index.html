@@ -59,6 +59,7 @@ button.active{background:var(--accent);color:#241503;font-weight:700}
 .stationItem{display:flex;gap:.7em;align-items:center;width:100%;text-align:left;margin:.35em 0}
 .stationItem img{width:40px;height:40px;border-radius:.4em;object-fit:contain;background:rgba(255,255,255,.12)}
 .stationItem .meta{color:var(--muted);font-size:.85em;display:block}
+#rbBrowse,#rbResults{max-height:38vh;overflow-y:auto;padding-right:.3em}
 input[type=range]{accent-color:var(--accent);min-height:44px}
 select,input[type=text],input[type=url]{font:inherit;color:var(--text);background:#2c1a0c;border:2px solid var(--panel-border);
   border-radius:.6em;padding:.5em;min-height:44px}
@@ -102,7 +103,7 @@ body.paused #pausedBadge{display:block}
 
   <div id="hud">
     <span class="brand">🦒 GIRAFFE PUB</span>
-    <span class="versionBadge" id="versionBadge" title="Alkalmazás verziója">v1.0.3</span>
+    <span class="versionBadge" id="versionBadge" title="Alkalmazás verziója">v1.0.4</span>
     <span class="pill" id="hudClock">🕐 17:00 · 1. nap</span>
     <span class="pill" id="hudPhase">Este</span>
     <span class="pill" id="hudMoney">💰 0 Ft</span>
@@ -124,7 +125,7 @@ body.paused #pausedBadge{display:block}
     <img id="stationLogo" alt="">
     <span id="stationName">Petőfi Rádió</span>
     <span id="nowPlaying"></span><span id="npSource"></span>
-    <button id="btnRadioSearch" title="Rádió keresése (Radio Browser)">🔎</button>
+    <button id="btnRadioSearch" title="Rádiók böngészése és keresése (Radio Browser)">📻 Rádiók böngészése</button>
     <label class="hint" for="volSlider">🔊</label>
     <input id="volSlider" type="range" min="0" max="100" value="70" aria-label="Rádió hangerő">
     <button id="btnFav" title="Kedvenc állomás">☆</button>
@@ -141,13 +142,14 @@ body.paused #pausedBadge{display:block}
         <button data-action="resume">▶ Folytatás</button>
         <button data-action="radio">📻 Rádió: következő állomás</button>
         <button data-action="projector">🎬 Projector Mode ki/be</button>
+        <button data-action="tv" id="quickTv">📺 TV: be</button>
         <button data-action="profanity" id="quickProfanity">🤬 Trágár mód: ki</button>
         <button data-action="settings">⚙ Beállítások</button>
         <button data-action="save">💾 Mentés most</button>
         <button data-action="close">✕ Bezárás (Esc)</button>
       </div>
       <p class="hint">Navigáció: ↑/↓ vagy D-pad, OK/Enter választ, Esc/Vissza bezár.<br>
-      GIRAFFE PUB SIMULATOR <span id="quickVersion">v1.0.3</span></p>
+      GIRAFFE PUB SIMULATOR <span id="quickVersion">v1.0.4</span></p>
     </div>
   </div>
 
@@ -178,6 +180,8 @@ body.paused #pausedBadge{display:block}
         </select></div>
       <div class="row"><label><input type="checkbox" id="setBigCaptions"> Nagy feliratok</label></div>
       <div class="row"><label><input type="checkbox" id="setProjectorCaption"> Rádió/dalcím felirat Projector Mode-ban</label></div>
+      <div class="row"><label><input type="checkbox" id="setAutoCamera"> 🎥 Automatikus kamera (lassan ráközelít vendégekre és eseményekre; kézi beavatkozásra visszaadja az irányítást)</label></div>
+      <div class="row"><label><input type="checkbox" id="setTvOn"> 📺 TV bekapcsolva (folyamatos adás: foci, híradó, időjárás, reklám, film)</label></div>
       <h3>Hang</h3>
       <div class="row"><label><input type="checkbox" id="setSfx"> Hanghatások (pohércsörgés, moraj, csengő, kassza, nevetés)</label></div>
       <div class="row"><label for="setSfxVol">Effekt hangerő</label>
@@ -203,9 +207,19 @@ body.paused #pausedBadge{display:block}
     </div>
   </div>
 
-  <div class="overlay" id="radioSearchPanel" role="dialog" aria-label="Rádió keresése">
-    <div class="panel"><h2>📻 Rádió keresése</h2>
-      <p class="hint">Radio Browser adatbázis: név, ország és műfaj alapján. A dalcímet élőben az adás ICY metaadata adja; ha az nem elérhető, a Tuneping tartalék lép be.</p>
+  <div class="overlay" id="radioSearchPanel" role="dialog" aria-label="Rádiók böngészése">
+    <div class="panel"><h2>📻 Rádiók böngészése</h2>
+      <p class="hint" id="rbCountHint">Beépített állomáslista + a teljes Radio Browser adatbázis élő kereséssel. A dalcímet élőben az adás ICY metaadata adja; ha az nem elérhető, a Tuneping tartalék lép be.</p>
+      <div class="row" id="rbCats">
+        <button type="button" data-rbcat="hu">🇭🇺 Magyar</button>
+        <button type="button" data-rbcat="top">⭐ Népszerű</button>
+        <button type="button" data-rbcat="all">🌍 Összes beépített</button>
+        <label for="rbGenre">Műfaj</label>
+        <select id="rbGenre"><option value="">– válassz –</option></select>
+        <input type="text" id="rbFilter" placeholder="Szűrés a beépített listában" style="flex:1 1 10em">
+      </div>
+      <div id="rbBrowse"></div>
+      <h3>Élő keresés a teljes Radio Browser adatbázisban</h3>
       <div class="row"><input type="text" id="rbName" placeholder="Állomásnév" style="flex:1 1 10em">
         <input type="text" id="rbCountry" placeholder="Ország (pl. Hungary)" style="flex:1 1 10em">
         <input type="text" id="rbTag" placeholder="Műfaj (pl. rock)" style="flex:1 1 8em">
@@ -226,8 +240,8 @@ body.paused #pausedBadge{display:block}
 
 <script>
 "use strict";
-var APP_VERSION = "1.0.3";
-var APP_VERSION_CODE = 4;
+var APP_VERSION = "1.0.4";
+var APP_VERSION_CODE = 5;
 var $ = function(id){ return document.getElementById(id); };
 var clamp = function(v,a,b){ return Math.max(a, Math.min(b, v)); };
 var rand = function(a,b){ return a + Math.random()*(b-a); };
@@ -256,6 +270,176 @@ var STATIONS = [
   {name:"Sláger FM",     uuid:"961429cd-0601-11e8-ae97-52543be04c81", url:"https://slagerfm.netregator.hu:7813/slagerfm256.mp3", tags:"pop,hungarian", codec:"MP3", bitrate:256, favicon:"https://i.imgur.com/rku29tm.png"},
   {name:"Best FM",       uuid:"ad1ccf58-9748-4f2f-946e-11026b171ab7", url:"https://icast.connectmedia.hu/5101/live.mp3", tags:"pop", codec:"MP3", bitrate:128, favicon:"https://bestfmbudapest.hu/wp-content/themes/bestfm/assets/dist/img/favicon.png"}
 ];
+
+
+/* Beépített bővített állomáslista (Radio Browser, 2026-12-20-i letöltés):
+   a magyar állomások HTTPS-en elérhető része + a világ legnépszerűbb
+   állomásai, összesen 624 beépített állomás a fenti 8-cal együtt.
+   Formátum: [név, uuid, stream URL, címkék, országkód, kodek, bitráta, kategória]
+   (kategória: "hu" = magyar, "top" = népszerű nemzetközi).
+   A teljes Radio Browser adatbázis (több tízezer állomás) az élő
+   kereséssel érhető el a „Rádiók böngészése” panelen. */
+var BUILTIN_STATIONS=[
+["Oxygen The 80s Hits","bc910109-8c16-45dd-a337-83b631b51888","https://oxygenmusic.hu:8443/oxygenthe80shits","80's,80s,classic hits","HU","MP3",320,"hu"],["Klubrádió 95,3","9e077bed-f46f-4506-8237-c26be0538fdc","https://a7.asurahosting.com:8160/radio.mp3","news","HU","MP3",192,"hu"],["Christmas FM Hungary","884b0c91-9c97-465a-ad0e-f73ad99179c6","https://stream1.christmasfm.hu/live.mp3","christmas music,christmasradio,holiday music","HU","MP3",192,"hu"],["Base FM","15ad7a63-dd62-479c-8608-c53922dbc8b5","https://icast.connectmedia.hu/5401/live.mp3","hiphop,rap,rnb","HU","MP3",320,"hu"],
+["Oxygen The 90s Hits","be2348b1-366d-4810-a93a-31319729c27b","https://oxygenmusic.hu:8443/oxygenthe90shits","90's,90s,classic hits","HU","MP3",320,"hu"],["Oxygen Classic Rock","c240655a-c086-49d7-a0c6-a1baf886c99f","https://oxygenmusic.hu:8443/oxygenclassicrock","classic rock,rock","HU","MP3",320,"hu"],["Hír FM","26a13ad6-ad3b-45de-a85d-e7dcc6af70e6","https://n34a-eu.rcs.revma.com/wevb267khf9uv?rj-ttl=5&rj-tok=AAABnZd5-KEAvca0veOvcEeJDw","","HU","MP3",0,"hu"],["DANCE 90'S","732cf1a2-e8c8-410e-a0ea-0f6743849bf6","https://mediagw.e-tiger.net/stream/zc06?ver=887687","dance,retro","HU","MP3",128,"hu"],
+["Oxygen Magyar Zene","2a92a6fe-de99-48a5-a542-5c64626d3361","https://oxygenmusic.hu:8443/oxygenmagyarzene","european,hungarian pop music,pop rock","HU","MP3",320,"hu"],["Oxygen Music","69fa2999-e208-42eb-9a4a-d40bc9b2efef","https://oxygenmusic.hu:8443/oxygenmusic_192","hits,top,various","HU","AAC",160,"hu"],["Cool.FM DANCE 2000's","22e1d7ff-7815-4d91-ae4f-94efeac95135","https://mediagw.e-tiger.net/stream/zc04?ver=209775","dance,retro","HU","MP3",128,"hu"],["103.9 rock","123a6043-3804-4365-9d17-5c2e655e9f80","https://icast.connectmedia.hu/5301/live.mp3","classical","HU","MP3",320,"hu"],
+["Jazzy","6001126f-dc0c-44ae-b4d6-d77808f63a87","https://radio.musorok.org/listen/jazzy/jazzy.mp3","jazz","HU","MP3",128,"hu"],["Laza Rádió - Mulatós","3af5df1b-a5c9-4931-a732-a235c7ba2014","https://stream.lazaradio.com/mulatos.mp3","folk","HU","MP3",320,"hu"],["Oxygen Oldies","4545787c-07b8-497f-9c42-43a2964d0551","https://oxygenmusic.hu:8443/oxygenoldies","classic hits,oldies","HU","MP3",320,"hu"],["Megadance","10635a33-3668-487d-ba10-0b824394a825","https://gamershouse.hu:8080/livemega.mp3","","HU","MP3",192,"hu"],
+["Danubius","957c4b96-5fe9-41b5-95ba-137664c3ffbd","https://stream.danubiusradio.hu/danubius_128k","","HU","MP3",96,"hu"],["Klubrádió","48ae85d1-56ad-41af-ba36-1cced2ac823e","https://hu-stream03.klubradio.hu:8443/bpstream","commercial,local news,music,news,political talk,politics,pro","HU","MP3",96,"hu"],["Rádió Comedy","ec318e57-0210-4676-85ff-5f662a49b794","https://a7.asurahosting.com/listen/radio_comedy/radio.mp3","comedy,comedy radio,humor,humour","HU","MP3",128,"hu"],["Csukás Meserádió","9df9d491-607a-49ad-9439-ed76a5abdd1d","https://mr-stream.connectmedia.hu/4611/mr10.mp3","children","HU","MP3",320,"hu"],
+["Oxygen Indie","08e9cef4-84cb-47d4-bbe3-30dcb2f9d743","https://oxygenmusic.hu:8443/oxygenindie","alternative,indie,indie music,indie rock","HU","MP3",320,"hu"],["Oxygen Lounge","7e9deb39-81b4-4929-a3f3-b1446471f8f3","https://oxygenmusic.hu:8443/oxygenlounge","chill,easy listening,lounge music","HU","MP3",320,"hu"],["COOLFM Trance / Elektro","0f494522-92fc-4bd1-818a-8b47d797b17c","https://mediagw.e-tiger.net/stream/zc14","electronic,trance","HU","MP3",128,"hu"],["COOLFM Funky&Soul","b0082c76-dc7d-48f1-b0ee-fca28d3ad6bb","https://mediagw.e-tiger.net/stream/zc25","funky,soul","HU","MP3",128,"hu"],
+["ROCK FM: 103.9","0924da3a-c8ae-4dfb-a24d-7f48b9f0b7ba","https://icast.connectmedia.hu/5301/live.mp3/","rock","HU","MP3",320,"hu"],["Kossuth","5748c0aa-acb0-4823-9383-d8b40131eaf3","https://icast.connectmedia.hu/4736/mr1.mp3","news","HU","MP3",192,"hu"],["RadiOzora Chill","01487972-88a0-4ed7-91b2-0727aa9f1810","https://chill.out.airtime.pro/chill_a","chill,chillout,psychedelic,psychill","HU","MP3",192,"hu"],["Danubius Rádió","b3369216-651c-486c-a472-1561485238cf","https://stream.danubiusradio.hu/danubius_192k","","HU","MP3",192,"hu"],
+["Frekvenci - Dark","c169a4fd-b250-4d01-95c9-a02aa2893267","https://stream.frekvenci.com/dark","cinematic,creative commons,cyberpunk,dark electro,darksynth,","HU","MP3",128,"hu"],["Cool.FM REMIX MUSIC","2e0b0123-1246-4bc4-9754-233a2cc61010","https://mediagw.e-tiger.net/stream/zc23?ver=266114","remix","HU","MP3",128,"hu"],["Kpop Radio","5619972c-f11c-441f-a818-8411d7f0f124","https://s5.radio.co/s078df1838/listen","dance,kpop","HU","MP3",192,"hu"],["Klubrádió - Zebrádió","3f9ec178-8048-4c25-98e8-dc69766420fc","https://stream.zebradio.hu:8443/zebradio","","HU","MP3",192,"hu"],
+["Petőfi","3eb5c673-aacc-47ee-94a8-66dd554207a6","https://icast.connectmedia.hu/4738/mr2.mp3","","HU","MP3",192,"hu"],["Danubius","964a4b64-ea9c-486f-a1b5-84ad484d7996","https://stream.danubiusradio.hu/danubius_320k","","HU","MP3",320,"hu"],["MegaLive","558d3f12-49c3-4c1a-81a5-33e656860135","https://mega-live.net:2053/live.mp3","classical","HU","MP3",128,"hu"],["Rádió 1 - Békéscsaba","06fce421-7149-4ea8-83d8-afacc0d7418b","https://icast.connectmedia.hu/5233/live.mp3","dance,pop,top 40","HU","MP3",0,"hu"],
+["FM 103.9 A Rock","cf6f73d9-5d72-4074-83e7-735afd5d48d7","https://stream.rockradio.hu/","rock","HU","MP3",320,"hu"],["Luxfunk Dance","bae0d4c2-bdc2-4ab2-834d-4bfd7c095907","https://luxfunkbroadcast.com/proxy/luxfunkdance/stream","","HU","MP3",192,"hu"],["KoronaFM100","70758d73-80b3-4d7c-82e8-45369b1a636d","https://www.koronafm100.hu/live.mp3","various","HU","MP3",192,"hu"],["COOLFM Karácsonyi Dalok","af336034-91df-48bb-884e-5e211e823d13","https://mediagw.e-tiger.net/stream/zc27","christmas music,holiday","HU","MP3",128,"hu"],
+["Zalan Radio","2ae40461-73b5-48ab-86c2-379597cfe833","https://stream.zeno.fm/kvqrsxeeafctv","house","HU","MP3",128,"hu"],["oxigen","60d286c7-2208-4548-85ab-8b56b9a8e351","https://oxygenmusic.hu:8443/oxygenmusic","classical","HU","AAC",160,"hu"],["Luxfunk Blackmix","f287bd49-ed76-4305-a057-f7772079bb9c","https://luxfunkbroadcast.com/proxy/luxfunkblackmix/stream","breakbeat,funky,hip-hop,rnb,soul","HU","MP3",192,"hu"],["Best FM - Pécs","ec52970d-802c-4145-812f-f8fa822c8a41","https://icast.connectmedia.hu/5128/live.mp3","adult contemporary,local news,top hits","HU","MP3",128,"hu"],
+["Cool.FM PARTY Hits","d33f2777-aa0b-4171-a429-6c65683bef47","https://mediagw.e-tiger.net/stream/zc18?ver=975254","hits,party","HU","MP3",128,"hu"],["Jazzy Soul","91756e93-9895-4d6e-830f-4703ae943c20","https://radio.musorok.org/listen/jazzysoul/jazzysoul.mp3","jazz,smooth jazz,soul","HU","MP3",192,"hu"],["Laza Rádió - Live","2dba6b59-d006-4f65-878b-8cf60de8592c","https://stream.lazaradio.com/live.mp3","central-europe,hu,hungary","HU","MP3",192,"hu"],["Jazzy Groove","9be83992-a630-43e6-8437-a49d90946352","https://radio.musorok.org/listen/jazzygroove/jazzygroove.mp3","groove,smooth jazz","HU","MP3",192,"hu"],
+["Frekvenci - Pop","b5e8595b-8dfd-4dc4-905c-f3688ed64153","https://stream.frekvenci.com/pop","80s,creative commons,electropop,retrowave,synthpop,synthwave","HU","MP3",128,"hu"],["Luxfunk Radio","89480435-16e7-4a7f-8e81-1c956477e96e","https://luxfunkbroadcast.com/proxy/luxfunkradio/stream","breakbeat,funky,hip-hop,rnb,soul","HU","MP3",192,"hu"],["Argentine Tango Radio","cdd6e9d9-b547-4a75-b705-9427ad2f356b","https://ais-edge94-nyc04.cdnstream.com/2202_128.mp3","tango","HU","MP3",128,"hu"],["COOLFM Acoustic","dda5e837-1da9-40d8-bb69-9f3347060943","https://mediagw.e-tiger.net/stream/zc12","acoustic,guitar,guitar rock","HU","MP3",128,"hu"],
+["Rádió 1 Gong","9c95dc38-ef69-43c1-9528-8d60e349ce4d","https://icast.connectmedia.hu/5241/live.mp3","central-europe,hu,hungary","HU","MP3",0,"hu"],["Sirius","7e9093e3-a914-46d5-8fbb-1d5a95bfaeab","https://icast.connectmedia.hu/5034/live.mp3","central-europe,hu,hungary","HU","MP3",128,"hu"],["Roxy Rádió","7f2b897a-72eb-421e-8fa3-eccb8f5b875a","https://s2.audiostream.hu/roxy_192k","contemporary hits,top hits","HU","MP3",192,"hu"],["radiocafé - 98","f194aa7b-3542-40f3-849e-7d7cdf653f95","https://radio.radiocafe98.hu/radiocafe98_192k","","HU","MP3",192,"hu"],
+["AdventNet rádió","58336fd9-810f-4f77-8b2a-82ebd4924f3b","https://radio.adventnet.hu:8443/stream","christian,cultural,religion","HU","MP3",128,"hu"],["Rádió 88 Szeged","81d80aea-3177-4fc4-aec0-dcd5bfc7de0d","https://stream.radio88.hu/onair.mp3","adult contemporary,local news,local radio,pop","HU","AAC",192,"hu"],["Momó Rádió Mese","700aa831-d975-4de1-a7ec-99b79afacf6e","https://stream.diazol.hu:7092/mese.mp3","children,fairytales,kids","HU","MP3",192,"hu"],["COOLFM Best Hits EVER","c8ba8095-3023-4327-9c65-0d9aa282b5e1","https://mediagw.e-tiger.net/stream/zc11","top charts,top hits,top40","HU","MP3",128,"hu"],
+["Best FM - Nyíregyháza","3c94be67-ad12-49d3-900a-59d06c9420e2","https://icast.connectmedia.hu/5115/live.mp3","local news,top hits","HU","MP3",0,"hu"],["radiocafé 98.0","79438876-1105-4d2b-abe6-6d38e61d1d04","https://radio.radiocafe98.hu/radiocafe98_192k.mp3","","HU","MP3",192,"hu"],["Oxygen Classics","36540c90-3649-48ad-a621-853a2ec48aaa","https://oxygenmusic.hu:8443/Classic_128","classical,classics","HU","MP3",128,"hu"],["OXYGEN LOVE SONGS","8d8465cf-abc9-4cec-a8b5-a522cf4a3744","https://oxygenmusic.hu:8443/oxygenlovesongs","","HU","MP3",320,"hu"],
+["Cool.FM GIRL POWER","e290fb80-2e87-4993-9ca0-d6a2da5d9659","https://mediagw.e-tiger.net/stream/zc15?ver=58649","","HU","MP3",128,"hu"],["BDPST ROCK - 320 kbit/s","83eb8d1e-beed-4802-8f5b-63575203f206","https://bdpstrock.hu/live_320.mp3","rock","HU","MP3",320,"hu"],["Magyar Mulatós Rádió","06e460f7-18c3-4669-946f-75eb9a3135d4","https://cast3.asurahosting.com/proxy/nagy1/live?1693936839475","central-europe,hu,hungary","HU","MP3",160,"hu"],["Oxygen Italo Hits","079b15e6-da25-4102-92f1-ca6e56b3d31f","https://oxygenmusic.hu:8443/oxygenitalohits","classic hits,eurodance,italo,pop dance","HU","MP3",320,"hu"],
+["COOLFM 2010-es évek","f42f6dff-06f9-43e7-a27d-e157aea2ddcc","https://mediagw.e-tiger.net/stream/zc02","10s,2010s,top hits","HU","MP3",128,"hu"],["COOLFM 2000-es évek","f695fb83-4723-471f-9e38-f96a7477b064","https://mediagw.e-tiger.net/stream/zc03","00s,2000s,top hits","HU","MP3",128,"hu"],["Deja Vu Radio","5e4d837f-bfc5-4494-bb26-4ee78c6a88b2","https://carina.streamerr.co:8178/dejavuradio?type=http&nocache=297","00s,90s,anthems,classic,dance,electronic,house","HU","MP3",192,"hu"],["Folkrádio","35606e1d-5a11-11ea-be63-52543be04c81","https://stream.folkradio.hu/folkradio.mp3","folk,folk music,folklore","HU","MP3",128,"hu"],
+["SuperDJ Rádió - Magyar","75485bb3-9649-45a3-ba9f-78c36996d4fa","https://s03.diazol.hu:35152/stream3","","HU","MP3",256,"hu"],["Rádió 1 Szombathely","ef3cfb66-9506-43ee-8186-48be9692e9b9","https://icast.connectmedia.hu/5216/live.mp3","","HU","MP3",0,"hu"],["COOLFM Filmzenék","8bbc6e30-276c-483b-afba-352c55ecc633","https://mediagw.e-tiger.net/stream/zc01?ver=753658","film score,movie scores,movie soundtracks,soundtracks","HU","MP3",128,"hu"],["StreamX Radio","222192f6-a202-43e3-9933-d108b9413f9b","https://radio.streamxradio.live/listen/streamx_radio/radio.mp3","edm,hardstyle,house","HU","MP3",192,"hu"],
+["Hír FM - Eger / Gyöngyös","1aa98420-6678-4ba2-8786-ab767df46dd1","https://n23-eu.rcs.revma.com/3zbwnap8b2uvv","local news,news,talk","HU","MP3",0,"hu"],["Rádió Teszmi","476cc4bc-ab8b-4f00-91ed-18724a9b658b","https://radioteszmi.hu/radio","dance,electronic,house,pop,techno,trance","HU","MP3",128,"hu"],["Oxygen Xmas (320)","8e57a8e7-fc1b-4883-93f5-7ffda45897bf","https://oxygenmusic.hu:8000/xmas_320","christmas","HU","AAC",160,"hu"],["COOLFM YouTube HOT HITS!","a88e23e7-34c7-4ef6-9c83-2b932e16cc7f","https://mediagw.e-tiger.net/stream/zc22","hot adult contemporary,top hits,young adults","HU","MP3",128,"hu"],
+["All-Star Radio 70's","b8a99e0d-96d9-470f-a0ff-566d34666aff","https://a2.asurahosting.com:7620/radio.mp3","70s,top 40","HU","MP3",192,"hu"],["COOLFM 90-es évek","36f2633f-4d88-4633-b0d5-052223c7b9a4","https://mediagw.e-tiger.net/stream/zc05","1990s,90s,top hits","HU","MP3",128,"hu"],["Groove Cafe (192kbps)","a0c00725-84d9-403b-9fb4-6ea05cb12912","https://www.radiogroove.hu/cafe.mp3","chill,hits,pop,reggae","HU","MP3",192,"hu"],["Groove City","2f419116-2201-4fb2-ba89-7bcd3e29d65c","https://www.radiogroove.hu/city.mp3/","pop,top 40","HU","MP3",192,"hu"],
+["RockRadio32","80747ce9-cb13-44f5-9691-b68d03cdd05e","https://rockradio32.com/listen/rockradio32/radio.mp3","hard rock,heavy metal","HU","MP3",128,"hu"],["COOLFM Hazai Kedvencek","0420fd56-e5d7-4aab-a11b-dba6bd9ccf90","https://mediagw.e-tiger.net/stream/zc19","all-time favourites,hungarian pop music,top","HU","MP3",128,"hu"],["Danubius","22ddb50b-8455-4789-a45c-281d9524008c","https://danubiusradio.hu/live.mp3","","HU","MP3",192,"hu"],["Irénke Mulatós Rádiója","2143a113-f827-43a2-9178-1b7a3bff6dc0","https://s03.diazol.hu:10092/stream","central-europe,hu,hungary","HU","MP3",192,"hu"],
+["H�r FM","74c274f9-0ffb-4f36-9b79-81014ef82819","https://stream.rcs.revma.com/ar1n48k8b2uvv","hirek,hungary,news","HU","MP3",0,"hu"],["I Love Pécs Rádió","d80d1822-dbce-4382-8c77-1cbbc21bb6ab","https://stream.ilovepecsradio.hu/ilp.mp3","","HU","MP3",192,"hu"],["Szünet rádió","214d344a-1ac9-4478-946a-aa781dbb1c35","https://stream.szunetrad.io/listen/szunetradio/stream_sq.mp3","pop,pop music","HU","MP3",192,"hu"],["COOLFM (Classic) Rock","3b1d44e9-505d-492d-9aa1-fd67d315004c","https://mediagw.e-tiger.net/stream/zc10","classic rock,rock","HU","MP3",128,"hu"],
+["Park FM","7b2eec51-efa8-4cfa-9307-22d9cbb2c046","https://s03.diazol.hu:7142/stream.mp3","","HU","MP3",192,"hu"],["BDPST ROCK - 96 kbit/s;","b7f335dd-edd3-4864-838d-850ace22eee6","https://bdpstrock.hu/live_128.mp3","rock","HU","MP3",96,"hu"],["Rocker Rádió","9fc460ed-c4d4-4302-93a8-a8011ae1a14e","https://rockerradio.online/live.mp3","","HU","MP3",256,"hu"],["COOLFM Love Songs","7fdb4449-aceb-4047-a247-8740a037e0d4","https://mediagw.e-tiger.net/stream/zc28","easy listening,love songs,romantic","HU","MP3",128,"hu"],
+["AnikoFmClub","680954ed-dbc8-4c38-831a-98d6d1514f0c","https://radio.bekescomputer.hu/anikoradioja","central-europe,hu,hungary","HU","MP3",160,"hu"],["EFM Station","a52a5b44-4bf5-46ea-a3ee-9775cb0abc46","https://radioe.net:8443/efm_high","central-europe,hu,hungary","HU","MP3",192,"hu"],["COOLFM Chill","56e5a8b5-a35c-4199-a1f9-90d37bc1664d","https://mediagw.e-tiger.net/stream/zc24","chillout,lounge music,relax","HU","MP3",128,"hu"],["Oxygen Black Music","058a8aa4-ce4b-421c-abb9-7e7edf0f5f9a","https://oxygenmusic.hu:8443/blackmusic_128","hip-hop,rap,rnb","HU","MP3",128,"hu"],
+["Rádió 47","5e9025b6-4173-4e79-8be2-621ee39f7ce2","https://s01.diazol.hu:9102/live.mp3","pop","HU","MP3",0,"hu"],["Nóta Rádió","6751cce0-6c4f-4a0f-86d4-069a7cfc301a","https://stream.zeno.fm/vnn3ytjntvpvv","central-europe,hu,hungary","HU","MP3",128,"hu"],["Bias Radio","de6dab52-485e-4794-a7de-32e8d3e792bd","https://admin.biasradio.com/listen/bias_radio/live","","HU","MP3",320,"hu"],["Chiqui Radio","b5738912-4bda-4d7a-af93-bf67f2a1275f","https://stream.zeno.fm/gvz27wezgghtv","breakbeat,breakbeat hardcore,happy hardcore,hardcore,trance","HU","MP3",128,"hu"],
+["Youventus Rádió (96 Kbps)","c5732a0b-f015-4c93-9c4e-1de3cf47608d","https://youventusradio.hu/stream_96k","","HU","MP3",96,"hu"],["RadioOne - Italo Disco","ff9e67aa-ccc1-4397-9204-3ab86c4a38d1","https://stream.radioone.hu/ch2","80s,disco,italo disco","HU","MP3",128,"hu"],["Szent Korona Rádió - Forrás","a0a4eb8f-cb26-4ba7-acab-f8b5fc8c7d6e","https://szkrcast.ddns.net/radio/8010/radio.mp3","hungarian ethno music,hungarian folk music","HU","MP3",128,"hu"],["Club Dance Online","50dbdc9e-a12e-42d6-b599-41c245c7154d","https://clubdance.online/stream.mp3","club house trance dance","HU","MP3",128,"hu"],
+["Disco Diamond Radio","71b53021-25a1-44bd-a4e0-92d60c51140c","https://ddr2020.radioca.st/stream","","HU","MP3",192,"hu"],["Hír FM","e0aede14-88c6-4611-872d-bd8b20618dd0","https://n17-eu.rcs.revma.com/g39qb3n8b2uvv?rj-ttl=5&rj-tok=AAABnyvvjQIApncyNC72Klrv6w","","HU","MP3",0,"hu"],["BDPST ROCK","70e0cdbe-955c-4695-893a-5b9a94bb16f4","https://bdpstrock.hu/live_HiFi.mp3","rock","HU","OGG",0,"hu"],["All-Star Radio 80's","feab0004-dc83-4938-8b14-00b5fd1986cb","https://a3.asurahosting.com/listen/all-star_radio_80s_disco/radio.mp3","","HU","MP3",192,"hu"],
+["Élő Víz Rádió - Living Water Radio","dd52ea47-bf1a-40f2-affc-4caa5a5b2f8d","https://radio.truth.fm:8000/hungary","a cappella,christian preaching,christian teaching","HU","MP3",128,"hu"],["DFM Rádió","6c65bafc-752e-462f-a6e2-d2fdba5e0ce0","https://s03.diazol.hu:7042/stream","","HU","MP3",256,"hu"],["BDPST ROCK - 192 kbit/s","699ce987-6ca3-4163-94cc-354b346301a9","https://bdpstrock.hu/live.mp3","rock","HU","MP3",192,"hu"],["COOLFM Jazz","0346f611-1b19-4d87-8d60-b919701fd419","https://mediagw.e-tiger.net/stream/zc13","jazz,smooth jazz","HU","MP3",128,"hu"],
+["Szakcsi rádió","e2638799-87c0-4029-a5de-d6dbcc88255b","https://mr-stream.connectmedia.hu/4691/mr9.mp3","","HU","MP3",320,"hu"],["Fezen Radio","f7cea8b7-5775-4548-b654-c447c662cd5e","https://radioe.net:8443/fezen_bk","central-europe,hu,hungary","HU","MP3",192,"hu"],["Hit Rádió","9440668f-8488-4105-94c8-6414b589beb6","https://streamer.radio.co/s47952d7c4/listen","central-europe,hu,hungary","HU","MP3",192,"hu"],["Rábaköz Rádió","3df1506c-ce3b-4a93-be37-88a54d141705","https://radio.molnarkft.hu/rabakozradio","local,pop,poprock","HU","MP3",128,"hu"],
+["Oxygen Music","245c676c-f219-41fa-90fb-76944a3bb241","https://oxygenmusic.hu:8443/oxygenmusic_128","","HU","AAC",96,"hu"],["Menő FM","c5d3ccbe-6faf-4b96-8ad0-0d5a179e0c32","https://stream.zeno.fm/skm3k46p7yzuv","central-europe,hu,hungary","HU","MP3",128,"hu"],["COOLFM Party","da1238b9-5b2e-4de2-af7d-51649da28369","https://mediagw.e-tiger.net/stream/zc18","party hits,partymix,top hits","HU","MP3",128,"hu"],["Oxygen Happy","c19ecc16-6a26-440d-bc35-988d0249ce6b","https://oxygenmusic.hu:8443/oxygenhappy_128","happy music,hits","HU","MP3",128,"hu"],
+["MR5 - Parlamenti Adások","0b1168a4-3bf3-4682-8250-e0e5978d3cf4","https://mr-stream.connectmedia.hu/4746/mr5.mp3","jazz,news,politics,public radio","HU","MP3",192,"hu"],["DjFirstFm","95aa60b6-ce46-4df9-a7e8-44cb9bca007e","https://radio.djfirst.hu/listen/djfirstfm_/radio.mp3","club dance,dance,electro","HU","MP3",192,"hu"],["CoolFm latin","4ca4df6e-74a3-41ac-bab5-ff2df1f76775","https://mediagw.e-tiger.net/stream/zc07","latin","HU","MP3",128,"hu"],["Ez az a nap! rádió","5c4fc07a-3a03-4c36-86ab-9edd70260e10","https://www.radioking.com/play/ez-az-a-nap-radio","","HU","MP3",128,"hu"],
+["Droid Radio","8c2e9464-4c03-48ea-b8c7-28d9c040b78a","https://s41.radiolize.com/radio/8140/radio.mp3","alternative rock,prog rock","HU","AAC",64,"hu"],["RadioOne - Arabesk","a811d8b4-6aec-457d-875a-308050395948","https://stream.radioone.hu/ch3","arabesk,turkish","HU","MP3",128,"hu"],["MR4 - Nemzetiségi Adások","4cee2d0b-9957-45df-86c2-cb6571b3adeb","https://mr-stream.connectmedia.hu/4744/mr4.mp3","folk music,minority,music,news,pop music,public radio,talk","HU","MP3",192,"hu"],["SuperDj Rádió","585636e2-c446-4805-9ad3-e59389fc96f7","https://s03.diazol.hu:35152/stream","","HU","MP3",256,"hu"],
+["Frekvenci - Chill","4d0783e4-801f-46d7-9155-3cce134b706e","https://stream.frekvenci.com/chill","chill,chillwave,creative commons,downtempo,lo-fi,synthwave","HU","MP3",128,"hu"],["COOLFM Rap/Hip-hop","f093e7bd-a0e0-46f8-bce5-5462c07d9b39","https://mediagw.e-tiger.net/stream/zc08","hip-hop,rap","HU","MP3",128,"hu"],["Frekvenci - Space","4859a357-1156-4ea7-a7f7-f350a5a99fa1","https://stream.frekvenci.com/space","ambient,creative commons,sci-fi,space,spacesynth,synthwave","HU","MP3",128,"hu"],["Frekvenci - Future","0dc6bb7e-4746-4adc-a07d-f6316e416663","https://stream.frekvenci.com/future","creative commons,cyberpunk,electroclash,futurepop,sci-fi,syn","HU","MP3",128,"hu"],
+["Frekvenci - Deep","8f58114b-d3e1-4457-a21b-c10d6ded4eee","https://stream.frekvenci.com/deep","ambient,creative commons,deep,instrumental,long tracks,synth","HU","MP3",128,"hu"],["Momo Rádió","9e2de1bd-77cc-451f-9042-9c0d946527bc","https://s03.diazol.hu:7092/zene.mp3","folk","HU","MP3",192,"hu"],["Campus Rádió FM90","844a66ab-74b9-4423-a6a9-713b7fd54aef","https://stream.fm90.hu:8000/stream/1/","","HU","MP3",128,"hu"],["Euphonic Moments Radio","5bf2281a-878c-47ae-8db4-da119921152e","https://radio.euphonicmoments.com/listen/euphonic-moments/Euphonicmoments_radio256kbps.mp3","ambient,deep techno,dub techno,dubtechno,electronic","HU","MP3",256,"hu"],
+["Radiocafe 98 zene","d4903dec-dad8-43a1-984a-dd0436b318e5","https://music.radiocafe98.hu/music_radiocafe98_192k.mp3","alternative / indie","HU","MP3",128,"hu"],["Oxygen Spencer-Hill","c98290b6-452a-41a7-a676-44828326db3c","https://oxygenmusic.hu:8443/oxygenspencerhillzenek","easy listening,italo,pop dance,soundtrack","HU","MP3",320,"hu"],["Lahmacun Radio","1af63c5f-4112-11ea-a9fa-52543be04c81","https://streaming.lahmacun.hu/radio/8000/radio.mp3","electronic","HU","MP3",128,"hu"],["Melody Trail","309fbdc5-9290-4499-ac2f-64fab72c2857","https://melody-trail.online/listen/melody_trail/radio.mp3","","HU","MP3",192,"hu"],
+["COOLFM Nyári Slágerek","ae4a767f-5296-4853-b0d1-820d8392ad5c","https://mediagw.e-tiger.net/stream/zc09","hits,party,summer","HU","MP3",128,"hu"],["Bajai","68d7bfb0-bab1-43dd-8501-30c544fbbf29","https://s03.diazol.hu:7002/live.mp3","central-europe,hu,hungary","HU","MP3",128,"hu"],["BORSEC 80s","7e0aa61b-a39f-4a51-96a4-db2597044018","https://stream.zeno.fm/rka4usqnv4zuv","central-europe,hu,hungary","HU","MP3",128,"hu"],["ED","be14232b-a9ad-4fa9-9438-662a56e53f69","https://a4.asurahosting.com:6680/radioed-hq.mp3","central-europe,hu,hungary","HU","MP3",192,"hu"],
+["Egerszeg Rádió","e87442e4-7768-45e2-9222-2bc799b937a2","https://egerszeg.str.42net.hu/stream?type=http&nocache=40","central-europe,hu,hungary","HU","MP3",128,"hu"],["Euro Music Radio","e9a51b4b-55ba-4038-be70-28fd2004518f","https://a12.asurahosting.com/listen/euromusic/radio.mp3","central-europe,hu,hungary","HU","MP3",192,"hu"],["Halas","ea6adaec-bc71-41e0-8690-553096f00950","https://halas.str.42net.hu/stream","central-europe,hu,hungary","HU","MP3",128,"hu"],["SunshineFM Nyíregyháza","501a3553-eb6f-463a-9746-ca20cf8cdd66","https://sunshine1.stream.composeit.hu/sunshine","local radio,top hits","HU","AAC+",128,"hu"],
+["Mulassunk","a23092e7-cb8f-4305-8f05-1027556af7b4","https://stream.zeno.fm/btekhvvwifuuv","central-europe,hu,hungary","HU","MP3",128,"hu"],["NeonFM","43af050d-28aa-4c28-899e-047335e91dd4","https://stream.zeno.fm/q52f6x75038uv","central-europe,hu,hungary","HU","AAC",64,"hu"],["NST Music FM","36879e33-4ee9-42b8-b648-6f53b3c52662","https://free.rcast.net/70948","central-europe,hu,hungary","HU","MP3",128,"hu"],["Best FM Székesfehérvár","f0319215-7d60-4c29-93d1-e9568afa0d70","https://icast.connectmedia.hu/5113/live.mp3","","HU","MP3",0,"hu"],
+["Webradio Balaton","e6b993cb-5db6-4c2a-85ce-6d5c7eeaf84d","https://stream.laut.fm/balaton","central-europe,hu,hungary","HU","MP3",128,"hu"],["X Music","a519cb67-6173-403d-8a2f-4ff6cf24261b","https://ip169.ozelip.com/7774/play.mp3","central-europe,hu,hungary","HU","MP3",128,"hu"],["COOLFM Sportoláshoz","e6eb9cb5-c206-4e78-9b5e-5d10084363a7","https://mediagw.e-tiger.net/stream/zc20","fitness music,running,workout","HU","MP3",128,"hu"],["Lépés Rádió","dacfa77d-d03e-4cef-8009-94b719536abc","https://stream.nmih.hu:4002/live.mp3","news,pop,retro,top hits","HU","MP3",192,"hu"],
+["Radio Ozora","e0ca736a-0930-423d-a3dd-518350f81d29","https://trance.out.airtime.pro/trance_a","goa,psychedelic","HU","MP3",192,"hu"],["Ozonefm","93b5fe54-843b-4493-a969-4e26551f1835","https://oxygenmusic.hu:8443/ozonefm_320","classical","HU","MP3",320,"hu"],["YOUVENTUS RÁDIÓ","51138997-f07a-4271-9473-bbc3283e7e0b","https://s2.audiostream.hu/juventus_192k","","HU","MP3",192,"hu"],["Jazzy Cool","a0481653-b63d-4ae2-9df3-0684c3313af6","https://radio.musorok.org/listen/jazzycool/jazzycool.mp3","jazz,smooth jazz","HU","MP3",192,"hu"],
+["Radio Sunrise","64b214d8-e001-4a89-bc5d-85423857c37e","https://s03.diazol.hu:7172/stream","dance,house","HU","AAC",192,"hu"],["ONLY1 - Xtra","4c176fb8-da18-44e6-a6f2-83790dd6d2a6","https://stream.only1.hu/xtra","electronic dance music,pop dance","HU","MP3",192,"hu"],["COOLFM Bside/Alternative","2519fc19-720f-4e68-bedc-fa175c2dbaa4","https://mediagw.e-tiger.net/stream/zc16","alternative,alternative rock,indie","HU","MP3",128,"hu"],["Frekvenci - Night Drive","4aca969c-83b3-4930-95cb-4b380c1fd5bc","https://stream.frekvenci.com/nightdrive","creative commons,driving,night drive,outrun,retrowave,synthw","HU","MP3",128,"hu"],
+["OZONE FM","a16d52d9-1467-43e0-8e2b-c4911bcf0895","https://oxygenmusic.hu:8000/ozonefm_128","top hits","HU","MP3",128,"hu"],["FluxWave Radio","ad1116ab-d0d8-4879-874c-8c99213cb31f","https://www.live.fluxwaveradio.com/main-mp3","variety,various,various music","HU","MP3",192,"hu"],["Sárvár Rádió","a3f5d76b-a237-4d5d-ae4a-1c2c13059855","https://stream.42netmedia.com:8443/sarvar","hits,news,pop","HU","MP3",320,"hu"],["Momó Rádió","e46cc843-dd5c-4b16-8fc7-ff87113c01a3","https://stream.diazol.hu:7092/zene.mp3","children,kids,music","HU","MP3",192,"hu"],
+["Dunakanyar Rádió","7db8204e-3866-4bed-87b4-8821ac7e0fe2","https://streaming4u.synology.me:8443/DunakanyarFM","central-europe,hu,hungary","HU","AAC",128,"hu"],["HBC News","9da2ee3d-647e-4bd5-b8f7-3de3265bb1cd","https://stream.zeno.fm/m94d336hh5zuv","central-europe,hu,hungary","HU","MP3",128,"hu"],["SunshineFM DANCE","0a4f1f1d-df8b-49aa-a7fe-9c7d5b4f6d91","https://sunshine3.stream.composeit.hu/sunshine","dance,party","HU","MP3",192,"hu"],["Magyar Vándor Rádió","ee2dbb32-c862-4b94-a90d-8aed401414d2","https://magyarvandorradio.hu/listen.php","central-europe,hu,hungary","HU","MP3",256,"hu"],
+["Passion Radió Hungary","198fa84b-b276-4dfb-8e45-42909fbdc1ae","https://a9.asurahosting.com/listen/passion_radio_hungary/radio.mp3","pop music,reggae,rock","HU","MP3",192,"hu"],["MiamiFM","b241e2df-24ec-41e2-9368-4ef8436eb829","https://stream.zeno.fm/udvtbum3238uv","central-europe,hu,hungary","HU","AAC",64,"hu"],["MiRádiónkat","a31c9d82-7e79-4ed6-a981-423fca09e935","https://s03.diazol.hu:7082/live.mp3","central-europe,hu,hungary","HU","MP3",192,"hu"],["Papageno","83359757-7f9e-4e49-addc-349801f8bd32","https://onair7.xdevel.com/proxy/xautocloud_o3yj_837?mp=/stream/","central-europe,hu,hungary","HU","MP3",128,"hu"],
+["Radio Bias - Bias Rádió","df0529a4-cd5c-40e1-ae27-553415403064","https://admin.biasradio.com/radio/8000/live","central-europe,hu,hungary","HU","MP3",320,"hu"],["Rádió ICE","c79721da-8b68-4e09-b89d-f676681d87bb","https://streaming4u.synology.me:8444/ice","","HU","MP3",128,"hu"],["RockNet Rádió","339e3d09-0e41-4bb5-b299-16c3032360dd","https://stream.zeno.fm/0ucrqn442rhvv","central-europe,hu,hungary","HU","MP3",128,"hu"],["Rádió M","bb59f6ab-44b5-4ff3-9dfa-b155456e7bd3","https://stream.42netmedia.com:8443/radiom","central-europe,hu,hungary","HU","MP3",160,"hu"],
+["Rádió N Caffé","aee92756-ee76-4673-812b-ba1767fe02ea","https://freestream.hu:8340/fmncaffe","central-europe,hu,hungary","HU","MP3",192,"hu"],["Topaz Disco Radio","7f733996-236a-4d71-b6f0-ef7b71060370","https://cast4.asurahosting.com/proxy/zoltan/stream/","central-europe,hu,hungary","HU","MP3",128,"hu"],["Underground FM","1757c6d5-d58e-4efc-8d32-d7b04ae8d804","https://stream.zeno.fm/bvq2abapyhhvv","central-europe,hu,hungary","HU","MP3",128,"hu"],["RADIO INSIDE","7a69f5c7-fa49-4735-be48-fc5bd1dd19d8","https://radioinside.eu/live.mp3","club,dance,edm,house,trance","HU","MP3",192,"hu"],
+["Tilos Radio","8849bc40-8492-443a-85cc-d51391e07be7","https://stream.tilos.hu/tilos_128.mp3","","HU","MP3",128,"hu"],["Pécs Aktuál Rádió","d6a9dcae-0ba6-4155-8f34-08910f01e04c","https://stream.pecsaktual.hu/paradio.mp3","","HU","MP3",192,"hu"],["RADIO GROOVE","0c5f64c2-11a6-492e-9d09-c5941be4ae26","https://s03.diazol.hu:35112/mobil.aac","","HU","AAC",96,"hu"],["RadioOne - Trance","9d6f3c6e-75e9-4c16-b4e5-5b98eb4a4efc","https://stream.radioone.hu/ch1","electronic,trance","HU","MP3",128,"hu"],
+["RadioOne - Chillout","5d67827f-2ad7-4181-ae0a-7ac4ff663f44","https://stream.radioone.hu/ch4","ambient,chillout,psy chill","HU","MP3",128,"hu"],["Bithang Yoo Radio","93a958a3-f700-4d7e-a863-5f4e5032cce3","https://s03.diazol.hu:35162/mobil","","HU","MP3",96,"hu"],["Szent Korona Rádió","4eff4dda-3869-4362-9c92-104179ace2ef","https://szkrcast.ddns.net/radio/8000/radio.mp3","heavy metal,metal,rock","HU","MP3",128,"hu"],["Radio 1","983dfc52-4d2f-4370-946d-3d9c3c36a445","https://icast.connectmedia.hu/5201/live.mp3","pop","HU","MP3",128,"hu"],
+["Frekvenci - Dreams","cc7198bb-df29-4f2d-a549-ee11cef9dd64","https://stream.frekvenci.com/dreams","ambient,chillwave,creative commons,dreamwave,retrowave,synth","HU","MP3",128,"hu"],["Frekvenci - Romance","6791ee7e-0156-4b04-8c1f-695092ccf7a0","https://stream.frekvenci.com/romance","creative commons,love songs,retrowave,romantic,synthpop,synt","HU","MP3",128,"hu"],["Zemplén FM","cfb089d8-9ee2-44b7-9d25-aa1764b60a37","https://oxygenmusic.hu:8443/zemplen","local news,pop","HU","MP3",192,"hu"],["COOLFM World Music","c604b47f-138e-4a73-b905-32d27a713730","https://mediagw.e-tiger.net/stream/zc26","world music","HU","MP3",128,"hu"],
+["Oxygen Kids","af55b0c0-e25f-482e-a126-e1acf39e8216","https://oxygenmusic.hu:8443/oxygenkids","kids,soundtrack","HU","MP3",320,"hu"],["Mera","b5e2c583-900c-4cf0-964c-650146914dce","https://stream.radio.co/s3fd8d173f/listen","talk & speech","HU","MP3",128,"hu"],["Európa Rádió Miskolc","2b4c964d-360f-444f-aaa9-d0086f91f47d","https://europaradio.hu/miskolc","christian,protestant,religious","HU","AAC+",96,"hu"],["Rádió Comedy","32fe98bc-65e5-49bb-8f34-7d69a1a0acac","https://a7.asurahosting.com:8430/radio.mp3","","HU","MP3",192,"hu"],
+["MNEWS Rádió","2e5c0eb0-58d5-4fcd-863b-90cf54f11dd9","https://a5.asurahosting.com:6680/radio.mp3","news,top hits","HU","MP3",192,"hu"],["Irénke Mulatós Rádiója","40bcfdd2-6b27-4623-ae7f-f13138a8bcd9","https://stream.diazol.hu:10092/stream","central-europe,hu,hungary","HU","MP3",192,"hu"],["Kalóz Rádió","dbcd5388-b5e9-4be2-a192-790397e5888c","https://stream.zeno.fm/s9gg29m2g18uv","central-europe,hu,hungary","HU","MP3",128,"hu"],["Tamási Radio","94215faf-8e0a-4698-b88b-5fb77b35a93e","https://stream.42netmedia.com:8443/sc_tamas","","HU","MP3",0,"hu"],
+["Sunshine FM POP","90758f23-6d31-4c8f-9fa5-ef2f6b39e52c","https://sunshine2.stream.composeit.hu/sunshine","pop music","HU","AAC+",128,"hu"],["Rádió 1 - Gyöngyös","385aa06d-fc62-4dfc-ad84-11057ad8d6e0","https://icast.connectmedia.hu/5039/live.mp3","","HU","MP3",128,"hu"],["Nonstop Radio","f41da56e-b403-4254-968f-e287289a3051","https://stream.zeno.fm/d3yzcvuetuhvv","central-europe,hu,hungary","HU","MP3",128,"hu"],["Radio B","4a2899e6-a703-45d9-b366-c93b7992c176","https://stream.radio-b.hu/low","central-europe,hu,hungary","HU","MP3",64,"hu"],
+["Radio Dragon Flame","eef12a5a-cc4f-4775-b607-4656822ada44","https://rdfstream.de/listen/radio_dragon_flame/radio.mp3","central-europe,hu,hungary","HU","MP3",256,"hu"],["Radio Now!","5e20e88e-c92c-44d1-954e-211c2fdc394d","https://s01.diazol.hu:10072/now","central-europe,hu,hungary","HU","MP3",192,"hu"],["Best FM - Eger","bb7f1079-8d43-49f1-b15a-f68c1e4896ad","https://icast.connectmedia.hu/5116/live.mp3","adult contemporary,local news,top hits","HU","MP3",0,"hu"],["Érd Most","0e542f96-a225-43b5-a2ac-bbd61b37fb94","https://s01.diazol.hu:9002/live","central-europe,hu,hungary","HU","UNKNOWN",0,"hu"],
+["Lahmacun radio","93d9e19c-c8ce-487e-a57b-a3b62fc922f9","https://streaming.lahmacun.hu/listen/lahmacun_radio/radio.mp3","","HU","MP3",128,"hu"],["Sola Rádió","5114061d-1c4d-405f-90da-9ba042109332","https://stream1.virtualisan.net/prx/7000/live.mp3","christian,cultural,religious","HU","MP3",192,"hu"],["TrendFM 94,2","21f495bc-5d2e-4ab0-9db2-2f9d572d3b3b","https://radio.trendfm.hu/trendfm_192k","","HU","MP3",192,"hu"],["RADIO SMILE","8b445517-380e-47bb-b17f-dcf9b8eb7520","https://smile.str.42net.hu/stream/;","","HU","MP3",192,"hu"],
+["RadioOne - Lo-Fi Nyelvtanuló","bad032e0-025b-4ac5-93ec-af5529383f4f","https://stream.radioone.hu/ch5","educational,language learning,lo-fi","HU","MP3",128,"hu"],["ONLY1 - Electro","63c29edb-72df-4981-9b5a-b22cdc5edd1b","https://stream.only1.hu/electro","electro,electro house,electronic,electronic dance music","HU","MP3",192,"hu"],["Luxfunk Radio","3008c436-2115-4408-b084-1715bbb4a429","https://luxfunkbroadcast.com/proxy/luxfunkradio/stream?t=1779976848404","","HU","MP3",192,"hu"],["Sztráda Rádió","ca27d4b6-6a9d-4298-865a-017068b2c3d0","https://s03.diazol.hu:35082/live.mp3?_=1","","HU","MP3",192,"hu"],
+["Lépés Rádió","0bd293db-e323-4645-9d5d-1e614b14b767","https://lepesradio.hu/live.mp3","electronic,pop rock,top hits","HU","MP3",192,"hu"],["Periszkop Radio","671ec970-d2ec-44ed-a908-88b4b073ac4e","https://mumia.periszkopradio.hu:8443/;stream.mp3","","HU","MP3",256,"hu"],["Next FM","90820cde-4edc-489a-ab93-cc76c7961122","https://stream.nextfm.hu/radio/8000/nextfmhu.mp3?1590416039","","HU","MP3",192,"hu"],["Shine FM Radio","74587181-e4f3-4581-9212-59c848c6639c","https://s01.diazol.hu:10042/stream/;","","HU","MP3",192,"hu"],
+["Campus Rádió FM90","3def6131-a78d-41ea-8083-93288b1e529d","https://stream.fm90.hu:8000/;","hits,top40","HU","MP3",128,"hu"],["SunshineFM Debrecen","475d332f-097d-42b4-956f-29ccc3781f9d","https://sundeb.stream.composeit.hu/SunshineDebrecen","local radio,top hits","HU","MP3",0,"hu"],["Rádió Pápa","a1f1dc27-f5bc-4b66-a026-f6e09c0ccb50","https://s01.diazol.hu:9072/stream","central-europe,hu,hungary","HU","MP3",192,"hu"],["Rádió 1 Miskolc","ab11f775-dadf-4614-8b61-f9ea3654d65d","https://icast.connectmedia.hu/5211/live.mp3","pop","HU","MP3",0,"hu"],
+["Tarján Rádió","e6e121c2-15d4-4cbb-ab34-c346be18957e","https://stream.tarjanradio.hu:8000/live","central-europe,hu,hungary","HU","MP3",320,"hu"],["Zebrádió","d43a943f-6b4e-4f29-b039-848ea21cd998","https://hu-stream01.zebradio.hu:8443/zebradio","central-europe,hu,hungary","HU","MP3",192,"hu"],["Rádió 1 Eger","bdb5260a-ae46-46d5-ac76-0df0df788d92","https://www.radio1eger.hu/radio1eger.mp3","","HU","MP3",192,"hu"],["Christmas FM Non-stop!","595687e1-9fa0-49d7-8cb7-d6ed63f6d8b3","https://xmas-node1.zip.wf/live.aac","advent,canti natalizi,canzoni di natale,carols,chansons de n","FI","AAC",128,"top"],
+["Christmas Hits Radio NL","bd561f63-26fa-4bd1-b986-aa5025d7870b","https://stream06.dotpoint.nl:8006/stream","season,seasonal,xmas,xmas rock","NL","MP3",128,"top"],["Classic Vinyl HD","d1a54d2e-623e-4970-ab11-35f7b56c5ec3","https://icecast.walmradio.com:8443/classic","1930,1940,1950,1960,beautiful music,big band,classic hits,cr","US","MP3",320,"top"],["RTL","042d3140-227c-4fac-9387-4903b692d5f2","https://live.m6radio.quortex.io/webM89Hc99XApzgfhXNX8ASN5/grouprtl/national/short/audio-64000/index.m3u8","généraliste","FR","AAC",64,"top"],["MANGORADIO","78012206-1aa1-11e9-a80b-52543be04c81","https://mangoradio.stream.laut.fm/mangoradio","music,variety","DE","MP3",128,"top"],
+["Radio Armisa","b1201e74-2979-44d8-866e-02f74347a8d0","https://onair.armisa.it/listen/armisa/radio.mp3","anni 80,anni 90,balera,dance,folk,italiana,liscio,oldies,pop","IT","MP3",0,"top"],["SWR3","240d28b9-7858-48d2-a816-9cf8e1875fe8","https://liveradio.swr.de/sw282p3/swr3/play.mp3","news,pop,rock","DE","MP3",128,"top"],["Hindi Gold Radio","7dd71b85-139b-4362-81b1-4206133a517c","https://azuracast.vibesounds.in:8010/radio.mp3","","IN","MP3",128,"top"],["Europe 1","51775b57-e11a-40ef-8894-38b07d80bb73","https://europe1.lmn.fm/europe1.mp3","génaraliste","FR","MP3",128,"top"],
+["Power POP","fb1fd397-78fd-11ea-8a3b-52543be04c81","https://listen.powerapp.com.tr/powerpop/128/chunks.m3u8","00s,70s,80s,90s,pop,rock","TR","UNKNOWN",0,"top"],["RMC Info Talk Sport","12e68964-5928-4623-b82e-4bf9a4963780","https://audio.bfmtv.com/rmcradio_128.mp3?aw_0_1st.playerId=RMC_audio_web&aggregator=RMC_audio_web","sports news","FR","MP3",128,"top"],["Heart 80s","c4077677-dc2f-11e9-a8ba-52543be04c81","https://media-ssl.musicradio.com/Heart80sMP3","80s,national,pop,public radio,variety","GB","MP3",128,"top"],["KRAL FM","02b19b6c-e106-47ac-9628-39c5c5b591ac","https://dygedge2.radyotvonline.net/kralfm/playlist.m3u8","","TR","AAC",128,"top"],
+["Nostalgie HQ","d39ab442-6c34-4097-afd0-e298ac21e50c","https://streaming.nrjaudio.fm/oua8a3w2dqao?origine=playernostalgie&aw_0_req.userConsentV2=&aw_0_1st.station=","","FR","AAC",320,"top"],["Bollywood Gaane Purane","e928bf7b-7de2-4447-87ec-369d1be1b9f5","https://stream.zeno.fm/6n6ewddtad0uv","","IN","MP3",128,"top"],["BBC World Service","598c4d0e-6b06-43fb-bff4-717c591213a9","https://stream.live.vc.bbcmedia.co.uk/bbc_world_service","bbc","GB","MP3",56,"top"],["Deutschlandfunk | DLF | MP3 128k","1c3e8be2-5b14-4933-bad3-87cbc227cba4","https://st01.sslstream.dlf.de/dlf/01/128/mp3/stream.mp3?aggregator=web","culture,information,news,public service","DE","MP3",128,"top"],
+["Fox News Radio","510aeeac-e7a0-41c2-aea2-e572e811ffe7","https://live.amperwave.net/direct/foxnewsradio-foxnewsradioaac-imc?source=fnr.web","news","US","AAC+",64,"top"],["DamarTurk FM","1ca0c477-cdb5-4e7e-a6b2-db854e6b311d","https://live.radyositesihazir.com:10997/stream?type=http&nocache=99881","","TR","MP3",128,"top"],["Dance Wave!","962cc6df-0601-11e8-ae97-52543be04c81","https://dancewave.online/dance.mp3","club dance electronic house trance","","MP3",128,"top"],["BIG 92.7 FM","3bf95cf7-69fd-4ae6-b30a-d833ab3ae77c","https://stream.zeno.fm/dbstwo3dvhhtv","","IN","MP3",128,"top"],
+["SomaFM Groove Salad (128k MP3)","960cf833-0601-11e8-ae97-52543be04c81","https://ice6.somafm.com/groovesalad-128-mp3","ambient,chillout,downtempo,groove,lounge,sleep","US","MP3",128,"top"],["CNR-1 中国之声","835070cd-bf45-4e48-88a4-e9f9a0d7dd9e","https://lhttp.qtfm.cn/live/15318317/64k.mp3","news","CN","MP3",0,"top"],["Nrj Hits","36eba167-5c51-4421-98f0-d2cda24be928","https://streaming.nrjaudio.fm/ou7xugf3s5gi?origine=playernrj&aw_0_req.userConsentV2=&aw_0_1st.station=NRJ-Hits","hits","FR","AAC+",128,"top"],["Diverse FM","5b7687b7-7bef-40ac-b854-81a89c011610","https://carol.epichosts.co.uk:8570/;","","IN","AAC+",64,"top"],
+["CAPITAL - The UK's No.1 Hit Music Station","4ad5bdc7-01e5-47c9-a1f9-751671b4707e","https://media-ssl.musicradio.com/CapitalUK","capital,capital fm,contemporary hits radio,dab+,england,ente","GB","AAC",48,"top"],["kishorekumarradio","c6a3534f-d974-4990-a53b-609614066163","https://stream.zeno.fm/0ghtfp8ztm0uv","","IN","MP3",128,"top"],["WALM 2 HD","64bb1467-2585-4454-a96f-34cfbc864d41","https://icecast.walmradio.com:8443/walm2","choral,christian,christian music,classical music,hymns,orche","US","MP3",320,"top"],["JOY TÜRK TURKEY","2a372113-4b74-41aa-a1e8-3dcb5d66de61","https://playerservices.streamtheworld.com/api/livestream-redirect/JOY_TURK_SC?/","","TR","MP3",64,"top"],
+["CCTV-13 新闻（伴音）","984551df-e095-4ace-aa81-d86580f12749","https://piccpndali.v.myalicdn.com/audio/cctv13_2.m3u8","","CN","UNKNOWN",0,"top"],["Bayern 3","0de82079-04e7-407b-b616-e0726eba5244","https://dispatcher.rndfnk.com/br/br3/live/mp3/mid","pop","DE","MP3",128,"top"],["Alem Fm","a96f83d1-d225-4eda-91cd-1a99dc230032","https://turkmedya.radyotvonline.net/alemfmaac","classical","TR","AAC",128,"top"],["# TOP 100 DJ CHARTS - DJ REMIX & CHARTS RADIO @ TikTok Chart","5bc44bcd-7481-40e1-b503-bb92b936f4cf","https://breakz-high.rautemusik.fm/?ref=radiobrowser-top100-djcharts","#90s,#charts,2000s,2010s,bass house,beachclub,charts,chillou","DE","MP3",192,"top"],
+["Only Hits K-Pop","2e53ff8e-1d21-4e04-b0e9-f68257c4e7e9","https://kpop.onlyhit.us/play","k-pop,korean,korean pop,kpop","US","MP3",128,"top"],["1LIVE","b2cbd1fd-275d-432a-8b20-37dcb3572315","https://wdr-1live-live.icecastssl.wdr.de/wdr/1live/live/mp3/128/stream.mp3","ard,pop,public radio,rock,wdr","DE","MP3",128,"top"],["Kumar Sanu Radio","97f4ca7a-7571-4aeb-b325-d98166a76153","https://stream-164.zeno.fm/shxt7qxapy8uv","hindi bollywood","IN","MP3",128,"top"],["# RdMix Classic Rock 70s 80s 90s","7afae7e3-8d06-42f5-b59e-a52d6e09e60e","https://cast1.torontocast.com:4610/stream","60s,60s and 70s.,70's,70er,70s,80's,80er,80s,90's,90er,90s,b","CA","MP3",128,"top"],
+["Radio Regenbogen Christmas Hits","e6e6a598-8a7e-447d-8616-cdc3b310b681","https://stream.regenbogen.de/christmas/mp3-128/radiobrowser","christmas,christmas music,weihnachten,weihnachtslieder,weihn","DE","MP3",0,"top"],["ROCK FM Classic Rock","dc7e3511-79b2-41f5-8b1f-a6e8098fcda4","https://audiotainment-sw.streamabc.net/atsw-classicrock-mp3-128-2538548?","hard rock,metal,rock","US","MP3",0,"top"],["Bollywood 2010's","0db90d9a-4ecc-450c-b8fa-695405b24587","https://drive.uber.radio/uber/bollywood2010s/icecast.audio","bollywood,hindi","IN","MP3",128,"top"],["Radio Hungama Bollywood Dil Se","b17fe09a-96b0-46ef-9e2e-5c56faa9d0aa","https://stream.zeno.fm/143d7gty24zuv","","IN","MP3",128,"top"],
+["ORF Hitradio Ö3 | HQ","e723f7f8-0db1-4bc5-a64c-64d8377f9f9a","https://orf-live.ors-shoutcast.at/oe3-q2a","orf,pop","AT","MP3",192,"top"],["Radio 357","d377fdb9-9136-47de-a1f4-6b02a1bc7f72","https://n-11-21.dcs.redcdn.pl/sc/o2/radio357/live/radio357_pr.livx?preroll=0","adult contemporary","PL","AAC",128,"top"],["怀集音乐之声","24711f7f-8ff5-4141-8e0f-ab17f3da1b89","https://lhttp.qingting.fm/live/4804/64k.mp3","music","CN","MP3",0,"top"],["РАДИО ВАНЯ","63688c44-e90b-11e8-a471-52543be04c81","https://icecast-radiovanya.cdnvideo.ru/radiovanya","pop","RU","AAC+",64,"top"],
+["Iran International (HTTPS stream)","37acc36e-e070-4225-9d9f-d3c3610470fd","https://stream.radiojar.com/iintl_c","","IR","MP3",0,"top"],["LOS40 Classic","de39fc19-0636-4d05-acbb-2aba2c0d1f7a","https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40_CLASSIC.mp3","pop rock","ES","MP3",128,"top"],["EuroDance 90 radio","60ceaabd-4efd-4f47-b961-0dab6f475731","https://stream-eurodance90.fr/radio/8000/128.mp3?1627933323","dancefloor,electronic dance music,eurodance,pop dance,pop mu","FR","MP3",128,"top"],["Filmy Mirchi","cf14e191-7c3d-42c6-bad4-96f87cc10d4f","https://stream-142.zeno.fm/6n6ewddtad0uv?zs=cKmM_ShzRUaR2AGnxhugOg","","IN","MP3",128,"top"],
+["Classic Vinyl HD Opus","6ce8da92-859f-4f96-a5e4-503c1ddfbfbf","https://icecast.walmradio.com:8443/classic_opus","1930,1940,1950,1960,beautiful music,big band,classic hits,cr","US","OGG",192,"top"],["Rádio Jovem Pan 100.9 FM","8e9b5ba4-dcc1-4dad-8ddf-e7cc04c33a00","https://stream.zeno.fm/c45wbq2us3buv","entertainment,journalism,music,sport","BR","AAC",128,"top"],["Radio Italia Solo Musica Italiana","216ee092-939d-43b6-8562-c646f73ad89f","https://radioitaliasmi.akamaized.net/hls/live/2093120/RISMI/stream01/streamPlaylist.m3u8","italian pop","IT","UNKNOWN",0,"top"],["90s-tamil-melodies","707832f4-833b-4e47-a62c-c647dd77583f","https://stream.zeno.fm/tqnws2eafwzuv.aac","","IN","MP3",128,"top"],
+["Heart 90s","52bb00fe-dc31-11e9-a8ba-52543be04c81","https://media-ssl.musicradio.com/Heart90sMP3","90s,national,pop,public radio,variety","GB","MP3",128,"top"],["Intense Radio - We love Dance 256K","af6f51b1-0ca9-11ea-a87e-52543be04c81","https://secure.live-streams.nl/main","clubhouse,dance,electronic,house,melodic,techno,trance","NL","MP3",256,"top"],["Retro-Ko Radio","c1792128-4c6a-4fd6-8f16-4115607c0f1b","https://radio.retroko.com/listen/retroko/radio.mp3","electronic","JP","MP3",192,"top"],["Free FM Top 100 India","f1d7a979-b94d-4929-a4ca-758901029ecb","https://stream.zeno.fm/a5h7vfret68uv","#freefm,#top100,top 40,top hits,top40","IN","AAC",128,"top"],
+["CNR-3 音乐之声","a09db942-832d-4932-8c05-494e17dc37e0","https://ngcdn001.cnr.cn/live/yyzs/index.m3u8","music","CN","UNKNOWN",0,"top"],["Radio Retro Bollywood 90s","6560f39b-7a31-4f77-abf1-8cb9528c51c0","https://stream-143.zeno.fm/fdgs82xkzhhvv","bollywood,hindi bollywood","IN","MP3",128,"top"],["中廣新聞網","f3bc042d-938c-4e63-97c9-9e4ce8ed20b4","https://n03.rcs.revma.com/78fm9wyy2tzuv","news","TW","AAC",0,"top"],["Best FM","837f9f9d-dcae-44a9-acc8-9bd6be8de720","https://ssldyg.radyotvonline.com/best/bestfm.stream/playlist.m3u8","","TR","AAC",128,"top"],
+["MSNBC","0b2c57db-885d-46d8-bbee-0651449759f1","https://tunein.cdnstream1.com/3511_96.mp3","news","US","MP3",96,"top"],["Chérie FM","f9ed1fa4-63d7-45a4-bdd6-48c5567f0f6b","https://cdnradio.streamakaci.com/cheriefm1.mp3","","FR","MP3",128,"top"],["Gold","0a1e0bb0-dc37-11e9-a8ba-52543be04c81","https://media-ssl.musicradio.com/GoldMP3","classic hits,national,oldies,public radio,variety","GB","MP3",128,"top"],["Christmas Vinyl HD","6675d9a2-382f-46c3-a894-ada62e688ddc","https://icecast.walmradio.com:8443/christmas","christian,christmas,easy listening,hd,holiday,otr,seasonal,v","US","MP3",320,"top"],
+["Русское Радио","033fe547-b71c-4ea0-8274-e6522444629c","https://rusradio.hostingradio.ru/rusradio96.aacp","pop music","RU","AAC",0,"top"],["国际新闻","ab0cc7f6-df03-4923-ac83-f4a7d8c55916","https://lhttp.qtfm.cn/live/20500172/64k.mp3","information,news","CN","MP3",0,"top"],["SomaFM Indie Pop Rocks! (128k AAC)","96394224-0601-11e8-ae97-52543be04c81","https://ice6.somafm.com/indiepop-128-aac","indie,indie pop,indie rock","US","AAC",128,"top"],["Smooth Jazz Lounge","ef07dbb2-1176-4b09-bb87-9e841300c3cf","https://radio4.vip-radios.fm:18060/stream-128kmp3-SmoothJazzLounge","jazz,smooth jazz,smooth lounge","BR","MP3",128,"top"],
+["SomaFM Secret Agent (128k MP3)","960c7c81-0601-11e8-ae97-52543be04c81","https://ice4.somafm.com/secretagent-128-mp3","ambient,downtempo,jazz,lounge,samba,sixties","US","MP3",128,"top"],["Smooth Chill","478fd7f4-dc36-11e9-a8ba-52543be04c81","https://media-ssl.musicradio.com/ChillMP3","chillout,national,public radio,smooth,variety","GB","MP3",128,"top"],["Radyo Fenomen","b3e6320b-0ffc-4d4e-a999-2467897b17e6","https://live.radyofenomen.com/fenomen/128/icecast.audio","turkey","TR","AAC+",56,"top"],["DFM Дискач 90-х","165eab56-4a14-11e9-a4d7-52543be04c81","https://dfm-disc90.hostingradio.ru/disc9096.aacp","90-е,eurodance,nostalgia","RU","AAC",96,"top"],
+["60sforever","53e1a910-fb05-4d22-9a1c-575ca771e0d8","https://stream.zeno.fm/btrks671ynhvv","","IN","MP3",128,"top"],["Anon.FM","b6fa9d93-97bf-48b0-8624-e8f84b817823","https://icecast.anon.fm/radio","anime,dnb,downtempo,experimental,jazz,psychedelic,rock,tranc","RU","MP3",192,"top"],["KRAL POP ALTERNATİF 2","1e090517-d381-49f4-bb54-9b18ea649b41","https://ssldyg.radyotvonline.com/smil/smil:kralpop.smil/playlist.m3u8","","TR","UNKNOWN",128,"top"],["FIP","7b6aca3d-dfa3-47dd-9f57-820b04c3f339","https://stream.radiofrance.fr/fip/fip.m3u8","hls,m3u8,musique,public radio,radio france","FR","AAC",107,"top"],
+["talkSPORT","9f5d0645-ae1e-4e9f-9b2f-91fa63d5b1fa","https://radio.talksport.com/stream","news","GB","AAC",63,"top"],["bollywood 90s radio","9eb3eafc-5e10-4a79-9d22-256d6d3fce39","https://stream-159.zeno.fm/rm4i9pdex3cuv?zt=eyJhbGciOiJIUzI1NiJ9.eyJzdHJlYW0iOiJybTRpOXBkZXgzY3V2IiwiaG9zdCI6InN0cmVhbS0xNTkuemVuby5mbSIsInJ0dGwiOjUsImp0aSI6IlMzMHdNYU40UUZtNml2WnR3UFRhSmciLCJpYXQiOjE","music","IN","MP3",128,"top"],["metal rock radio","ceb6b3af-3bfb-4135-bace-9fa6fac9e8ac","https://kathy.torontocast.com:2800/;","classic rock,metal,rock","US","MP3",128,"top"],["Nostalgic Bollywood 90s","8d500dcb-6352-4009-aae2-5a095021ff2a","https://www.desizoneradio.com/relay3","90s,bollywood,hindi,india,music","IN","MP3",128,"top"],
+["KEXP","42c0308b-908d-4243-92e5-05d658ecb781","https://kexp.streamguys1.com/kexp160.aac?listenerid=f4bcb5c771d830fbdd4195088a946ea6&awparams=companionAds%3Atrue","afrobeats,alternative,alternative rock,ambient,dj mixes,dj r","US","AAC",162,"top"],["powerturk","c143d7ad-2cc0-4a9d-8a1c-d16a3c7f5a86","https://live.powerapp.com.tr/powerturk/abr/playlist.m3u8","pop","TR","AAC",277,"top"],["Radio Navahang","aa408a3b-3d07-415d-8af1-a60b64e07043","https://navairan.com/;stream.nsv","middle eastern music,pop","IR","MP3",128,"top"],["Cool fahrenheit","0c1aae6c-8412-464b-91bd-bc06cd396ef9","https://coolism-web3rd.cdn.byteark.com/stream/1/","","TH","MP3",128,"top"],
+["RTI 臺灣之音","a598b0a8-6863-4dac-9a62-74ceb084f39f","https://streamak0138.akamaized.net/live0138lh-mbm9/_definst_/rti3/chunklist.m3u8","","TW","UNKNOWN",0,"top"],["OLDIE ANTENNE","87906f1e-5f82-4b86-9865-69e8eab8a69a","https://s1-webradio.oldie-antenne.de/oldie-antenne?aw_0_1st.playerid=OldieAntenneWebPlayer","60's,70's,80s,90s,goldies,oldies,pop","DE","MP3",128,"top"],["Top Hits","01042cd5-5fa0-4667-a023-283cb8aafc92","https://api.onlyhit.us/tophits","charts,hits,pop,top 40","US","MP3",128,"top"],["Radio Hotstar","db96d521-d1cf-4ce0-8044-e67566361400","https://leo.streamerr.co/8004/stream","90s,love","IN","MP3",128,"top"],
+["AsiaFM亚洲音乐台(新)","1328e18b-ab1a-4471-a7c4-99bf68d34dbc","https://live.xmcdn.com/live/764/64.m3u8","music,pop","CN","UNKNOWN",0,"top"],["OM Kalthom","d792c407-26af-4bd4-9ad5-6a9c23c704f7","https://stream.zeno.fm/zsgrfxg71s8uv","arabic,classics,music,oriental","EG","MP3",128,"top"],["Heart Dance","fa76f16f-dc31-11e9-a8ba-52543be04c81","https://media-ssl.musicradio.com/HeartDanceMP3","dance,national,pop,public radio,variety","GB","MP3",128,"top"],["清晨音乐台","94de57d1-542a-46b8-8e18-d97517d93f99","https://lhttp.qingting.fm/live/4915/64k.mp3","music,pop","CN","MP3",0,"top"],
+["Classical Christmas FM","225e51f4-d04a-48a6-9c84-c1b103e8eea1","https://christmasfm.cdnstream1.com/2550_128.mp3?aw_0_1st.playerid=esPlayer&aw_0_1st.skey=1605423292","christmas music","","MP3",128,"top"],["RFI-Chinese","a781a6da-a41f-498d-92f5-aede46952d54","https://rfienchinois64k.ice.infomaniak.ch/rfienchinois-64.mp3","","FR","MP3",64,"top"],["Deutschlandfunk | DLF | AAC 192k","717e3749-b9e8-4497-bd6a-61ccec935922","https://st01.sslstream.dlf.de/dlf/01/high/aac/stream.aac?aggregator=web","culture,information,news,public service","DE","AAC",256,"top"],["TRT Türkü","4a59d1f8-8496-4197-b4b4-37febe87cf9b","https://rd-trtturku.medya.trt.com.tr/master_128.m3u8","","TR","UNKNOWN",0,"top"],
+["DFM RUSSIAN DANCE","563f5559-105c-11e9-a80b-52543be04c81","https://dfm-dfmrusdance.hostingradio.ru/dfmrusdance96.aacp?0.9987259013359274","dance","RU","AAC+",96,"top"],["Kameme FM","ac15c045-6f16-4021-b35c-00b265b7201d","https://kamemefm-atunwadigital.streamguys1.com/kamemefm","","KE","AAC",128,"top"],["Radyo Şiran","1e0dcee9-bfb6-41a4-8356-e8c4540dfcf0","https://live.radyositesihazir.com/8078/stream","folk","TR","MP3",128,"top"],["Kalai Fm-TAMIL","486ea90c-e280-45ed-8ea7-03c08a80a826","https://stream.zenolive.com/2vghnwshsqzuv.aac","entertainment,fun,live,online","IN","MP3",128,"top"],
+["IBIZA CHILLOUT LOUNGE - Ambient, Deep House, Balearic, Smoot","d271b4e8-a298-4862-9f4b-025c110cedd9","https://0nlineradio.radioho.st/lounge-ibiza-chillout-lounge?ref=rb26","ambient,balearic,balearic house,beach,club dance,dance,deep ","DE","MP3",192,"top"],["Radio 10","f4aea998-df4a-437b-ad2d-d160c821f91b","https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO10.mp3?dist=radio10_web&amp;ttag=talpa_consent:0&amp;gdpr=1&amp;gdpr_consent=CPR8CQMPR8CRCADABCNLB7CgAAAAAEJAAAAAAAAMEgKgAVAAuACAAGQARAAmgBPADEAH4AQAAjABXADvAIQARYAjgBOwCsgIpAXmAwQAsJAJAAqACAAGQARAAmABPAHeARwBeY6AWABUAEAAMgAiABMACeAGIAd4BFgCOALzHAAwALgCuAIQUgFgAVABAADIAIgATAAngBiAHeARYAjgC8ygAIAC4BOyQAEAC5KAMAEQAJgAYgB3gEcAXmQgCABMADEAO8AjgYACAK4VADACYARwBeYyAGAEwAjgC8w.YAAAAAAAA4AA","","NL","MP3",128,"top"],["FM4 | ORF | HQ","1e13ed4e-daa9-4728-8550-e08d89c1c8e7","https://orf-live.ors-shoutcast.at/fm4-q2a","alternative mainstream,electronic,orf,pop,public radio,rock","AT","MP3",192,"top"],["Classic FM HD","bd1c441c-132a-4d48-a3f3-bdb386f4b09a","https://ice-sov.musicradio.com/ClassicFMHD?hdauth=:2000000000:a290d4b39a16153061d4c743008b9fe8d424a7e5ec6469d40acf51fdcd336e80","classical","GB","AAC",192,"top"],
+["Prambors FM","183223f7-bd0e-4789-aa92-8945b6921e87","https://stream.rcs.revma.com/h77wwp48kxcwv","pop","ID","AAC",0,"top"],["WDR4","44ee797f-b7c4-4f94-8853-ce9a9c8731ed","https://wdr-wdr4-live.icecastssl.wdr.de/wdr/wdr4/live/mp3/128/stream.mp3","oldies","DE","MP3",128,"top"],["Sertaneja 106.7","00bc4f1d-050c-49ae-bc42-a8aaa5d0ff5b","https://sc4s.cdn.upx.com:8067/stream","country,sertanejo","BR","MP3",128,"top"],["BBC News HD (720P)","ea391ded-00f0-47e0-841c-d92663e11854","https://vs-hls-push-ww-live.akamaized.net/x=4/i=urn:bbc:pips:service:bbc_news_channel_hd/t=3840/v=pv14/b=5070016/main.m3u8","england,english,london,news,uk,world news","GB","UNKNOWN",0,"top"],
+["181.FM - Christmas Classics","96301ea7-0601-11e8-ae97-52543be04c81","https://listen.181fm.com/181-xtraditional_128k.mp3","christmas music,waynesboro","US","MP3",128,"top"],["# 100 GREATEST HEAVY METAL","d0df2a51-9cd3-4f3e-977d-aab92ddef7a3","https://cast1.torontocast.com:4660/stream","60's,60s,70's,70er,70s,80's,80er,80s,90's,90er,90s,black met","CA","MP3",192,"top"],["Virgin Radio Italy","6623c04a-8c8d-4ef7-aa6a-d14361fbb0be","https://icy.unitedradio.it/Virgin.mp3","alternative rock,classic rock,indie rock,pop rock,punk rock,","IT","MP3",128,"top"],["80s Drive","49ad5236-61ab-4c07-b4b6-a8da11bffe83","https://samcloud.spacial.com/api/listen?sid=111415&m=sc&rid=293634&t=ssl?&80sradio128mp3stereo44","#80s,1980,1980s,80,80's,80er,80s,80s live radio,80s radio,80","US","MP3",128,"top"],
+["Goldy Evergreen","33fcdf94-5605-49bb-8e34-206f38c335dc","https://stream.zeno.fm/n2fd0edh9k8uv","","IN","AAC",64,"top"],["Cope Madrid FM","00526b4f-47a3-432d-baca-f914c1273f0b","https://net1-cope-rrcast.flumotion.com/cope/net1-low.mp3","","ES","MP3",64,"top"],["Aaj Tak News Radio Live","35753750-c632-4790-a42b-f591b254dd3f","https://feeds.intoday.in/aajtak/api/master.m3u8","","IN","AAC",255,"top"],["Slow Rock 90'","7c3927d0-f5c2-4295-82d9-3db0f54fe219","https://stream.zeno.fm/hiut6cwfoneuv","90's,classic rock,general,rock,slow rock","MY","MP3",128,"top"],
+["Rádio Mix 106.3 FM","3453d39d-ddc7-4995-a1a3-a0668d6da794","https://playerservices.streamtheworld.com/api/livestream-redirect/MIXFM_SAOPAULOAAC.aac","chr,pop-rock,youth","BR","AAC+",64,"top"],["evergreen-tamil-radio","a41bfe8f-e6c7-4f2b-96a9-928755b65641","https://stream.zeno.fm/2fhh49f3zf8uv","","IN","MP3",128,"top"],["Kafa Radyo","48da3d7a-7d3b-4c93-b2a4-fa1ebc3a8f37","https://moondigitalmaster.radyotvonline.net/kafaradyo/playlist.m3u8","","TR","AAC+",63,"top"],["# 70s 80s 90s RdMix Network","cf14b5ee-f03e-4468-8ce1-379f171fd8c4","https://cast1.torontocast.com:1830/stream","00's,00s,192kbps,1970s,1980s,1990s,70's,70s,80's,80s,90's,90","CA","MP3",192,"top"],
+["NHK WORLD RADIO","a6d3e86c-0d17-4dd5-a587-5b30f31fd837","https://nhkworld-radio.nhkworld.jp/hls/live/nhkworld-radio-media2/index.m3u8","international,news","JP","UNKNOWN",0,"top"],["九八新聞台","14cf2016-7ac7-482c-8573-49ceaf25c277","https://n17a-eu.rcs.revma.com/pntx1639ntzuv","news","TW","AAC",0,"top"],["Green Wave 106.5","32b921c5-1c57-409d-b04e-413984b87958","https://atimehd2.smartclick.co.th/greenwave/hls/greenwave.m3u8","easy listening,pop","TH","UNKNOWN",0,"top"],["Sky Radio","b20de429-e1b3-4624-a1ac-12e2bf0cadb0","https://www.mp3streams.nl/zender/skyradio/stream/8-mp3-128","","NL","MP3",128,"top"],
+["SlowTürk","e9b3d3dd-1fe9-49e5-943c-407f39ad585c","https://stream.radyotvonline.net/hls/play/slowturk.m3u8","ballads,turkish pop","TR","AAC",160,"top"],["Antenne Bayern","d45dff01-bb08-4703-992d-a679a0ba0b05","https://stream.antenne.de/antenne/stream/mp3","","DE","MP3",128,"top"],["-- # TOP 100 CHARTS --- DJ MIXES -- Pop, Rock, Dance, House,","d06dd5cb-97f4-48f6-8146-ec89e7b94cc0","https://breakz-high.rautemusik.fm/?ref=rb-djclubcharts0326","charts,chillout,edm,edm festival,house,lifestyle,lounge,non-","DE","MP3",192,"top"],["- DJ & CLUB CHARTS ---> Club Classics, Festival-Hits, Remixe","3d9dcff7-8fd2-4eda-9d77-cfe259c62a70","https://breakz-2012-high.rautemusik.fm/?ref=rb-djclubcharts","#bewirbdich!,#mashup,beach,best music,brandnew,charts,chillo","DE","MP3",192,"top"],
+["SomaFM Space Station Soma (128k AAC)","960d3f6f-0601-11e8-ae97-52543be04c81","https://ice6.somafm.com/spacestation-128-aac","ambient,electronica,mid-tempo","US","AAC",128,"top"],["KBS Classic FM","c038a859-7be1-11e9-aa30-52543be04c81","https://1fm.gscdn.kbs.co.kr/1fm_192_2.m3u8?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly8xZm0uZ3NjZG4ua2JzLmNvLmtyLyoiLCJDb25kaXRpb24iOnsiRGF0ZUxlc3NUaGFuIjp7IkFXUzpFcG9jaFRpbWUiOjE3OTc4OTAzMzR9fX1dfQ__&Key-Pair-Id=APKAICDSGT3Y7IXGJ3TA&Signature=lwn~VFlnfM8yrR1xModlVBK5779EqKLIkwhfIjhM~F1xN9Zh~BcdpJBBdiEOp-eYSz37JuzrZIX5g2sJ37wswURs~OE9M--UQvOJJS1foES2UZ2MRnd9ex12MgCA1migPikkhrfHLv1EcTdN3N6Hmsbab1uIfN0YG6AmOJsu-g9BLEIqdkuf-jS24nzU8cve5r-BSti-saXWRFnMzvLn~RzY3qI2uPALTFyhNfAF~THxKRnuWelkXnT3VdZWRBPDuZr0U2lD3z0YBAB9udHpWr5e8rGsrwt~j~3O1SfzDxdkOZjiDwDZAcQl58DOLNgTC-faK4eqBvaBQt8w2LKwSw__","classical","KR","UNKNOWN",0,"top"],["Radio Nacional de España - Radio 5 Todo noticias","5d6b5573-d661-477a-82fc-1d0d03799679","https://d131.rndfnk.com/star/crtve/rne5/main/mp3/128/stream.mp3?aggregator=tunein&cid=01GEP4MW5CAHPYP1EXHVKWFJ8W&sid=2OeE42hivuba6dTGvjnMGjKByQe&token=cdczXcnimVx4AY4iamqYbTMdu3cK7oBxmS2UQN9cWc0&tvf=pdPcDBxuVxdkMTMxLnJuZGZuay5jb20","news,talk","ES","MP3",128,"top"],["SomaFM Underground 80s (128k MP3)","9614b5e5-0601-11e8-ae97-52543be04c81","https://ice4.somafm.com/u80s-128-mp3","80s,new wave,uk synthpop","US","MP3",128,"top"],
+["إذاعة مشاري العفاسي","0b14ae20-92b3-4db7-834f-ee6ba39ad080","https://qurango.net/radio/mishary_alafasi","","EG","MP3",128,"top"],["_DEEJAY REMIXE_ Your Radio for finest House, EDM, Electro, D","be26f3f5-1ee1-4661-a3de-4544fc29e833","https://breakz-high.rautemusik.fm/?ref=radiobrowser-deejay-remixes-radio","#mashup,bass,beach music,breaks,breakz,breakzfm,charts,chill","DE","MP3",192,"top"],["BR24","787eda99-1532-4ee0-b14e-fdb88ec71530","https://dispatcher.rndfnk.com/br/br24/live/mp3/mid","news","DE","MP3",128,"top"],["Radyo 7","51f50a6c-228d-4142-ad9d-79e22f439d5e","https://moondigitaledge.radyotvonline.net/radyo7/playlist.m3u8","","TR","AAC+",128,"top"],
+["All India Radio News 24X7","de87b1e5-9108-4e1f-a602-53af7547ca8a","https://airhlspush.pc.cdn.bitgravity.com/httppush/hlspbaudio002/hlspbaudio002_Auto.m3u8","infotainment,local news,news talk,radio drama","IN","AAC+",32,"top"],["Rire et Chansons Sketches","1b60b688-13b5-4eeb-8fa4-ce0fb2cf813d","https://streaming.nrjaudio.fm/ou8oqegk7oiu?aw_0_1st.station=Rire-Chansons-SKETCHES&origine=mytuner","","FR","MP3",128,"top"],["Miami Beach Radio","cd477c35-d625-11e8-a54a-52543be04c81","https://streaming.radiostreamlive.com/miamibeachradio_devices","hits,ocean drive,rsl","US","MP3",128,"top"],["sun-tamil-radio","11b5beae-2a84-436b-a1bd-d51443ac8b28","https://stream.zeno.fm/yavek61461zuv.aac","","IN","MP3",128,"top"],
+["West Coast – G-Funk & Hip-Hop","b449c3c0-db5f-4f01-a81e-3bc1c769e188","https://r.bgp.rodeo/listen/west_coast/radio.mp3","90s hip hop,g-funk,gangsta rap,hip hop,old school hip hop,ra","US","MP3",320,"top"],["#CLUB CHARTS -> TOP 100 || IMMER AKTUELL || DJ CHARTS || HOU","215ea027-4fe8-4a4c-9f29-71ab4a659630","https://radio.breakz.fm/?ref=club2-71","24/7,ambient,charts,chillout,dance,dance pop,deep house,dj m","DE","MP3",192,"top"],["CCTV-4中文国际伴音","7478cbd8-9217-4e39-8da7-a0d4385685ce","https://piccpndali.v.myalicdn.com/audio/cctv4_2.m3u8","news","CN","UNKNOWN",0,"top"],["SomaFM Christmas Lounge 256k","c0c02d01-f94e-11e8-a97a-52543be04c81","https://ice6.somafm.com/christmas-256-mp3","chillout,christmas","US","MP3",256,"top"],
+["📺 RFI Monde","cbca0f46-ced9-4154-8157-c87039765207","https://rfiafrique64k.ice.infomaniak.ch/rfimonde-64.mp3","info,information,rfi","FR","MP3",64,"top"],["Radio Gaana","459908f6-58d2-438a-ac40-dbac3af8e0b6","https://sp14.instainternet.com/8044/stream","90s,retro,romantic","IN","AAC+",96,"top"],["Tinder Radio - Christmas Pop","aab7c249-4455-44de-970b-76ee81915357","https://streaming.exclusive.radio/er/christmaspop/icecast.audio","pop","AE","MP3",128,"top"],["Radio Deejay","05651513-e7a1-4ddc-a50d-4cfc6e06d311","https://4c4b867c89244861ac216426883d1ad0.msvdn.net/radiodeejay/radiodeejay/play1.m3u8","","IT","UNKNOWN",0,"top"],
+["Nogoum FM","047fcfb5-9e59-478e-9e6a-a006cc401868","https://stream-159.zeno.fm/qb1zvsykm98uv?zt=eyJhbGciOiJIUzI1NiJ9.eyJzdHJlYW0iOiJxYjF6dnN5a205OHV2IiwiaG9zdCI6InN0cmVhbS0xNTkuemVuby5mbSIsInJ0dGwiOjUsImp0aSI6Ild2WTItbVhJU2Z5VlBEOHc3a2J1X0EiLCJpYXQiOjE3NzA5ODcyOTUsImV4cCI6MTc3MDk4NzM1NX0.ob8jdjoAgAzIcrxMk5b127wgaxpnJHEASSChnE5v5ro","","EG","MP3",128,"top"],["Instrumental Jazz","518d02e0-9301-4358-bf25-4ed57372fd2d","https://jfm1.hostingradio.ru:14536/ijstream.mp3","instrumental,jazz","RU","MP3",128,"top"],["- NEUERSCHEINUNGEN - Radio Charts - DJ Charts - Club Charts ","f1174669-b7ad-4668-8369-db995e6ecc8d","https://breakz-high.rautemusik.fm/?ref=rb-neuerscheinungen","chillout,club,club dance,dj,dj sets,electro sets,electronic ","DE","MP3",192,"top"],["RTL 102.5","b16ad874-7085-47b9-841c-a2fc551c1d65","https://dd782ed59e2a4e86aabf6fc508674b59.msvdn.net/live/S97044836/tbbP8T1ZRPBL/playlist_audio.m3u8","","IT","AAC",192,"top"],
+["Deutschlandfunk | DLF | OPUS 24k","5a6946a2-f02f-4fd1-a16b-558c90150041","https://st01.sslstream.dlf.de/dlf/01/low/opus/stream.opus?aggregator=web","culture,information,news,public service","DE","OGG",24,"top"],["PLANET ROCK: Where Rock Lives","dec031e0-4419-45d2-9f3e-76e91d876c40","https://stream-mz.hellorayo.co.uk/planetrock.aac?direct=true&aw_0_1st.playerid=BMUK_Airable&aw_0_1st.skey=6778249992","bauer radio,classic rock,dab,digital radio,england,europe,ha","GB","AAC+",48,"top"],["SUPER FM 2 TURKEY","6f54c6a5-7032-4a86-b00e-21f1169f678a","https://playerservices.streamtheworld.com/api/livestream-redirect/SUPER2_SC?/","","TR","MP3",64,"top"],["Kiss Fm Ro","99ac4423-0307-11ea-bbf2-52543be04c81","https://live.kissfm.ro/kissfm.aacp","romanian pop","RO","AAC",80,"top"],
+["香港電台第一台","98f1beba-b3eb-43d9-81f9-8bb09098f184","https://rthkradio1-live.akamaized.net/hls/live/2035313/radio1/index_64_a.m3u8","information,news","HK","UNKNOWN",0,"top"],["# RdMix DJSET 70s 80s 90s","6cb69b95-72d9-4ea6-859f-52546a85c1fe","https://cast1.torontocast.com:4560/stream","1970s,1980s,1990s,70's,70er,70s,70s disco,80's,80er,80s,90's","CA","MP3",128,"top"],["Mixadance FM","d847db37-5f89-48a5-be32-b10e5406f0e6","https://stream.mixadance.fm/mixadance","dance,electro,electronic,house,music","RU","MP3",192,"top"],["France Info","ab6a33e5-e8b5-4cf4-bfb7-ec0ae779cb7c","https://stream.radiofrance.fr/franceinfo/franceinfo_hifi.m3u8","hls,information,m3u8,news,public radio,radio france","FR","UNKNOWN",0,"top"],
+["Rádio Studio Flashback","c064c241-a2c2-4dd9-b889-b292535397fe","https://stream-163.zeno.fm/6gv76f1xruquv?zs=SvdWy-tsTtCXPZ9IZC0ASA","00's,00s,2000's,2000s,70's,70s,80's,80s,90's,90s,adult conte","BR","AAC",128,"top"],["Radio Swiss Jazz (AAC 192)","766a0b33-3936-458b-ab92-db8500dccaf9","https://stream.srg-ssr.ch/srgssr/rsj/aac/192","jazz,srg ssr","CH","AAC",240,"top"],["France Inter","f760fce4-6d26-4203-9eb6-cf25e8799716","https://icecast.radiofrance.fr/franceinter-hifi.aac","news talk","FR","AAC",192,"top"],["Radio ZET","1c142460-76ad-4100-a9cb-a76eff76d821","https://hub.radiostream.pl/stream.pls?radio=8400&type=none&dist=zet&app=none&coding=aac&redirect=true","","PL","AAC+",64,"top"],
+[".100 Hip hop and RNB FM","7eb9e8ed-47f6-4cae-889a-774f6462db5f","https://ice64.securenetsystems.net/LFTM","hip hop,r&b,soul,urban","US","AAC+",32,"top"],["Chili Radio Thailand","df56ca27-8782-439f-bc91-806800aae834","https://stream.chiliradio.app/chiliclassics","1980s,2000s,70 80 hits,70s,80s,90s,adult contemporary","TH","MP3",256,"top"],["KISS - The Best Vibes & Energy","0f1a8621-d35a-4073-83d3-7ee14207a9a9","https://live-bauerkiss.sharp-stream.com/kissnational.aac?direct=true&aw_0_1st.skey=1602676850&rp_source=1&=&&___cb=60456375243858","dab,dance,dance music,digital radio,edm,england,entertainmen","GB","AAC+",48,"top"],["SBS Power FM","1cc29b79-7be3-11e9-aa30-52543be04c81","https://radiolive.sbs.co.kr/powerpc/powerfm.stream/playlist.m3u8?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3OTc3NjIwMTEsInBhdGgiOiIvcG93ZXJmbS5zdHJlYW0iLCJkdXJhdGlvbiI6LTEsInVubyI6IjFkZmQ3MjZhLTRmYWYtNDM4Ni04NDllLWMzZWVhYTkxOGI1NyIsImlhdCI6MTc5NzcxODgxMX0.Si6pVVCU9ZrzudfN4gqggt74qdI30blIJSK8OOwjT14","","KR","AAC",145,"top"],
+["Radio Classique","8890f793-36f4-4218-8f53-3d34a75db66a","https://radioclassique.ice.infomaniak.ch/radioclassique-high.mp3","classical","FR","MP3",128,"top"],["NDR 2","9e3b0f8e-95d3-11e9-a605-52543be04c81","https://icecast.ndr.de/ndr/ndr2/niedersachsen/mp3/128/stream.mp3","pop","DE","MP3",128,"top"],["SomaFM Left Coast 70s (320k MP3)","961e37ee-0601-11e8-ae97-52543be04c81","https://ice4.somafm.com/seventies-320-mp3","easy listening,mellow album rock,rock,yacht rock","US","MP3",320,"top"],["Kiss FM España","6f865173-8dc8-48e7-bbb8-c30a0261c074","https://adhandler.kissfmradio.cires21.com/get_link?url=https://bbkissfm.kissfmradio.cires21.com/bbkissfm.mp3","80's,90's,90s y más","ES","MP3",56,"top"],
+["SOUND UP STATION NFRS","1bca74bf-82e7-4631-87b6-1e96be3bae43","https://stream2.rcast.net/70945","indie,jpop","JP","MP3",96,"top"],["ROCK EN ESPAÑOL: Rock de México, España y Argentina","0f5f1741-70a5-4075-8995-836d059fff8e","https://playerservices.streamtheworld.com/api/livestream-redirect/ACIR20_s01AAC.aac","80s,80s en español,90s,acir,acir online,américa,cdmx,ciudad ","MX","AAC+",48,"top"],["TRT FM","854b217a-2d13-466e-bbee-dcd24304c274","https://trt.radyotvonline.net/trtfm","","TR","AAC+",130,"top"],["إذاعة مصطفى إسماعيل","0155ec12-7308-468a-88dc-fcbd440e01da","https://qurango.net/radio/mustafa_ismail","","EG","MP3",128,"top"],
+["__80 EXITOS","4a3bd909-1245-43bd-b77d-58053ad16f50","https://80sexitos.stream.laut.fm/80sexitos","70s,80s,90s,dance,disco,musica romantica","ES","MP3",128,"top"],["891线上音乐台 高清","dfdabc8c-8a41-4d62-889f-9757c39c5758","https://live.fm891.net/192k.aac","internet radio,music","CN","AAC+",2,"top"],["Karadeniz FM","0352d949-cfe9-4c89-8540-00069791b5d6","https://moondigitaledge.radyotvonline.net/karadenizfm/playlist.m3u8","","TR","AAC+",64,"top"],["La 100 - 99.9 FM - Grupo Clarín - Buenos Aires, Argentina","7b03996e-6ea0-4db5-8168-ddd1463faec2","https://playerservices.streamtheworld.com/api/livestream-redirect/FM999_56.mp3","99.9 fm,argentina,buenos aires,entretenimiento,español,estac","AR","MP3",96,"top"],
+["LP Arabesk Fm","3811532d-33d7-43ba-82c6-cf4ce46ca97b","https://stream.zeno.fm/n76ixlonticvv","arabesk","TR","MP3",128,"top"],["Talksport 2","fecf5be0-e69b-46fa-9a47-0029ae4849e0","https://talksport.live.stream.broadcasting.news/stream2","sports talk","GB","AAC",128,"top"],["Christmas Lounge | Stupid Potato","7576e960-e7e5-46a8-90da-e9da4ff84da1","https://stupidpotato.com/christmas-lounge/live","christmas,crooners,easy listening,holiday,instrumental,jazz,","US","MP3",128,"top"],["Radio Udaan","de7b0868-91ab-4b25-a8dc-9d5f82314212","https://stream.radioudaan.com/listen/radio_udaan/radio.mp3","bollywood,culture,hindi,information,infotainment,music,talk","IN","MP3",256,"top"],
+["RAC1 +1","6e36299b-6a91-4022-9db4-f72a2c8e9fef","https://playerservices.streamtheworld.com/api/livestream-redirect/RAC_MES_1.mp3","cultural,live sports,local news,news,sports,sports news","ES","MP3",96,"top"],["Smooth Christmas","052ee406-0369-44be-939d-a35d24f376c4","https://media-ice.musicradio.com/SmoothXmasMP3","christmas music","GB","MP3",128,"top"],["إذاعة ياسر الدوسري","5e1c31e7-7541-439a-9081-6f78508bb637","https://qurango.net/radio/yasser_aldosari","","EG","MP3",128,"top"],["big-fm-tamil","affabd4d-31ef-4296-9ab8-db55a7debc38","https://stream.zeno.fm/r2gn1pgm4qruv","","IN","MP3",64,"top"],
+["Deutschlandfunk Kultur | DLF | MP3 128k","10f16cf6-bc45-4b67-8f17-9758f249a61a","https://st02.sslstream.dlf.de/dlf/02/128/mp3/stream.mp3?aggregator=web","culture,information,news,public service","DE","MP3",128,"top"],["臺北電台AM","6be26492-2d96-444d-afa6-91fd5b374bed","https://stream.ginnet.cloud/live0130lo-yfyo/_definst_/am/playlist.m3u8","public radio","TW","AAC",322,"top"],["Sky News Australia Radio","1653b791-7005-4e95-be20-4e7b626a4a20","https://playerservices.streamtheworld.com/api/livestream-redirect/NOVA_SKYNEWSAAC.aac","conservative,discussion,news,politics,rightwing,sky news,tal","AU","AAC+",64,"top"],["80 Hits Brasil","4c66701a-2486-421e-87c7-a53879b069c1","https://stm5.painelcast.com:7662/stream","80's,80s,mpb,musica brasileira,oldies","BR","AAC+",64,"top"],
+["Metro fm turkey","f17523b9-2e77-46f3-8851-cdd842ca5b8f","https://playerservices.streamtheworld.com/api/livestream-redirect/METRO_FM_SC?","","TR","MP3",64,"top"],["AR RADIO","fcfb0919-27a6-46cd-9cef-55f48833b077","https://free.rcast.net/200660","hits,jazz,pop,smooth","IN","MP3",32,"top"],["ESKA - Gorąca 20","f56fc0e0-8d6e-43df-9253-bfa03cb9a067","https://waw.ic.smcdn.pl/6130-1.mp3","dance,pop,pop music,rock","PL","MP3",128,"top"],["Sky Radio Christmas","757e18f6-6592-4e99-b616-2ef71f6195c0","https://29043.live.streamtheworld.com/SRGSTR08.mp3","christmas music,hits,kerst,pop","NL","MP3",128,"top"],
+["SumerFm Iraq","bc1e8eb3-a94e-48d7-892a-e790a1599b60","https://l3.itworkscdn.net/itwaudio/9012/stream","arabic music,iraq,iraq radio,music,sumer,sumerfm","IQ","MP3",128,"top"],["Flex 104.5","b4880e4a-8ede-47bf-abba-0f22c14ec6c0","https://streaming.flexconnect.net/voiceflex/voiceflex/playlist.m3u8","เชื่อมต่อโลกออนไลน์ เป็นมากกว่าการฟังเพลง","TH","UNKNOWN",0,"top"],["# Aktuelle HITS - 24H NON-STOP MUSIC - DANCE & DJ MIX RADIO ","e94afa1a-0f96-4a57-8b97-112bb5cd348d","https://breakz-2012-high.rautemusik.fm/?ref=radiobrowser-akthits","#,#charts,#dj,#hits,#mixtapes,00s,90s,adult contemporary,cha","DE","MP3",192,"top"],["Bons Tempos FM","345cc08c-a5e3-43d9-9543-0626f2081177","https://server02.ouvir.radio.br:8050/stream?1609720768800","nostalgia,nostalgic,rock,romantic","BR","AAC",48,"top"],
+["فيروز","215dd8ad-56af-4234-9ace-573b20567d28","https://stream.zeno.fm/9vrahqqfuuhvv","music","LB","MP3",128,"top"],["Classic 105","cf0316fa-091e-4dc4-92a7-d8b0bd0cad28","https://classic105-atunwadigital.streamguys1.com/classic105","classic rock,hits,pop,talk","KE","MP3",192,"top"],["清晨音乐台(AAC)","77f888ca-f6fd-464b-8f87-3dec255f65c6","https://ls-hw.qtfm.cn/live/4915/64k.m3u8?format=aac","music,pop","CN","UNKNOWN",0,"top"],["FUNKY RADIO - Only Funk Music (60's & 70's)","439fafd7-b35b-4a6c-b22f-d9e4fbd9dfd4","https://funkyradio.streamingmedia.it/audio.aac","60s,70s,70s disco,80s,black,black music,disco,funk,funky,mot","US","AAC+",134,"top"],
+["ORF Hitradio Ö3","63bb901a-e09a-478b-9c5e-b7f6a1f9efc4","https://ors-sn03.ors-shoutcast.at/oe3-q1a","orf,pop","AT","MP3",128,"top"],["REPLAY NEWS - 中文 每5分钟播报一次新闻的电台","82a2903d-b2d7-49c6-93f1-c1d734a9d21a","https://replaynewszh.ice.infomaniak.ch/replaynewszh-128.mp3","news","CN","MP3",128,"top"],["70 80 90","e81cf293-174e-4936-b3cb-db62decedacd","https://rblive.it:8170/radio.mp3","70's,70s,80's,80s,90's,90s","IT","MP3",192,"top"],["Dance Wave Retro!","964be8b7-0601-11e8-ae97-52543be04c81","https://dancewave.online/retrodance.mp3","90s dance","","MP3",128,"top"],
+["- 0 N - Christmas on Radio","171a0ff8-f186-11e8-a471-52543be04c81","https://0n-christmas.radionetz.de/0n-christmas.mp3","christmas,holiday,jazz,oldies,season,weihnachten","DE","MP3",128,"top"],["181.FM - Kickin' Country","960d4bdc-0601-11e8-ae97-52543be04c81","https://listen.181fm.com/181-kickincountry_128k.mp3","country,pop,rock,waynesboro","US","MP3",128,"top"],["KS CHITRA","0dfae06a-5e7b-438a-a509-aaacd94bc6b2","https://stream-46.zeno.fm/aad4e51qz7zuv?zs=KFvl1-YuQkuqY2m7VeO4hQ","chitra,south india,tamil","IN","AAC",80,"top"],["90S DANCE by Mix: Dance de los 90","85e0f258-1f07-4dcb-a776-20287579d460","https://playerservices.streamtheworld.com/api/livestream-redirect/ACIR11_s01AAC.aac","acir,acir online,bailable,cdmx,ciudad de méxico,club dance,c","MX","AAC+",48,"top"],
+["Al Arabiya FM","075e5897-3bb9-4eaf-a418-ebdd7cba957e","https://fm.alarabiya.net/fm/myStream/playlist.m3u8","news","SA","AAC",128,"top"],["Megarock Radio 320k","e5b81ad3-bb7d-41a5-a3d3-0f715434778e","https://stream3.megarockradio.net:80/","classic rock,hard rock,metal,requests","US","MP3",320,"top"],["Radio Orient","e3ecb332-be77-4641-9b52-39cb4e79e042","https://stream.rcs.revma.com/7hnrkawf4p8uv.mp3","arabic music,islam,news,paris,radio maghreb","FR","MP3",0,"top"],["NHKワールド・ラジオ日本","0eed3332-c2b2-4eda-9d0c-897322162663","https://masterpl.hls.nhkworld.jp/hls/r1/live/master.m3u8","international","JP","AAC+",96,"top"],
+["70s 80s Disco Funk ModernSoul Boogie","bafbd6cc-65e0-4af7-907b-dd1c425e8917","https://discofunk.streamingmedia.it/usa","1970s,1980s,70's,70er,70s,70s disco,80,80's,80er,80s,boogie,","US","MP3",192,"top"],["Sana’a Radio راديو صنعاء","ad7f5a16-d660-4587-ba38-871e89419e2a","https://dc5.serverse.com/proxy/pbmhbvxs/stream","","YE","MP3",96,"top"],["Mohammed Rafi","db15bf87-980c-4388-a142-b0171a06ed46","https://stream.zeno.fm/6yqvumgfxtzuv","","IN","MP3",128,"top"],["Skyrock Klassics","ccf16787-7e0f-4b1a-9599-c318a8e0cf02","https://icecast.skyrock.net/s/klassiks_aac_64k?tvr_name=radiofr&tvr_section1=64aac","hip-hop and rap oldies","FR","AAC",128,"top"],
+["Magic FM","162edc5a-2882-4958-9063-44a51b430e06","https://live.magicfm.ro/magicfm.aacp","public radio","RO","AAC",80,"top"],["إذاعة القرآن الكريم","0e39d9f4-8d44-409e-87c9-be51c7f91f67","https://n0a.radiojar.com/0tpy1h0kxtzuv?rj-ttl=5&rj-tok=AAABhdgGORQA-2acfyF3_4WY2g","classical","EG","MP3",0,"top"],["Absolut Relax","ae209b3a-d20a-48f2-b303-22d68e385bf4","https://absolut-relax.live-sm.absolutradio.de/absolut-relax/stream/aacp?maxvbr=3","relax","DE","AAC",0,"top"],["BBC Radio One","a1b40e7a-94fe-4199-bd8f-31a7ed074a53","https://a.files.bbci.co.uk/ms6/live/3441A116-B12E-4D2F-ACA8-C1984642FA4B/audio/simulcast/hls/nonuk/audio_syndication_low_sbr_v1/aks/bbc_radio_one.m3u8","","GB","AAC+",101,"top"],
+["Radio Retro Bollywood","12f9a2e7-c667-47c9-81de-96bbd79e6375","https://stream.zeno.fm/v2zfmxef798uv","","IN","MP3",128,"top"],["Radio47","87583ab5-0d53-43ac-a414-46bb39c89217","https://streaming.shoutcast.com/radio-47?ver=690109","","KE","MP3",128,"top"],["hitsofbollywood","d130bf95-bd4e-45ff-93ca-e096cb3f9930","https://node-08.zeno.fm/a2gyqzwpwfeuv.aac?rj-ttl=5&rj-tok=AAABc6yhYroA-BQkZAca7Yj0jA","","IN","MP3",128,"top"],["BOX : Japan City Pop - 日本のシティポップ","90cbb60b-5a04-4e3a-aa30-5dc9307070e7","https://play.streamafrica.net/japancitypop","city pop,japanese","JP","MP3",192,"top"],
+["Arab Mix Drama","30a739aa-0ef2-484c-a45a-4be7fbcb9603","https://stream.zeno.fm/egynebf171zuv.acc","radio drama,radiodrama","EG","MP3",128,"top"],["Gensokyo Radio","248a7684-7e28-4912-9812-efefc2bba2e1","https://stream.gensokyoradio.net/3","anime,touhou","JP","MP3",256,"top"],["Nostalgie 80 90","e4b1547c-44c6-4136-9774-63dffcd9216a","https://streaming.nrjaudio.fm/ou62iyxp336f?origine=fluxradios&aw_0_1st.station=Nostalgie-80-90","pop dance","FR","MP3",128,"top"],["Klassik Radio - Live","ffd351fe-219e-4c6e-b14f-9c2e02fbe45e","https://live.streams.klassikradio.de/klassikradio-deutschland/stream/mp3","classical","DE","MP3",0,"top"],
+["Great 93 FM","92514dda-5f79-45fe-baac-223b7683ce4f","https://radio.vpsthai.net/proxy/chydhnxz/stream/1/","pop","TH","AAC+",128,"top"],["TechnoBase.FM","6058ff93-ee55-407e-9221-c6ad07fd2531","https://listener3.mp3.tb-group.fm/tb.mp3","electronic","DE","MP3",192,"top"],["Qmusic","c0357737-c4b3-4237-b8e9-1b14db02c157","https://icecast-qmusicnl-cdp.triple-it.nl/Qmusic_nl_live.mp3","##browserfriendly,mix,pop,top 40","NL","MP3",128,"top"],["WKDM 纽约华语广播国语台","809a0f17-d636-497e-a38b-3b3031ce2d40","https://video1.getstreamhosting.com:8292/stream?.mp3","full service,information,lifestyle,new york,new york city","US","MP3",128,"top"],
+["Caracol Radio (Bogotá) - 100.9 FM / 810 AM - HJGL / HJCY - P","6a436cad-5aa9-4a8d-a879-7f8328749b3e","https://playerservices.streamtheworld.com/api/livestream-redirect/CARACOL_RADIOAAC.aac","100.9 fm,810 am,am,bogotá,caracol radio,colombia,combo,entre","CO","AAC+",32,"top"],["POWER TÜRK DANS TÜRKİYE","8a38c064-f112-460d-8d61-c8f2974e33c8","https://listen.powerapp.com.tr/powerturkdans/abr/powerturkdans/128/playlist.m3u8","","TR","AAC",150,"top"],["Radyo Seymen","ad4b38ec-ee71-4f15-8196-2cb71cbac328","https://yayin.radyoseymen.com.tr:1070/stream","","TR","AAC+",128,"top"],["NRJ Paris","ecfd9b84-8d6d-4d67-908b-6ec836cafb02","https://streaming.nrjaudio.fm/ou5k6tirv93h","hits,pop,top 40","FR","MP3",128,"top"],
+["Anty Radio","6bf03632-07d9-4112-8119-03588ec8f556","https://an.cdn.eurozet.pl/ant-web.mp3?t=1713710188361","","PL","MP3",128,"top"],["Bayern 1 Oberbayern","7a49c017-1391-4e18-a4d8-a9bab58516e6","https://dispatcher.rndfnk.com/br/br1/obb/mp3/mid","oldies","DE","MP3",128,"top"],["EFM 94","efd7fee5-f369-457c-8a5a-4ef3d2069b4b","https://atimehd2.smartclick.co.th/efm/hls/efm.m3u8","pop,talk","TH","UNKNOWN",0,"top"],["Power FM","794cc597-df09-49e6-959c-2dfe1ffa98ff","https://live.powerapp.com.tr/powerfmadver/mpeg/icecast.audio","hits,pop,top hits","TR","MP3",250,"top"],
+["Goldy Mukesh","24b4b919-ea81-4e48-8682-ba0fdf9e3a46","https://stream.zeno.fm/t39watus1p8uv","bollywood,hindu,oldies","IN","AAC",112,"top"],["MBC FM4U","fb5a5ee0-e612-4a2a-ac84-1a1abe24b8c4","https://minimw.imbc.com/dmfm/_definst_/mfm.stream/playlist.m3u8?_lsu_sa_=64E1C21953E73B14E54195D138E16243851D37E59B04C2193F6065a416AC34A676a103753C525A4230753F11DCb6C1A5DC36038C9C5DC6A0750C5B07D990724BA1DA9BDDC67D25A1B77EA63C83EDA4E480F5E6E7AC64A8C6EFA35394B83C93A5F0EFF95F18107D70BEBBB14977AC173D","","KR","AAC",65,"top"],["Bollywood classic songs","024897c7-8327-4d47-90f2-7e8c5d57d467","https://node-12.zeno.fm/60ef4p33vxquv?rj-ttl=5&rj-tok=AAABc-OCFngAs_AvDsY_StEpMg","music","IN","MP3",128,"top"],["SWR1","287e1c64-b9d5-49b3-b47e-cf9f9e2503ac","https://dispatcher.rndfnk.com/swr/swr1/bw/mp3/128/stream.mp3","","DE","MP3",128,"top"],
+["A MISSISSIPPI BLUES","a2b92b15-ce28-4007-a756-b431abeb1059","https://cast1.torontocast.com:4450/;?type=http&nocache=1745625391","blues,bluesrock,canada,country,delta blues,guitar,guitarist,","CA","MP3",320,"top"],["Kalp FM","fc04c24b-1a01-4ec6-b7d3-64eba89e075f","https://yayin.kalpfm.com:8080/","nostalgic,slow,turkish music","TR","AAC+",128,"top"],["News Radio (India)","69e0eaa8-a386-4cd6-872e-8a4c8b13be66","https://a2.asurahosting.com:8160/radio.mp3","india news,news","IN","MP3",192,"top"],["Antyradio","0e5fd15c-6bfd-407c-b6e9-b54262dba6fb","https://n-4-4.dcs.redcdn.pl/sc/o2/Eurozet/live/antyradio.livx","","PL","AAC",128,"top"],
+["VİRGİN RADYO","82c18698-9cf7-4bf3-a737-998a47b02407","https://playerservices.streamtheworld.com/api/livestream-redirect/VIRGIN_RADIO_ITUNES.mp3","","TR","MP3",128,"top"],["Sud Radio","12300aac-86c0-41ea-9a72-eba52a2c114d","https://ice.creacast.com/sudradio_aac","aac,fiducial,general,private,talk","FR","AAC",128,"top"],["德云社相声合集","0ab8efd5-9110-4fc0-a961-f397d00ea93f","https://stream.zeno.fm/yqawwmweq8mtv","crosstalk,entertainment","CN","MP3",128,"top"],["Radio Mars","f437a938-2f30-4109-8f52-cbb599e11b03","https://radiomars.ice.infomaniak.ch/radiomars-128.mp3","","MA","MP3",128,"top"],
+["Best Of Rock.FM Alternative Rock","ca2d0aa2-6fc8-4761-beb6-ce692a4a9bf5","https://bestofrockfm.stream.vip/altrock/mp3-256/bestofrock.fm/","alternative metal,alternative rock,grunge,indie rock,punkroc","DE","MP3",0,"top"],["87.8 Mix FM","b8305209-741d-4cd4-8a6d-fac3a5f43e1b","https://stream-29.zeno.fm/na3vpvn10qruv","","EG","MP3",128,"top"],["AIR KODAI FM","ef86293f-ff84-4b91-84f4-5912c177ec0c","https://air.pc.cdn.bitgravity.com/air/live/pbaudio051/chunklist.m3u8","kodaikanal,tamil","IN","UNKNOWN",0,"top"],["Radio Bollerwagen","a3a695be-35ba-4a1a-b8e7-d90815f4b942","https://ffn-stream19.radiohost.de/radiobollerwagen_mp3-192?ref=radioplayer&listenerid=31363233323633323031-323030333a64653a343731363a3730313a623731343a346664383a313761363a39386165-3537373636-4d6f7a696c6c612f352e3020285831313b205562","","DE","MP3",192,"top"],
+["KRAL TÜRK FM","77ff4907-dc68-4d3b-8d98-89b3e32a66dd","https://live.radyositesihazir.com/8032/stream","","TR","MP3",128,"top"],["Outlaw – Country Music Radio","386941dd-f125-4268-83d6-e137ceb15daa","https://r.bgp.rodeo/listen/outlaw/radio.mp3","alt-country,americana,country,country rock,honky tonk,outlaw","US","MP3",320,"top"],["- 0 N - 70s on Radio","6cddaca1-f2c1-11e8-a471-52543be04c81","https://0n-70s.radionetz.de/0n-70s.mp3","70er,70s,oldies,pop","DE","MP3",128,"top"],["香港新城电台知讯台","c11e8296-758d-4ece-a891-cad8236f8c09","https://1603884249.rsc.cdn77.org/1603884249/index.m3u8","culture,music,news,news talk","HK","AAC",100,"top"],
+["香港新城电台财经台","c174f4fc-6bca-4389-a8f0-a97badd2374a","https://1716664847.rsc.cdn77.org/1716664847/tracks-a1/mono.ts.m3u8","culture,economics","HK","UNKNOWN",0,"top"],["bigFM Deutschland","4e948485-984b-4ec3-9983-16e5d83c4b85","https://stream.bigfm.de/deutschland/mp3-128/radio-browser","charts,hip-hop,hits,nachrichten,news,pop,top40,urban,verkehr","DE","MP3",0,"top"],["0R - MUSIC FOR SLEEP || Sleep, Relax, Calm, Meditation, Natu","3f4be720-c996-439f-be3b-cce594ea2852","https://0nlineradio.radioho.st/classical-classical-music-for-sleep?ref=radio-browser26","ambient,background,calm,chillout,classical,easy listening,na","DE","MP3",192,"top"],["Radio Hits 88.2 Cairo","b1d17829-6522-481b-bb5c-839c3fd44353","https://radiohits882.radioca.st/;","arabic music","EG","MP3",128,"top"],
+["Вести FM (AAC)","29a68b7f-f573-4b19-b3ba-cdbb0979e348","https://icecast-vgtrk.cdnvideo.ru/vestifm_aac_32kbps","news,talk","RU","AAC+",32,"top"],["101.RU - Дискотека СССР","dc3592d3-3ada-4aae-ae41-0e4a1f5096ef","https://pub0201.101.ru/stream/pro/aac/64/144","nostalgia,retro","RU","AAC+",64,"top"],["80s-tamil-hits","2b737067-44b7-445a-9ddc-df55ce7a7763","https://stream.zeno.fm/48w230kx8vzuv.aac","","IN","MP3",64,"top"],["Deutschlandfunk Nova | DLF | AAC 192k","21ab678c-ff19-4314-9969-165e15b4210d","https://st03.sslstream.dlf.de/dlf/03/high/aac/stream.aac?aggregator=web","culture,information,news,public service","DE","AAC",192,"top"],
+["Hits 1 Algérie","f2d01650-b84f-4d85-aa3f-4c085bf211ff","https://radio12.pro-fhi.net/listen/whmnrlow/stream","pop,top40","DZ","MP3",192,"top"],["Radyo Turkuvaz","7046d480-674a-415f-8736-395600b5c7fd","https://trkvz-radyolar.ercdn.net/radyoturkuvaz/playlist.m3u8","","TR","AAC",64,"top"],["tamil-latest-hits-radio","02a12b70-fe99-4280-a813-3d7c567ec450","https://stream.zeno.fm/dkxftg6k7tzuv","","IN","MP3",128,"top"],["Sinar FM","df6a8fa4-23cb-4279-a025-bf3057bd0a4b","https://n08a-eu.rcs.revma.com/azatk0tbv4uvv/8_1ksmof3jo7vso02/playlist.m3u8","","MY","UNKNOWN",0,"top"],
+["Kiss Radio - 128MP3","fac2e54e-c199-46fb-afd9-e47b6f7ee5d4","https://icecast1.play.cz/kissdelta128.mp3","","CZ","MP3",0,"top"],["LOS40","18ad8ae6-019d-4782-8faa-fb348d9fcae0","https://20103.live.streamtheworld.com/LOS40_SC","exitos,hits,pop,popular","ES","MP3",128,"top"],["80s 90s Super Pop Hits","0d9fefee-774a-469c-9610-af4cf2615a38","https://s4.myradiostream.com:7344/listen.mp3?","80s,90s,hits","AU","AAC+",192,"top"],["90'lar Türkçe Pop","790a61e8-a696-4ab6-aa4b-251df3d99a9c","https://moondigitalmaster.radyotvonline.net/90lar/playlist.m3u8","90s hits,turkish pop","TR","AAC",128,"top"],
+["Mettaswara Koplo","30ba9673-6034-40ff-966d-b8a8b3da2536","https://mettaswara.com:8700//koplo","koplo","ID","AAC",64,"top"],["MA:-Hit Radio Maroc","b019fb4e-adfd-43a9-a00d-68e086e0b06f","https://stream.zeno.fm/une3a02mb","classical","MA","MP3",128,"top"],["kannadahits","7bfa32e7-a239-4f59-904a-fcf602b06404","https://stream.zeno.fm/68snnbug8rhvv","","IN","MP3",128,"top"],["Radio Paradise Rock Mix FLAC","786d2939-00eb-479d-b3f0-f0f7673ea7e0","https://stream.radioparadise.com/rock-flac","alternative,california,eclectic,free,internet,non-commercial","US","OGG",1441,"top"],
+["Cadena Ser + Madrid","34f16bc1-bbe6-43ba-b859-e6f88aa47f9b","https://playerservices.streamtheworld.com/api/livestream-redirect/SER_MAS_MADRID.mp3","debates y deportes,noticias","ES","MP3",128,"top"],["BR - The Classic Rock","195f2990-e0d3-4b34-8aab-5b173ddb6c6e","https://stream.zeno.fm/nbq1aq62gd0uv","classic rock,hard rock,heavy metal,oldies,rock","BR","MP3",128,"top"],["Christmas Radio Philippines - Powered By www.amfmph.net","e945e96d-a8e7-44eb-92d0-e6aa4272a212","https://us1.amfmph.com/ssl/christmasradio?mp=/stream&1641738050672","christmas music,internet radio","PH","AAC+",64,"top"],["Bayern 2","1f3700b5-4875-4bdf-986d-1dcaa4e8dfbe","https://dispatcher.rndfnk.com/br/br2/live/mp3/mid","information","DE","MP3",128,"top"],
+["Rap Lbeldi Maroc - Hip Hop Music from Morocco FR AR","6a11c952-ea0c-4887-99a3-96b0139ee3fc","https://stream.zeno.fm/ivdufrl7q0quv","french rap,hip-hop,rap,rap hiphop rnb","MA","MP3",128,"top"],["Radio Nasaem راديو نسائم","d120bfd3-1326-4685-91e8-08e5f410a75e","https://stream.zeno.fm/u1wbm3k7gxquv","","SY","MP3",96,"top"],["TMM 1","9619e7d7-0601-11e8-ae97-52543be04c81","https://listen-msmn.sharp-stream.com/nme1.mp3","alternative,alternative rock,garage,indie,indie pop,indie ro","GB","MP3",128,"top"],["__TRANCE__ by rautemusik (rm.fm)","8f1e8acf-2ce6-4542-a423-bc29ea514e4a","https://trance-high.rautemusik.fm/?ref=radiobrowser","electro,electro house,electronic,hits,progressive psytrance,","DE","MP3",192,"top"],
+["Rádio Comercial","2b501db4-e4b6-4106-9670-9875536f70f1","https://stream-hls.bauermedia.pt/comercial.aac/playlist.m3u8","contemporary,dance,pop,rock","PT","AAC",128,"top"],["RNE Radio Nacional","4a629927-b026-4cea-a093-4cf44ec69af5","https://rtvelivestream.rtve.es/rtvesec/rne/rne_r1_main.m3u8","actualidad,cultura,deportes,entretenimiento,españa,español,g","ES","UNKNOWN",0,"top"],["中廣流行網","c96c5fd7-87f3-46fb-9a92-1500fabafc24","https://n03.rcs.revma.com/aw9uqyxy2tzuv","music","TW","AAC",0,"top"],["Radio 24","d3e8d3a0-d54e-4ae4-b8dc-45d57ad99074","https://s7.everestcast.com:1155/stream","bollywood,bollywood music,hindi bollywood","IN","MP3",128,"top"],
+["m2o","484e2020-8858-4509-aa1a-cc156f0c4d2f","https://4c4b867c89244861ac216426883d1ad0.msvdn.net/radiom2o/radiom2o/master_ma.m3u8","commercial,dance,italian","IT","AAC+",122,"top"],["SomaFM Heavyweight Reggae (256k MP3)","701106b9-59e3-11ea-be63-52543be04c81","https://ice6.somafm.com/reggae-256-mp3","reggae,rocksteady,roots reggae,ska","US","MP3",320,"top"],["93.5 Top Radio FM","ee83c0ba-99cf-430f-80a3-c0f7a1957d81","https://a10.asurahosting.com:8250/radio.mp3","oldies","TH","MP3",96,"top"],["Radio Plus Agadir FM 92.4","701b70e7-2126-4b4b-b1db-ea5295b43bfe","https://stream-158.zeno.fm/bqdbb6hd0neuv","","MA","MP3",128,"top"],
+["Radio 105","77601de4-40ed-11ea-a9fa-52543be04c81","https://icecast.unitedradio.it/Radio105.mp3","","IT","MP3",128,"top"],["El Bahdja - الجزائر العاصمة","05fb8b90-3826-4719-b309-0ea5112a4921","https://webradio3.tda.dz:8001/ElBahdja_64K.mp3","local,music,news","DZ","MP3",64,"top"],["# RdMix Italo Disco 80s","e9577c10-e299-4bb8-9313-c6cc2070c1f3","https://cast1.torontocast.com:2130/stream","1980,1980s,1980s hits,80's,80er,80s,anni 80,classic hits,clu","CA","MP3",192,"top"],["100% ACID JAZZ","34a15ee8-a71b-4004-8fce-83650b46af66","https://mpc1.mediacp.eu:8356/stream","acid,acid jazz,ambient,canada,classic jazz,free jazz,hip hop","CA","MP3",128,"top"],
+["两广之声音乐台","ba8cf3a2-70c7-4567-9d9f-e6d028aecb2a","https://lhttp.qtfm.cn/live/20500149/64k.mp3","internet radio,oldies","CN","MP3",0,"top"],["SomaFM PopTron (128k MP3)","960e0117-0601-11e8-ae97-52543be04c81","https://ice4.somafm.com/poptron-128-mp3","electropop,indie,synthpop","US","MP3",128,"top"],["Chillhouse Live","c6c669a7-6db3-42e2-a38d-02405e882699","https://stream.chillhouse-live.com/live","24/7,background music,cafe,chill,chill house,chillhouse,chil","DE","MP3",320,"top"],["0R - PIANO JAZZ LOUNGE || Jazz, Piano, Lounge, Smooth, Chill","4f30d107-82f3-4e4e-99e4-44e05adcb2e9","https://0nlineradio.radioho.st/lounge-piano-jazz-bar?ref=radio-browser26","acoustic,ambient,ambient and relaxation music,ambient lounge","DE","MP3",192,"top"],
+["Комсомольская правда","3a386176-7b44-46eb-9461-75fc96121c99","https://kpradio.hostingradio.ru:8000/64","news,talk","RU","MP3",0,"top"],["ap 9 FM","b20ffe1c-edfa-4178-b4a8-268b5a5c13bf","https://stream.ap9fm.in/radio/8000/radio.mp3","pop","IN","MP3",128,"top"],["Radio ZET Chilli","14b795df-4210-49e2-b491-189523b49f4d","https://ch.cdn.eurozet.pl/chi-net.mp3","","PL","MP3",128,"top"],["Vividh Bharati Telugu Vijayawada","4d0ffd4f-ad19-4f8a-8327-cd2ff889f5d3","https://radio.wavespb.com/live/0beac8e921bbfdbb/0beac8e921bbfdbb.m3u8","public radio,vividh bharati","IN","UNKNOWN",0,"top"],
+["Mix Megapol 104,3","0772676d-9fe4-4945-b63f-3e88e5aeb374","https://live-bauerse-fm.sharp-stream.com/mixmegapol_instream_se_mp3","pop","SE","MP3",128,"top"],["Relax FM Chillout","00755a03-6196-4688-815b-f362ad688cdc","https://pub0201.101.ru/stream/trust/mp3/128/24?","chillout","RU","MP3",0,"top"],["- 0 N - 90s on Radio","6217a525-f2c2-11e8-a471-52543be04c81","https://0n-90s.radionetz.de/0n-90s.mp3","90er,90s,dance,oldies,pop,rock","DE","MP3",128,"top"],["bandnews fm sp","4a17b7fa-42a0-4c32-bdc6-dc1c59066c96","https://playerservices.streamtheworld.com/api/livestream-redirect/BANDNEWSFM_SPAAC.m3u8","news,news talk","BR","AAC+",64,"top"],
+["Jil FM","ed186ea7-ac3e-47f5-bf33-99fbb15ffc86","https://webradio1.tda.dz:8001/Jeunesse_64K.mp3","local radio","DZ","MP3",64,"top"],["- 0 N - Chillout on Radio","be9dcb42-f365-11e8-a471-52543be04c81","https://0n-chillout.radionetz.de/0n-chillout.aac","ambient,chillout,easy listening,electro","DE","AAC+",64,"top"],["New Hits Of Bollywood","1bbb4664-d187-49f1-b328-b2f3888fef36","https://stream-146.zeno.fm/rqqps6cbe3quv?zs=loHp_DNyRPiAxC52AL95hg","","IN","MP3",128,"top"],["Jazz Radio","42dde628-c031-4090-a586-23c32a73496b","https://jazzradio.ice.infomaniak.ch/jazzradio-high.aac?i=84509","jazz","FR","AAC+",64,"top"],
+["Radio ZET","621f9bd0-b91e-414d-b72b-7b8f2374183f","https://r.dcs.redcdn.pl/sc/o2/Eurozet/live/audio.livx?audio=5","misc","PL","MP3",128,"top"],["新闻听天下","cadbac7a-7f63-4da1-908e-93724d3a55aa","https://rscdn.ajmide.com/r_3067/nglive_3067.m3u8","news","CN","UNKNOWN",0,"top"],["正聲廣播電台FM104","40c961b3-7c52-4da1-b956-5728759b2ad4","https://flv.ccdntech.com/live/_definst_/mp4:vod117_Live/live1/chunklist_w872521607.m3u8","music,news","TW","UNKNOWN",0,"top"],["REGGAE CHILL CAFE","bceb7e71-3564-4cf6-aec6-3ba8adbe7e8a","https://maggie.torontocast.com:2020/stream/reggaechillcafe","reggea","CA","MP3",128,"top"],
+["RDS - Radio Dimensione Suono","3bbd0c70-fb75-416d-8e80-babeff39904c","https://stream.rds.radio/audio/rds.stream_aac/playlist.m3u8","hits,italian pop,news,pop,top 40","IT","AAC",131,"top"],["BFM Radio (128.mp3)","4b96ce1a-bb77-4bcc-be59-be493608631e","https://audio.bfmtv.com/bfmradio_128.mp3","information,informations,news","FR","MP3",256,"top"],["Rádio FM O Dia 99.7 FM","4317dca3-9e67-4226-82a8-8f650ba50219","https://wz7.servidoresbrasil.com:8274/stream","popular,samba pagode","BR","AAC+",128,"top"],["Radio Sportiva","dd641269-eb06-4b43-8c6e-e4f8882e8cbb","https://sportiva.inmystream.it/stream/sportiva","","IT","AAC+",36,"top"],
+["Christmas FM Classical & Carols","c422abf3-929d-41bc-9d39-bffdf56b7a7e","https://christmasfm.cdnstream1.com/2549_64.aac","carols,christmas,classical","IE","AAC",64,"top"],["Classic Radio Bhakti Sangeet","f59663f6-0684-4c4f-9824-6f28f64d6aa7","https://stream.zeno.fm/epylmeu4zf7vv","","IN","MP3",128,"top"],["Radyo Karadeniz","238b318c-0d7d-4f3b-98e6-b9f29bac7888","https://radyomar.80.yayin.com.tr/;","","TR","MP3",128,"top"],["Хіт FM","e75c8795-d8e6-456e-a0b2-6f5992966969","https://online.hitfm.ua/HitFM_HD","320kbps,pop music","UA","MP3",320,"top"],
+["Magic Radio UK","172d8c95-fecd-40b7-af6f-9cdf4e8829e4","https://stream-mz.hellorayo.co.uk/magicnational.mp3?direct=true&aw_0_1st.playerid=BMUK_TuneIn&aw_0_1st.skey=7374499933&stationCode=mag","00s,70s,80s,90s,adult,adult hits,calm,classic hits,london,po","GB","MP3",112,"top"],["VOX FM Polska","7a2f5726-23ff-4cce-a3ab-14e64bbce8ce","https://ic2.smcdn.pl/3990-1.mp3","","PL","MP3",128,"top"],["Suria FM","b8302450-8f78-440a-b1b2-9232668e4c96","https://playerservices.streamtheworld.com/api/livestream-redirect/SURIA_FM.mp3","adult contemporary,malay pop","MY","MP3",96,"top"],["الجزيرة صوت","edc133eb-0736-4056-a955-2f02fdc8c0e2","https://live-hls-audio-web-aja.getaj.net/VOICE-AJA/01.m3u8","news","QA","UNKNOWN",0,"top"],
+["RFM POP-ROCK","dbdae111-2ceb-48e8-aa6b-cc544c57d043","https://stream.rfm.fr/rfm-wr10.aac","chansons françaises,pop,pop rock,rock","FR","AAC+",128,"top"],["KBS韩国国际广播电台","8cf69c8e-0d32-4f6c-ac83-2e7c3acf4349","https://api.xmgspace.me/api/kbs-stream/","international","CN","AAC",128,"top"],["Rádio JB FM 99.9","bf97c7e7-a960-4ddc-8832-0def9e6d603f","https://26573.live.streamtheworld.com/JBFMAAC.aac?1771934687401","adulta,flashback,mpb","BR","AAC+",48,"top"],["Big B Radio - Kpop","7a72aa80-3902-4d73-a548-db81ac780240","https://antares.dribbcast.com/proxy/kpop?mp=/s","music,pop","KR","MP3",192,"top"],
+["Hum FM 106.2","a754b1cb-4a13-47ab-9215-10473d5a13c8","https://server.mediacast4u.stream/8002/stream","bollywood","PK","MP3",96,"top"],["Bloomberg Radio Boston","da3527f7-b71e-49e0-a9d5-57102350ffc5","https://playerservices.streamtheworld.com/api/livestream-redirect/WRCAAMAAC.aac","talk","US","AAC+",112,"top"],["中廣音樂網","c82665f5-e3b2-4ffe-aac4-9d2677c53fbb","https://n03.rcs.revma.com/ndk05tyy2tzuv","internet radio,music","TW","AAC",0,"top"],["Radio Marca","03c2c0cb-0f42-411c-bfd3-51d74da92609","https://www.marca.com/radio/geoblock/getSrcApp.php?dial=Nacional&dist=radiomarcaweb","","ES","MP3",128,"top"],
+["RDS 100% Grandi Successi","cf383460-c764-477e-a17b-33d1bff7a9aa","https://stream.rds.radio/audio/rds.stream_aac64/chunklist.m3u8","","IT","UNKNOWN",0,"top"],["Azadi Fm","088c2b87-4c3d-4fb0-ba51-f80690de89b0","https://amed.ozelip.com/8040/;","","TR","MP3",64,"top"],["Super Fm","a413a04d-46b8-4a67-9690-a042fb95fb3d","https://playerservices.streamtheworld.com/api/livestream-redirect/SUPER_FM_SC","pop","TR","MP3",64,"top"],["Elissa FM","7eb9e8cd-bf7f-4bcc-afe2-3f56608911e6","https://stream.zeno.fm/v7n499m8ckhvv","romance","EG","MP3",128,"top"],
+["RTL 102.5 Disco","3f49bd02-5f8b-468b-88b0-c7bcdfd8291a","https://dd782ed59e2a4e86aabf6fc508674b59.msvdn.net/live/S51100361/Sz3kCA55PrRh/playlist_audio.m3u8","club,dance,electronic dance music,eurodance,house","IT","AAC",192,"top"],["LBC News","8e32c763-b926-4e57-9b8f-d60f1c5b48e3","https://media-ssl.musicradio.com/LBCNewsUK","london,news,uk","GB","AAC",48,"top"],["GENÇ KRAL FM","0546535d-5440-4b86-9e19-e829fe5fa420","https://anadolu.liderhost.com.tr:10853/;","","TR","MP3",128,"top"],["KEXP: The greatest radio station in the galaxy","dd02972f-8d91-449d-8d64-bd636a4a9ed0","https://kexp.streamguys1.com/kexp160.aac","electronic,experimental,hip hop,jazz,local,reggae,rock/pop,r","US","AAC",162,"top"],
+["OUI FM","f3882c40-588c-4159-b231-a9d0f8986333","https://ouifm.ice.infomaniak.ch/ouifm-high.mp3","","FR","MP3",128,"top"],["CBN São Paulo","52994d67-31ea-448f-b6bc-7eaeb6a3504b","https://playerservices.streamtheworld.com/api/livestream-redirect/CBN_SPAAC.aac","news,sports","BR","AAC+",128,"top"],["Radio Mirchi Lucknow","6dea9436-96bd-480a-adf6-ec44038f7235","https://stream-284.surfernetwork.com/wgaznsmt92quv?zt=eyJhbGciOiJIUzI1NiJ9.eyJzdHJlYW0iOiJ3Z2F6bnNtdDkycXV2IiwiaG9zdCI6InN0cmVhbS0yODQuc3VyZmVybmV0d29yay5jb20iLCJydHRsIjo1LCJqdGkiOiJMTkRwYXZ3OVR1eXhLc2NGbllucG9RIiwiaWF0IjoxNzg0MTkxMjUyLCJleHAiOjE3ODQxOTEzMTJ9.DRVDJc3m4PiAGfCN-9SiCsWcbLpZjtfIxcfUyv68_G4","","IN","MP3",128,"top"],["Radio Swiss Classic DE (AAC 192)","8e026737-4219-4681-aba8-77db205024da","https://stream.srg-ssr.ch/srgssr/rsc_de/aac/192","classical,srg ssr","CH","AAC",184,"top"],
+["106 Family News Radio","08675eea-4c22-486d-920d-1bb997ed819e","https://radio11.plathong.net/7138/;stream.mp3","","TH","MP3",320,"top"],["Rayan FM","becb9c74-b124-4c1f-a0dc-ad91ae395978","https://broadcast.shoutstream.co.uk:8078/stream","","SY","AAC+",128,"top"],["SVBC TTD Radio","b2de2f21-3619-4add-8e14-235c5589fcc1","https://radio.mslivecdn.com:6278/stream","bhakti,devotional,hindu,svbc,tirumala,tirupati,ttd,venkatesw","IN","MP3",128,"top"],["Radio Red Phuket","f758776d-230e-4237-a426-93005a478ca0","https://stream.chiliradio.app/radiored","afro-pop,dance,lounge,pop","TH","MP3",256,"top"],
+["Radio Republika","f837704e-40df-4302-b546-c8401348e51c","https://ssl-1.radiotvrepublika.pl:12698/stream","news,news talk,politics,talk","PL","MP3",128,"top"],["美国之音","70012ddb-d075-441a-996c-c9ed1341b146","https://stream.zeno.fm/u87dfeeyk2zuv","information","US","MP3",128,"top"],["Radio Liban Libre","6b77cd64-68ef-4984-91ec-9b7e77a26eda","https://edge.mixlr.com/channel/qtqeb","arabic music,general,local programming,news,talk","LB","MP3",0,"top"],["yojosuknam Radio","24163c48-89c6-4d34-99b7-a3c2e9d4cadd","https://stream.yojosuknam.com/live.mp3","24/7,gugak,jazz,korean,lofi,music,pop","KR","MP3",0,"top"],
+["Radio Jambo","fc939579-455a-4593-9e0d-ee9df38f5c2f","https://radiojambo-atunwadigital.streamguys1.com/radiojambo","news,sports,talk","KE","AAC",64,"top"],["Дорожное Радио","60dcde36-58e7-4321-84c5-e7df31aa2dca","https://hls-01-dorognoe-nostalgia.emgsound.ru/19/128/playlist.m3u8","eastern-europe,ru,russia","RU","AAC",116,"top"],["JOY TÜRK FM","55c6b946-33b1-414d-9296-b46ff3417e71","https://playerservices.streamtheworld.com/api/livestream-redirect/JOY_TURK_ITUNES.mp3","","TR","MP3",128,"top"],["OK radio","c97e2821-9f9e-4ee3-b043-25823e459832","https://sslstream.okradio.net/;?type=http&nocache=8804","","RS","AAC+",128,"top"],
+["radio ffn","d047a6ef-43eb-4a99-8903-7ae1216a8c51","https://player.ffn.de/radioffn.mp3","","DE","MP3",192,"top"],["怀旧音乐广播","7f0d6d5c-7707-4812-bbc1-a44eb9ccc74a","https://live.ximalaya.com/radio-first-page-app/live/2629/64.m3u8","89.5,895,music,地方台,怀旧,音乐","CN","UNKNOWN",0,"top"],["Classic FM Calm","2babf29a-811c-4a51-93c3-9f3531ef2e97","https://media-ice.musicradio.com/ClassicFMCalmMP3","classical,romantic","GB","MP3",128,"top"],["BH FM 102,1 MHz ZYC690 (Belo Horizonte - MG)","3998f9ae-ed80-4319-8109-0acb29efb256","https://playerservices.streamtheworld.com/api/livestream-redirect/BHFMAAC.aac","funk,internacional,nacional,pagode,pop,samba,sertanejo","BR","AAC+",128,"top"],
+["CNN International","d74c4cd0-5e3a-4ee4-b298-e681347db9f6","https://tunein.cdnstream1.com/3519_96.aac","","US","AAC",96,"top"],["中国之声","9d3abd86-c706-431f-a8f6-483f2904958d","https://ngcdn001.cnr.cn/live/zgzs/index.m3u8","中国之声","CN","UNKNOWN",0,"top"],["إذاعة الأخبار كل 5 دقائق REPLAY NEWS - العربية","a481fed1-b46b-44da-9f9b-cc5c4820189b","https://replaynewsar.ice.infomaniak.ch/replaynewsar-128.mp3","news","SA","MP3",128,"top"],["britishindiantamilradio","5d3a0cc6-8537-43b4-8cca-e2f5e8c893f0","https://hello.citrus3.com:2020/stream/britishindiantamilradio","","IN","AAC",128,"top"],
+["Virgin Radio Romania","1d6d9870-b554-4919-a0a9-93457d3de6da","https://astreaming.edi.ro:8443/VirginRadio_aac","hip hop,hip hop romanian,pop,pop dance,pop music,rnb,romania","RO","AAC",64,"top"],["Hip Hop Workout Radio","bbd2fa5a-0b6c-4833-81b4-ca69acb8f264","https://stream.revma.ihrhls.com/zc7785","","US","AAC",0,"top"],["Magic Party Mix","0ae51e4d-6c87-467f-b630-85548b428310","https://live.magicfm.ro/magic.party.mix","80s,90s,dance,dj,gold,mix,oldies,party","RO","AAC",80,"top"],["Radyo Sputnik","0e545fd4-cbd9-4836-81d2-e183bb02da79","https://icecast-rian.cdnvideo.ru/voicestm","news,pop,rock","TR","MP3",128,"top"]
+];
+BUILTIN_STATIONS.forEach(function(r){
+  STATIONS.push({name:r[0],uuid:r[1],url:r[2],tags:r[3],country:r[4],codec:r[5],bitrate:r[6],cat:r[7],favicon:""});
+});
+STATIONS.forEach(function(st){ if(!st.cat) st.cat="hu"; if(!st.country) st.country="HU"; });
+var BUILTIN_STATION_COUNT=STATIONS.length;
 
 var DRINKS = [
   {id:"sor",     name:"sör",     price:890,  color:"#f2b233", foam:true},
@@ -310,6 +494,7 @@ var settings = {
   profile:"medium", autoQuality:true, showFps:false, overscan:0, uiScale:100,
   contrast:"normal", bigCaptions:false, projectorCaption:true,
   sfx:true, sfxVol:60, station:0, radioVol:70, profanity:false,
+  autoCamera:true, tvOn:true,
   versionUrl:"", driveVersionFileId:"", checkOnStart:true
 };
 var favorites = [];
@@ -337,6 +522,7 @@ var state = {
   paused:false, projector:false,
   mood:60, guests:[], particles:[], animals:[],
   tvMatch:false, tvScore:[0,0], tvMinute:0,
+  tvProgram:"foci", tvProgramTimer:45, tvStatic:0, tvHeadline:0,
   birthdayGuest:null, musician:null,
   followGuest:null, eventFocus:null, eventFocusUntil:0
 };
@@ -645,6 +831,64 @@ function refreshStationSelect(){
   });
   sel.value=String(settings.station);
 }
+
+/* ===== Rádióböngésző: beépített lista kategóriákkal, keresés nélkül is ===== */
+var RB_GENRES=[["pop","Pop"],["rock","Rock"],["dance","Dance"],["80s","80-as évek"],["90s","90-es évek"],
+  ["oldies","Oldies"],["jazz","Jazz"],["classical","Komolyzene"],["folk","Népzene"],["news","Hírek"],
+  ["talk","Beszélgetős"],["electronic","Elektronikus"],["chillout","Chillout"],["hits","Slágerek"]];
+var rbBrowseCat="hu", rbBrowseGenre="";
+function builtinStations(cat,genre,filter){
+  var f=(filter||"").toLowerCase();
+  return STATIONS.map(function(st,i){ return {st:st,idx:i}; }).filter(function(x){
+    if(cat==="hu"&&x.st.cat!=="hu") return false;
+    if(cat==="top"&&x.st.cat!=="top") return false;
+    if(genre&&(","+(x.st.tags||"").toLowerCase()+",").indexOf(","+genre+",")<0&&
+       (x.st.tags||"").toLowerCase().indexOf(genre)<0) return false;
+    if(f&&(x.st.name+" "+(x.st.tags||"")+" "+(x.st.country||"")).toLowerCase().indexOf(f)<0) return false;
+    return true;
+  });
+}
+function renderRadioBrowse(){
+  var box=$("rbBrowse"); if(!box) return;
+  var filter=$("rbFilter")?$("rbFilter").value.trim():"";
+  var list=builtinStations(rbBrowseCat,rbBrowseGenre,filter);
+  var hint=$("rbCountHint");
+  if(hint) hint.textContent="Beépítve: "+BUILTIN_STATION_COUNT+" állomás (magyar + népszerű nemzetközi), internet nélkül is böngészhető. "+
+    "A teljes Radio Browser adatbázis (több tízezer állomás) az alábbi élő kereséssel érhető el. "+
+    "Most látszik: "+list.length+" állomás.";
+  box.innerHTML="";
+  if(!list.length){ box.innerHTML="<p class='hint'>Nincs találat ebben a kategóriában.</p>"; return; }
+  var frag=document.createDocumentFragment();
+  list.slice(0,120).forEach(function(x){
+    var st=x.st, b=document.createElement("button"); b.type="button"; b.className="stationItem";
+    var meta=[st.country,st.tags,st.codec+(st.bitrate?" "+st.bitrate+" kbps":"")].filter(Boolean).join(" · ");
+    b.innerHTML="<span>"+String(st.name).replace(/</g,"&lt;")+
+      "<span class='meta'>"+meta.replace(/</g,"&lt;")+"</span></span>";
+    b.onclick=(function(idx){ return function(){ closePanels(); setStation(idx,true); }; })(x.idx);
+    frag.appendChild(b);
+  });
+  box.appendChild(frag);
+  if(list.length>120){
+    var note=document.createElement("p"); note.className="hint";
+    note.textContent="Az első 120 látszik – szűkíts a szűrővel vagy műfajjal. Összesen "+list.length+" állomás ebben a nézetben.";
+    box.appendChild(note);
+  }
+}
+function initRadioBrowse(){
+  var sel=$("rbGenre");
+  if(sel&&sel.options.length<=1) RB_GENRES.forEach(function(g){
+    var o=document.createElement("option"); o.value=g[0]; o.textContent=g[1]; sel.appendChild(o);
+  });
+  var cats=$("rbCats");
+  if(cats) cats.querySelectorAll("[data-rbcat]").forEach(function(b){
+    b.onclick=function(){ rbBrowseCat=b.dataset.rbcat; rbBrowseGenre=""; if(sel)sel.value=""; renderRadioBrowse(); };
+  });
+  if(sel) sel.onchange=function(){ rbBrowseGenre=sel.value; if(rbBrowseGenre) rbBrowseCat="all"; renderRadioBrowse(); };
+  var f=$("rbFilter"); if(f) f.addEventListener("input",renderRadioBrowse);
+  renderRadioBrowse();
+}
+if(typeof window!=="undefined") window.GiraffePubRadio={builtinCount:function(){return BUILTIN_STATION_COUNT;},
+  builtinStations:builtinStations,stations:function(){return STATIONS;}};
 function radioBrowserSearch(){
   var name=$("rbName").value.trim(), country=$("rbCountry").value.trim(), tag=$("rbTag").value.trim();
   var q="/json/stations/search?limit=30&hidebroken=true&order=clickcount&reverse=true";
@@ -957,7 +1201,7 @@ function spawnGuest(forceType){
   if(Math.random()<0.6) say(g,pick(LINES.koszones));
   return g;
 }
-var bartender={x:560,y:278,tx:560,face:1,walkPhase:0,serving:null,serveTimer:0,pouring:false};
+var bartender={x:560,y:278,tx:560,face:1,walkPhase:0,serving:null,serveTimer:0,pouring:false,pourTimer:0,idleX:560,idleTimer:6};
 var orderQueue=[];
 
 function guestOrder(g){
@@ -970,17 +1214,24 @@ function guestOrder(g){
 function updateBartender(dt){
   if(!bartender.serving && orderQueue.length){
     bartender.serving=orderQueue.shift();
-    bartender.serveTimer=0; bartender.pouring=false;
+    bartender.serveTimer=0; bartender.pouring=false; bartender.pourTimer=0;
   }
-  var targetX=560;
+  /* Alapból a pult mögött jár fel-alá (poharat töröl, rendet rak),
+     kiszolgáláskor a vendéghez lép, tölt, majd továbbmegy. */
+  bartender.idleTimer-=dt;
+  if(bartender.idleTimer<=0){ bartender.idleTimer=rand(5,11);
+    bartender.idleX=rand(BAR.x+70,BAR.x+BAR.w-70); }
+  var targetX=bartender.idleX;
   if(bartender.serving){
     var g=bartender.serving;
     targetX=clamp(g.x, BAR.x+40, BAR.x+BAR.w-40);
     bartender.serveTimer+=dt;
     if(Math.abs(bartender.x-targetX)<14 && !bartender.pouring){
-      bartender.pouring=true; SFX.pour();
+      bartender.pouring=true; bartender.pourTimer=0; SFX.pour();
+      bartender.face=g.x>=bartender.x?1:-1; /* a vendég felé fordul töltéskor */
     }
-    if(bartender.pouring && bartender.serveTimer>1.6){
+    if(bartender.pouring) bartender.pourTimer+=dt;
+    if(bartender.pouring && bartender.pourTimer>1.6){
       if(state.guests.indexOf(g)>=0 && g.pendingDrink){
         g.drink=g.pendingDrink; g.drinkLevel=1; g.state="drinking";
         g.timer=rand(14,30); g.rounds++;
@@ -992,6 +1243,8 @@ function updateBartender(dt){
         burst(g.x,g.y-70,"#ffd76a",6);
       }
       bartender.serving=null; bartender.pouring=false;
+      bartender.idleX=clamp(bartender.x+rand(-160,160),BAR.x+70,BAR.x+BAR.w-70);
+      bartender.idleTimer=rand(3,7);
     }
   }
   var dx=targetX-bartender.x;
@@ -1014,7 +1267,7 @@ function neighborsOf(g){
 function socialize(g){
   var near=neighborsOf(g);
   var roll=Math.random();
-  if(state.tvMatch && Math.random()<0.35){ say(g,pick(LINES.foci)); g.mood=clamp(g.mood+3,0,100); return; }
+  if(settings.tvOn&&state.tvProgram==="foci" && Math.random()<0.35){ say(g,pick(LINES.foci)); g.mood=clamp(g.mood+3,0,100); return; }
   if(g.singing || (state.musician && Math.random()<0.3)){
     say(g,pick(LINES.enek),4,2); g.mood=clamp(g.mood+6,0,100); return;
   }
@@ -1201,9 +1454,7 @@ function drawAnimal(a,t){
   ctx.fillStyle="#241a12"; ctx.beginPath();                               /* szem */
   ctx.arc(ANIMAL_BIRDS[a.species]?19:28,(ANIMAL_BIRDS[a.species]?-32:-36-(a.species==="zsiráf"?34:0)),2.2,0,7); ctx.fill();
   ctx.restore();
-  ctx.font="600 12px system-ui"; ctx.textAlign="center";
-  ctx.fillStyle="rgba(255,246,230,.85)";
-  ctx.fillText(a.species,x,y+18*s);
+  /* Állatok mellett nincs felirat: se név, se címke, se buborék. */
 }
 if(typeof window!=="undefined") window.GiraffePubAnimals={spawnAnimal:spawnAnimal,
   animalSpawnInterval:animalSpawnInterval,maxAnimalsForMode:maxAnimalsForMode,
@@ -1272,11 +1523,73 @@ function updateSim(dt){
   }
   if(state.guests.length){
     var sum=0; state.guests.forEach(function(g){sum+=g.mood;});
-    var target=sum/state.guests.length + (state.tvMatch?4:0) + (state.musician?5:0) + (state.birthdayGuest?5:0);
+    var target=sum/state.guests.length + (settings.tvOn&&state.tvProgram==="foci"?4:0) + (state.musician?5:0) + (state.birthdayGuest?5:0);
     state.mood+=(clamp(target,0,100)-state.mood)*Math.min(1,dt*0.4);
   }else state.mood+=(50-state.mood)*Math.min(1,dt*0.2);
   if(murmurGain) murmurGain.gain.value=settings.sfx?clamp(state.guests.length/40,0,1)*0.16*(settings.sfxVol/100):0;
-  if(state.tvMatch){
+  updateTV(dt);
+  eventTimer-=dt;
+  if(eventTimer<=0){
+    var ai=absurdEventInterval(window.GiraffePubMode||"Megfigyelő");
+    eventTimer=rand(ai[0]*1.4,ai[1]*1.4);
+    if(!state.birthdayGuest) startBirthday();
+  }
+  for(var p=state.particles.length-1;p>=0;p--){
+    var pt=state.particles[p];
+    pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; pt.vy+=90*dt; pt.life-=dt;
+    if(pt.life<=0) state.particles.splice(p,1);
+  }
+  saveTimer-=dt;
+  if(saveTimer<=0){ saveTimer=25; saveState(); }
+}
+
+/* ================= TV: folyamatos adás =================
+   A CRT TV-n alapból mindig megy adás: focimeccs, híradó, időjárás,
+   reklám és film váltakozik animálva. Hangya/zaj csak csatornaváltáskor
+   látszik röviden. A TV a gyorsmenüből és a beállításokból kapcsolható. */
+var TV_PROGRAMS=[
+  {id:"foci",     label:"⚽ Focimeccs", dur:[55,90]},
+  {id:"hirado",   label:"📰 Híradó",    dur:[30,45]},
+  {id:"idojaras", label:"🌦 Időjárás",  dur:[25,40]},
+  {id:"reklam",   label:"📢 Reklám",    dur:[16,26]},
+  {id:"film",     label:"🎬 Film",      dur:[45,75]}
+];
+var TV_HEADLINES=["A falu legjobb kocsmája továbbra is nyitva tart",
+  "Zsiráf észlelése a környéken – a szakértők nyugodtak",
+  "Rekord sörfogyasztás a hétvégén","A traktorverseny győztese ismét a szomszéd",
+  "Új harmonikás érkezett a faluba","A macska ismét vacsorát lopott"];
+var TV_ADS=[["GIRAFFE SÖR","Hideg. Habos. Otthonos."],["Zsiráf Cola","Magasabbra tör!"],
+  ["Pult & Társa","Korsók minden alkalomra"],["Falusi Fröccs","A nyár íze palackban"]];
+function tvProgramDef(id){ return TV_PROGRAMS.filter(function(x){return x.id===id;})[0]||TV_PROGRAMS[0]; }
+function setTvProgram(id,announce){
+  var def=tvProgramDef(id);
+  state.tvProgram=def.id;
+  state.tvProgramTimer=rand(def.dur[0],def.dur[1]);
+  state.tvStatic=0.7; /* rövid hangya csatornaváltáskor */
+  state.tvMatch=(def.id==="foci");
+  if(def.id==="foci"){ state.tvScore=[0,0]; state.tvMinute=rand(3,40); }
+  if(def.id==="hirado") state.tvHeadline=Math.floor(Math.random()*TV_HEADLINES.length);
+  if(announce&&settings.tvOn) toast("📺 TV: "+def.label,3.5);
+}
+function nextTvProgram(){
+  var others=TV_PROGRAMS.filter(function(x){return x.id!==state.tvProgram;});
+  setTvProgram(pick(others).id,true);
+}
+function toggleTv(){
+  settings.tvOn=!settings.tvOn; saveSettings();
+  var q=$("quickTv"); if(q) q.textContent="📺 TV: "+(settings.tvOn?"be":"ki");
+  var c=$("setTvOn"); if(c) c.checked=settings.tvOn;
+  if(settings.tvOn){ setTvProgram(state.tvProgram||"foci",false); toast("📺 TV bekapcsolva – indul az adás."); }
+  else toast("📺 TV kikapcsolva.");
+}
+function updateTV(dt){
+  if(!settings.tvOn){ state.tvMatch=false; return; }
+  if(state.tvStatic>0) state.tvStatic-=dt;
+  state.tvProgramTimer-=dt;
+  if(state.tvProgram==="hirado"&&Math.random()<dt*0.08)
+    state.tvHeadline=(state.tvHeadline+1)%TV_HEADLINES.length;
+  if(state.tvProgram==="foci"){
+    state.tvMatch=true;
     state.tvMinute+=dt*1.4;
     if(Math.random()<dt*0.012){
       var side=Math.random()<0.6?0:1; state.tvScore[side]++;
@@ -1289,26 +1602,26 @@ function updateSim(dt){
       });
       focusEvent(1010,210);
     }
-    if(state.tvMinute>=90){ state.tvMatch=false; toast("⚽ Vége a meccsnek: "+state.tvScore[0]+" – "+state.tvScore[1]); }
+    if(state.tvMinute>=90){ toast("⚽ Vége a meccsnek: "+state.tvScore[0]+" – "+state.tvScore[1]);
+      setTvProgram("hirado",true); return; }
+  }else state.tvMatch=false;
+  /* Vendégek néha reagálnak az adásra. */
+  if(Math.random()<dt*0.05&&state.guests.length){
+    var g=pick(state.guests);
+    if(g.state==="drinking"){
+      if(state.tvProgram==="hirado") say(g,pick(["Hallottátok a híreket?","Ez aztán a hír!","A falu megint bekerült a híradóba!"]),3.4,1);
+      else if(state.tvProgram==="idojaras") say(g,pick(LINES.ido),3.4,1);
+      else if(state.tvProgram==="reklam") say(g,pick(["Ez a reklám már megint...","Na, erre iszunk egyet!","Ezt a dalt kívülről tudom!"]),3.4,1);
+      else if(state.tvProgram==="film") say(g,pick(["Ez a jelenet a kedvencem!","Pszt, most jön a jó rész!","Ezt a filmet már láttam, de jó!"]),3.4,1);
+    }
   }
-  eventTimer-=dt;
-  if(eventTimer<=0){
-    var ai=absurdEventInterval(window.GiraffePubMode||"Megfigyelő");
-    eventTimer=rand(ai[0]*1.4,ai[1]*1.4);
-    if(Math.random()<0.5 && !state.tvMatch) startFootball();
-    else if(!state.birthdayGuest) startBirthday();
-  }
-  for(var p=state.particles.length-1;p>=0;p--){
-    var pt=state.particles[p];
-    pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; pt.vy+=90*dt; pt.life-=dt;
-    if(pt.life<=0) state.particles.splice(p,1);
-  }
-  saveTimer-=dt;
-  if(saveTimer<=0){ saveTimer=25; saveState(); }
+  if(state.tvProgramTimer<=0) nextTvProgram();
 }
+if(typeof window!=="undefined") window.GiraffePubTV={programs:TV_PROGRAMS,setTvProgram:setTvProgram,
+  nextTvProgram:nextTvProgram,updateTV:updateTV,toggleTv:toggleTv};
 function focusEvent(x,y){ state.eventFocus={x:x,y:y}; state.eventFocusUntil=performance.now()+6000; }
 function startFootball(){
-  state.tvMatch=true; state.tvScore=[0,0]; state.tvMinute=0;
+  settings.tvOn=true; setTvProgram("foci",false);
   toast("⚽ Focimeccs kezdődik a tévén!"); SFX.cheer(); focusEvent(1010,210);
 }
 function startBirthday(){
@@ -1402,25 +1715,80 @@ function drawPub(t){
     ctx.fillStyle=bottleCols[(b+3)%bottleCols.length];
     rr(bx+8,215-bh,15,bh,4); ctx.fill(); ctx.fillRect(bx+12,215-bh-8,6,9);
   }
-  /* Tévé */
+  /* Tévé: folyamatos adás (foci/híradó/időjárás/reklám/film) */
   ctx.fillStyle="#111111"; rr(905,78,210,128,8); ctx.fill();
-  if(state.tvMatch){
+  ctx.save(); rr(913,86,194,112,5); ctx.clip();
+  if(!settings.tvOn){
+    ctx.fillStyle="#0a0d12"; ctx.fillRect(913,86,194,112);
+    ctx.fillStyle="rgba(160,190,220,.35)"; ctx.beginPath();
+    ctx.moveTo(930,198); ctx.lineTo(1010,86); ctx.lineTo(1050,86); ctx.lineTo(975,198); ctx.closePath(); ctx.fill();
+  }else if(state.tvStatic>0){
+    /* hangya csak csatornaváltáskor, röviden */
+    ctx.fillStyle="#222222"; ctx.fillRect(913,86,194,112);
+    for(var ni=0;ni<260;ni++){ var gcol=Math.floor(Math.random()*255);
+      ctx.fillStyle="rgb("+gcol+","+gcol+","+gcol+")";
+      ctx.fillRect(913+Math.random()*194,86+Math.random()*112,3,3); }
+  }else if(state.tvProgram==="foci"){
     var tg=ctx.createLinearGradient(0,86,0,198); tg.addColorStop(0,"#2e7d32"); tg.addColorStop(1,"#43a047");
-    ctx.fillStyle=tg; rr(913,86,194,112,5); ctx.fill();
+    ctx.fillStyle=tg; ctx.fillRect(913,86,194,112);
     ctx.strokeStyle="rgba(255,255,255,.8)"; ctx.lineWidth=2;
     ctx.strokeRect(925,98,170,88); ctx.beginPath(); ctx.moveTo(1010,98); ctx.lineTo(1010,186); ctx.stroke();
     ctx.beginPath(); ctx.arc(1010,142,20,0,7); ctx.stroke();
+    for(var pl=0;pl<8;pl++){ var pxx=940+((pl*53+Math.sin(t*0.001+pl*2)*26)%150+150)%150;
+      var pyy=112+((pl*29+Math.cos(t*0.0013+pl)*18)%64+64)%64;
+      ctx.fillStyle=pl%2?"#ffffff":"#c62828"; ctx.beginPath(); ctx.arc(pxx,pyy,4.5,0,7); ctx.fill(); }
     var px=1010+Math.sin(t*0.0016)*62, py=142+Math.cos(t*0.0023)*30;
     ctx.fillStyle="#ffffff"; ctx.beginPath(); ctx.arc(px,py,5,0,7); ctx.fill();
     ctx.fillStyle="rgba(0,0,0,.65)"; ctx.fillRect(913,86,194,26);
-    ctx.fillStyle="#ffffff"; ctx.font="bold 17px system-ui";
+    ctx.fillStyle="#ffffff"; ctx.font="bold 17px system-ui"; ctx.textAlign="center";
     ctx.fillText("⚽ "+state.tvScore[0]+" – "+state.tvScore[1]+"   "+Math.floor(state.tvMinute)+"'",1010,105);
-  }else{
-    ctx.fillStyle="#1c2a3a"; rr(913,86,194,112,5); ctx.fill();
-    ctx.fillStyle="#9fc7e8"; ctx.font="bold 19px system-ui";
-    ctx.fillText("📺 GIRAFFE TV",1010,132);
-    ctx.font="15px system-ui"; ctx.fillText("meccs: gyorsmenü (OK)",1010,160);
+  }else if(state.tvProgram==="hirado"){
+    ctx.fillStyle="#17365d"; ctx.fillRect(913,86,194,112);
+    ctx.fillStyle="#2e5a8a"; ctx.beginPath(); ctx.arc(1010,128,86,0,7); ctx.fill();
+    ctx.fillStyle="#f0c297"; ctx.beginPath(); ctx.arc(972,128,17,0,7); ctx.fill(); /* bemondó */
+    ctx.fillStyle="#263238"; rr(952,144,40,40,8); ctx.fill();
+    ctx.fillStyle="#ffffff"; ctx.font="bold 16px system-ui"; ctx.textAlign="center";
+    ctx.fillText("📰 HÍRADÓ",1048,112);
+    ctx.fillStyle="#c62828"; ctx.fillRect(913,168,194,30);
+    ctx.fillStyle="#ffffff"; ctx.font="bold 12.5px system-ui";
+    var hl=TV_HEADLINES[state.tvHeadline%TV_HEADLINES.length];
+    var scroll=1107-((t*0.045)%(hl.length*8+320));
+    ctx.textAlign="left"; ctx.fillText(hl,scroll,188); ctx.textAlign="center";
+  }else if(state.tvProgram==="idojaras"){
+    ctx.fillStyle="#7ec3e8"; ctx.fillRect(913,86,194,112);
+    ctx.fillStyle="#8fbf6a"; ctx.beginPath(); ctx.ellipse(1010,214,150,44,0,0,7); ctx.fill();
+    ctx.fillStyle="#ffe98a"; ctx.beginPath(); ctx.arc(955+Math.sin(t*0.0008)*8,116,17,0,7); ctx.fill();
+    ctx.fillStyle="rgba(255,255,255,.92)";
+    [1035,1072].forEach(function(cx2,i){ var cxx=cx2+Math.sin(t*0.0006+i*2)*10;
+      ctx.beginPath(); ctx.arc(cxx,118+i*16,15,0,7); ctx.arc(cxx+16,122+i*16,12,0,7); ctx.fill(); });
+    ctx.fillStyle="#17365d"; ctx.font="bold 16px system-ui"; ctx.textAlign="center";
+    ctx.fillText("🌦 IDŐJÁRÁS",1010,108);
+    ctx.font="bold 19px system-ui"; ctx.fillText((18+Math.round(Math.sin(t*0.0002)*5))+" °C",1010,166);
+    ctx.font="12.5px system-ui"; ctx.fillText("Holnap: napsütés, fröccs-idő",1010,186);
+  }else if(state.tvProgram==="reklam"){
+    var ad=TV_ADS[Math.floor(t/4200)%TV_ADS.length];
+    var ag=ctx.createLinearGradient(913,86,1107,198);
+    ag.addColorStop(0,"#8e1f2f"); ag.addColorStop(1,"#e8a13a");
+    ctx.fillStyle=ag; ctx.fillRect(913,86,194,112);
+    ctx.font=(30+Math.sin(t*0.006)*3)+"px system-ui"; ctx.textAlign="center";
+    ctx.fillText("🦒",1010,128);
+    ctx.fillStyle="#ffffff"; ctx.font="bold 19px system-ui"; ctx.fillText(ad[0],1010,160);
+    ctx.font="13.5px system-ui"; ctx.fillText(ad[1],1010,182);
+  }else{ /* film */
+    ctx.fillStyle="#1a2436"; ctx.fillRect(913,86,194,112);
+    ctx.fillStyle="#f5eeda"; ctx.beginPath(); ctx.arc(1064,112,14,0,7); ctx.fill();
+    ctx.fillStyle="#0e1420";
+    ctx.beginPath(); ctx.moveTo(913,198); ctx.lineTo(975,128); ctx.lineTo(1024,198); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(990,198); ctx.lineTo(1052,138); ctx.lineTo(1107,198); ctx.closePath(); ctx.fill();
+    var heroX=945+((t*0.02)%140);
+    ctx.fillStyle="#f0c297"; ctx.beginPath(); ctx.arc(heroX,168,7,0,7); ctx.fill();
+    ctx.fillStyle="#8e1f2f"; rr(heroX-7,174,14,22,5); ctx.fill();
+    ctx.fillStyle="#000000"; ctx.fillRect(913,86,194,13); ctx.fillRect(913,185,194,13);
+    ctx.fillStyle="#ffffff"; ctx.font="12.5px system-ui"; ctx.textAlign="center";
+    ctx.fillText("🎬 „A zsiráf visszatér”",1010,196);
   }
+  ctx.restore();
+  if(settings.tvOn){ ctx.fillStyle="#ff5252"; ctx.beginPath(); ctx.arc(1096,196,3.4,0,7); ctx.fill(); }
   /* Zenegép / rádió */
   ctx.fillStyle="#7a1f2b"; rr(1152,330,96,150,44); ctx.fill();
   ctx.fillStyle="#ffb340"; rr(1166,344,68,66,32); ctx.fill();
@@ -1446,16 +1814,7 @@ function drawPub(t){
       ctx.fillStyle=lg; ctx.beginPath(); ctx.arc(lx,110,230,0,7); ctx.fill();
     }
   });
-  /* Pult */
-  ctx.fillStyle="#4a2e16"; rr(BAR.x,BAR.y,BAR.w,BAR.h+58,8); ctx.fill();
-  ctx.fillStyle="#8a5a2b"; rr(BAR.x-14,BAR.y-16,BAR.w+28,30,8); ctx.fill();
-  ctx.fillStyle="rgba(255,255,255,.14)"; ctx.fillRect(BAR.x-14,BAR.y-16,BAR.w+28,7);
-  [420,500,580].forEach(function(tx){
-    ctx.fillStyle="#c9c9c9"; ctx.fillRect(tx,BAR.y-52,10,38);
-    ctx.fillStyle="#8a8a8a"; rr(tx-4,BAR.y-60,34,13,5); ctx.fill();
-    ctx.fillStyle="#b03030"; ctx.beginPath(); ctx.arc(tx+5,BAR.y-66,7,0,7); ctx.fill();
-  });
-  for(var m=0;m<7;m++) drawMug(300+m*86,BAR.y-26,0.9,DRINKS[0],1);
+  /* A pult elejét külön rajzoljuk a csapos után (drawBarFront), hogy takarja az alsótestét. */
   ctx.fillStyle="#ffd76a"; ctx.font="bold 34px system-ui";
   ctx.shadowColor="rgba(0,0,0,.6)"; ctx.shadowBlur=6;
   ctx.fillText("🦒 GIRAFFE PUB",560,64); ctx.shadowBlur=0;
@@ -1544,6 +1903,21 @@ function drawCharacter(g,t){
   if(g.hatOff){ ctx.fillStyle="#3a5a2e"; ctx.fillRect(x-16*s,y-4*s,32*s,5*s); }
   if(g===state.birthdayGuest){ ctx.font="26px system-ui"; ctx.textAlign="center"; ctx.fillText("🎂",x,y-148*s); }
   if(g===state.musician){ ctx.font="26px system-ui"; ctx.textAlign="center"; ctx.fillText("🎸",x+30*s,y-70*s); }
+}
+function drawBarFront(){
+  /* Pult eleje: a csapos UTÁN rajzoljuk, így a pult takarja az alsótestét,
+     csak deréktól felfelé látszik. */
+  ctx.fillStyle="#4a2e16"; rr(BAR.x,BAR.y,BAR.w,BAR.h+58,8); ctx.fill();
+  ctx.fillStyle="rgba(0,0,0,.22)";
+  for(var px=BAR.x+26;px<BAR.x+BAR.w-20;px+=64) ctx.fillRect(px,BAR.y+16,3,BAR.h+34);
+  ctx.fillStyle="#8a5a2b"; rr(BAR.x-14,BAR.y-16,BAR.w+28,30,8); ctx.fill();
+  ctx.fillStyle="rgba(255,255,255,.14)"; ctx.fillRect(BAR.x-14,BAR.y-16,BAR.w+28,7);
+  [420,500,580].forEach(function(tx){
+    ctx.fillStyle="#c9c9c9"; ctx.fillRect(tx,BAR.y-52,10,38);
+    ctx.fillStyle="#8a8a8a"; rr(tx-4,BAR.y-60,34,13,5); ctx.fill();
+    ctx.fillStyle="#b03030"; ctx.beginPath(); ctx.arc(tx+5,BAR.y-66,7,0,7); ctx.fill();
+  });
+  for(var m=0;m<7;m++) drawMug(300+m*86,BAR.y-26,0.9,DRINKS[0],1);
 }
 function drawBartender(t){
   var servingX=bartender.serving?clamp(bartender.serving.x,BAR.x+40,BAR.x+BAR.w-40):560;
@@ -1705,13 +2079,14 @@ window.GiraffePubBubbles={layoutBubbles:layoutBubbles,rectsOverlap:rectsOverlap,
 function render(t){
   ctx.setTransform(view.dpr,0,0,view.dpr,0,0);
   ctx.fillStyle="#000000"; ctx.fillRect(0,0,view.w,view.h);
-  var k=reducedMotion?1:0.06;
+  var k=reducedMotion?1:0.035; /* lassú, sima kameramozgás */
   cam.x+=(cam.tx-cam.x)*k; cam.y+=(cam.ty-cam.y)*k; cam.zoom+=(cam.tzoom-cam.zoom)*k;
   ctx.translate(view.w/2,view.h/2);
   ctx.scale(view.scale*cam.zoom,view.scale*cam.zoom);
   ctx.translate(-WORLD.w/2-cam.x,-WORLD.h/2-cam.y);
   drawPub(t);
   drawBartender(t);
+  drawBarFront(); /* pult a csapos előtt: csak a felsőteste látszik */
   drawTables();
   var sorted=state.guests.slice().sort(function(a,b){return a.y-b.y;});
   state.animals.slice().sort(function(a,b){return a.y-b.y;}).forEach(function(a){ drawAnimal(a,t); });
@@ -1770,6 +2145,7 @@ function quickAction(action){
   if(action==="radio") setStation(settings.station+1,true);
   else if(action==="profanity"){ toggleProfanity(); openPanel("quickMenu"); }
   else if(action==="projector") toggleProjector();
+  else if(action==="tv"){ toggleTv(); openPanel("quickMenu"); }
   else if(action==="settings") openPanel("settingsPanel");
   else if(action==="save"){ saveState(); saveSettings(); toast("💾 Mentve."); }
 }
@@ -1835,6 +2211,9 @@ function applySettings(){
   $("setContrast").value=settings.contrast;
   $("setBigCaptions").checked=settings.bigCaptions;
   $("setProjectorCaption").checked=settings.projectorCaption;
+  $("setAutoCamera").checked=settings.autoCamera!==false;
+  $("setTvOn").checked=settings.tvOn!==false;
+  var qt=$("quickTv"); if(qt) qt.textContent="📺 TV: "+(settings.tvOn?"be":"ki");
   $("setSfx").checked=settings.sfx;
   updateProfanityUI();
   $("setSfxVol").value=settings.sfxVol;
@@ -1859,6 +2238,10 @@ function bindSettings(){
   $("setContrast").addEventListener("change",function(e){ settings.contrast=e.target.value; saveSettings(); applySettings(); });
   $("setBigCaptions").addEventListener("change",function(e){ settings.bigCaptions=e.target.checked; saveSettings(); applySettings(); });
   $("setProjectorCaption").addEventListener("change",function(e){ settings.projectorCaption=e.target.checked; saveSettings(); applySettings(); });
+  $("setAutoCamera").addEventListener("change",function(e){ settings.autoCamera=e.target.checked; saveSettings();
+    if(!settings.autoCamera){ cam.tx=0; cam.ty=0; cam.tzoom=1; }
+    toast(settings.autoCamera?"🎥 Automatikus kamera be":"🎥 Automatikus kamera ki"); });
+  $("setTvOn").addEventListener("change",function(e){ if(e.target.checked!==settings.tvOn) toggleTv(); });
   $("setSfx").addEventListener("change",function(e){ settings.sfx=e.target.checked; saveSettings(); ensureAudio(); });
   $("setSfxVol").addEventListener("input",function(e){ settings.sfxVol=+e.target.value; saveSettings(); });
   sel.addEventListener("change",function(e){ setStation(+e.target.value,false); });
@@ -1992,8 +2375,8 @@ document.addEventListener("keydown",function(e){
   }
   if(key==="ArrowLeft"){ e.preventDefault(); setStation(settings.station-1,radioPlaying); }
   else if(key==="ArrowRight"){ e.preventDefault(); setStation(settings.station+1,radioPlaying); }
-  else if(key==="ArrowUp"){ e.preventDefault(); cam.tzoom=clamp(cam.tzoom*1.15,0.7,2.6); }
-  else if(key==="ArrowDown"){ e.preventDefault(); cam.tzoom=clamp(cam.tzoom/1.15,0.7,2.6);
+  else if(key==="ArrowUp"){ e.preventDefault(); camManualOverride(); cam.tzoom=clamp(cam.tzoom*1.15,0.7,2.6); }
+  else if(key==="ArrowDown"){ e.preventDefault(); camManualOverride(); cam.tzoom=clamp(cam.tzoom/1.15,0.7,2.6);
     if(cam.tzoom<=1.01){ cam.tx=0; cam.ty=0; cam.tzoom=1; } }
   else if(key==="Enter"||key===" "){
     var ae=document.activeElement;
@@ -2061,7 +2444,7 @@ function screenToWorld(cx,cy){
           y:(sy-view.h/2)/(view.scale*cam.zoom)+WORLD.h/2+cam.y};
 }
 canvas.addEventListener("pointerdown",function(e){
-  ensureAudio();
+  ensureAudio(); camManualOverride();
   try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
   pointers[e.pointerId]={x:e.clientX,y:e.clientY};
   dragMoved=0; downAt=performance.now();
@@ -2105,13 +2488,13 @@ function pointerEnd(e){
 canvas.addEventListener("pointerup",pointerEnd);
 canvas.addEventListener("pointercancel",function(e){ delete pointers[e.pointerId]; });
 canvas.addEventListener("wheel",function(e){
-  e.preventDefault();
+  e.preventDefault(); camManualOverride();
   cam.tzoom=clamp(cam.tzoom*(e.deltaY<0?1.12:0.89),0.7,2.6);
   if(cam.tzoom<=1.01){ cam.tx=0; cam.ty=0; cam.tzoom=1; }
 },{passive:false});
 canvas.addEventListener("dblclick",function(){ if(state.projector){ openPanel("quickMenu"); return; } cam.tx=0; cam.ty=0; cam.tzoom=1; state.followGuest=null; });
 
-$("btnRadioSearch").addEventListener("click",function(){ openPanel("radioSearchPanel"); });
+$("btnRadioSearch").addEventListener("click",function(){ initRadioBrowse(); openPanel("radioSearchPanel"); });
 $("btnRbSearch").addEventListener("click",radioBrowserSearch);
 $("btnCloseRadioSearch").addEventListener("click",function(){ closePanels(); });
 $("btnPrevStation").addEventListener("click",function(){ ensureAudio(); setStation(settings.station-1,radioPlaying); });
@@ -2183,6 +2566,65 @@ function updateProjectorCam(dt){
   }
 }
 
+
+/* ================= Automatikus kamera (normál nézetben is) =================
+   Finom, lassú mozgás: időnként ráközelít egy vendégre vagy akcióra
+   (verekedés, zenész, állat, gól, születésnap), majd visszatér a teljes
+   képhez. Beállításban kikapcsolható; kézi beavatkozásra (kattintás,
+   húzás, görgetés, billentyű) azonnal visszaadja az irányítást. */
+var autoCam={phase:"wide",timer:rand(10,18),target:null,manualUntil:0};
+function camManualOverride(){
+  autoCam.manualUntil=performance.now()+45000;
+  autoCam.phase="wide"; autoCam.target=null; autoCam.timer=rand(14,24);
+}
+function autoCamPickTarget(){
+  if(state.fight) return {x:state.fight.mx,y:state.fight.my-50,zoom:1.55,hold:9};
+  if(state.eventFocus&&performance.now()<state.eventFocusUntil)
+    return {x:state.eventFocus.x,y:state.eventFocus.y,zoom:1.5,hold:8};
+  if(state.musician&&state.guests.indexOf(state.musician)>=0)
+    return {guest:state.musician,zoom:1.45,hold:8};
+  if(state.birthdayGuest&&state.guests.indexOf(state.birthdayGuest)>=0)
+    return {guest:state.birthdayGuest,zoom:1.45,hold:8};
+  if(state.animals.length){ var a=pick(state.animals);
+    return {animal:a,zoom:1.5,hold:7}; }
+  var speaking=state.guests.filter(function(g){return g.bubble&&performance.now()<g.bubbleUntil;});
+  var g=speaking.length?pick(speaking):(state.guests.length?pick(state.guests):null);
+  return g?{guest:g,zoom:1.4,hold:7}:null;
+}
+function updateAutoCam(dt){
+  if(state.projector||reducedMotion) return; /* projektoron külön kamera megy */
+  if(!settings.autoCamera) return;
+  if(state.followGuest) return;              /* kézi követés elsőbbséget élvez */
+  if(performance.now()<autoCam.manualUntil) return; /* felhasználó irányít */
+  if(openPanelId) return;
+  autoCam.timer-=dt;
+  if(autoCam.phase==="wide"){
+    cam.tx=0; cam.ty=0; cam.tzoom=1;
+    if(autoCam.timer<=0){
+      var t=autoCamPickTarget();
+      if(t){ autoCam.target=t; autoCam.phase="focus"; autoCam.timer=t.hold||7; }
+      else autoCam.timer=6;
+    }
+    return;
+  }
+  /* focus: lassan közelít és követi a célt */
+  var t2=autoCam.target, tx=null, ty=null;
+  if(t2){
+    if(t2.guest&&state.guests.indexOf(t2.guest)>=0){ tx=t2.guest.x; ty=t2.guest.y-45; }
+    else if(t2.animal&&state.animals.indexOf(t2.animal)>=0){ tx=t2.animal.x; ty=t2.animal.y-25; }
+    else if(typeof t2.x==="number"){ tx=t2.x; ty=t2.y; }
+  }
+  if(tx===null||autoCam.timer<=0){
+    autoCam.phase="wide"; autoCam.target=null; autoCam.timer=rand(13,24);
+    cam.tx=0; cam.ty=0; cam.tzoom=1; return;
+  }
+  cam.tx=clamp(tx-WORLD.w/2,-420,420);
+  cam.ty=clamp(ty-WORLD.h/2,-240,240);
+  cam.tzoom=t2.zoom||1.45;
+}
+if(typeof window!=="undefined") window.GiraffePubCamera={updateAutoCam:updateAutoCam,
+  autoCamPickTarget:autoCamPickTarget,camManualOverride:camManualOverride,state:autoCam};
+
 /* ================= Fő ciklus ================= */
 var lastT=performance.now(), frameCount=0, hudTimer=0;
 function loop(now){
@@ -2194,6 +2636,7 @@ function loop(now){
   if(!state.paused){
     updateSim(dt);
     updateProjectorCam(dt);
+    updateAutoCam(dt);
     if(state.followGuest&&!state.projector&&state.guests.indexOf(state.followGuest)>=0){
       cam.tx=clamp(state.followGuest.x-WORLD.w/2,-420,420);
       cam.ty=clamp(state.followGuest.y-40-WORLD.h/2,-240,240);
