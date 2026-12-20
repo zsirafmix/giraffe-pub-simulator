@@ -1,6 +1,8 @@
-# Tesztelés – GIRAFFE PUB SIMULATOR 1.0.6
+# Tesztelés – GIRAFFE PUB SIMULATOR 1.0.8
 
 ## Elvégzett
+- Különleges esemény + képernyővédő teszt (tests/special-events-screensaver-test.js, 1.0.8): módonkénti ritka gyakoriságok, súlyozott eseményválasztás aktív esemény kizárásával, trágár mód némítása rendőr/ellenőr jelenlétében, képernyővédő tétlenséglogika (alapból ki), bekötés (események, dekoráció, gyertyafény, képernyővédő CSS/óra/kilépés, beállítások). SPECIAL_EVENTS_SCREENSAVER_OK.
+- Számkijelzés-teszt (tests/now-playing-fit-test.js, 1.0.7): 120+ karakteres előadó–cím és hosszú állomásnév illesztése a zenegép 96 egység széles kijelzőjére (betűzsugorítás, marquee-tartomány, ellipszis reduced-motion esetén), projektor betűméret-lépcsők, rádiósáv/projektor CSS szélességkorlátok és keskeny nézet szabály. NOW_PLAYING_FIT_OK.
 - Webes JS szintaxis: node --check OK.
 - Adatbázis-teszt (tests/data-test.js): 117 karaktertípus, 52 állatfaj, 252 eseményváltozat, 33 984 mondatkombináció (sablon-számolás).
 - Buborék-ütközés teszt (tests/bubble-layout-test.js): 8 közeli és 6 nagy projektor-buborék, sarki esetek, 300 véletlen jelenet – nincs átfedés és kilógás; várósor/cap/prioritás ellenőrizve. BUBBLE_TEST_OK.
