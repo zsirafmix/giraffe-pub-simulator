@@ -117,7 +117,7 @@ body.paused #pausedBadge{display:block}
 
   <div id="hud">
     <span class="brand">🦒 GIRAFFE PUB</span>
-    <span class="versionBadge" id="versionBadge" title="Alkalmazás verziója">v1.0.8</span>
+    <span class="versionBadge" id="versionBadge" title="Alkalmazás verziója">v1.0.9</span>
     <span class="pill" id="hudClock">🕐 17:00 · 1. nap</span>
     <span class="pill" id="hudPhase">Este</span>
     <span class="pill" id="hudMoney">💰 0 Ft</span>
@@ -165,7 +165,7 @@ body.paused #pausedBadge{display:block}
         <button data-action="close">✕ Bezárás (Esc)</button>
       </div>
       <p class="hint">Navigáció: ↑/↓ vagy D-pad, OK/Enter választ, Esc/Vissza bezár.<br>
-      GIRAFFE PUB SIMULATOR <span id="quickVersion">v1.0.8</span></p>
+      GIRAFFE PUB SIMULATOR <span id="quickVersion">v1.0.9</span></p>
     </div>
   </div>
 
@@ -207,6 +207,33 @@ body.paused #pausedBadge{display:block}
           <option value="2">2 perc</option><option value="5">5 perc</option>
           <option value="10">10 perc</option><option value="20">20 perc</option>
         </select></div>
+      <h3>Valós adatok</h3>
+      <div class="row"><label><input type="checkbox" id="setRealWeather"> 🌦 Valós időjárás az ablakban (Open-Meteo, kulcs nélkül)</label></div>
+      <div class="row"><label for="setWeatherCity">Időjárás helyszíne</label>
+        <select id="setWeatherCity">
+          <option value="auto">Automatikus (IP alapján, alap)</option>
+          <option value="berhida">Berhida környéke</option>
+          <option value="veszprem">Veszprém</option>
+          <option value="szekesfehervar">Székesfehérvár</option>
+          <option value="siofok">Siófok</option>
+          <option value="budapest">Budapest</option>
+          <option value="gyor">Győr</option>
+          <option value="sopron">Sopron</option>
+          <option value="pecs">Pécs</option>
+          <option value="szeged">Szeged</option>
+          <option value="debrecen">Debrecen</option>
+          <option value="miskolc">Miskolc</option>
+          <option value="geo">Saját helyzet (engedéllyel)</option>
+        </select>
+        <button id="btnGeoWeather" type="button">📍 Saját helyzet használata</button></div>
+      <div class="row"><label><input type="checkbox" id="setRealNews"> 📰 Valós hírek a TV híradójában (magyar RSS-címek)</label></div>
+      <div class="row"><label><input type="checkbox" id="setRealFootball"> ⚽ Valós focieredmények a TV-ben (ESPN)</label></div>
+      <div class="row"><label><input type="checkbox" id="setRealTransport"> 🚆 Közlekedési hírek a hírcsíkban (Google Hírek RSS)</label></div>
+      <div class="row"><label><input type="checkbox" id="setRealExchange"> 💱 Árfolyam a falitáblán (EUR/USD–HUF, frankfurter.app)</label></div>
+      <div class="row"><label><input type="checkbox" id="setRealLotto"> 🎱 Lottószámok a falitáblán (ötös/hatos)</label></div>
+      <div class="row"><label><input type="checkbox" id="setNameday"> 🎂 Névnap és ünnepnap a falinaptáron</label></div>
+      <p class="hint" id="realDataStatus">Valós adatok: betöltés…</p>
+      <p class="hint">Adatvédelem: nincs szerverünk. Alapból az időjárás helyszíne IP-cím alapján áll be (geojs/ipwho.is/freeipapi szolgáltatók – ők látják az IP-címedet, a koordináta nálunk nem tárolódik szerveren, csak a memóriában marad). A saját helyzet csak a gomb megnyomására, a böngésző engedélyével kérdeződik le, kb. 1 km-re kerekítve csak a memóriában marad (nem mentődik), és csak az Open-Meteo időjárás-lekéréshez megy el. A hírek csak címek, forrásmegjelöléssel. Hiba/offline esetén szimulált időjárás és kitalált hírek maradnak.</p>
       <h3>Hang</h3>
       <div class="row"><label><input type="checkbox" id="setSfx"> Hanghatások (pohércsörgés, moraj, csengő, kassza, nevetés)</label></div>
       <div class="row"><label for="setSfxVol">Effekt hangerő</label>
@@ -265,8 +292,8 @@ body.paused #pausedBadge{display:block}
 
 <script>
 "use strict";
-var APP_VERSION = "1.0.8";
-var APP_VERSION_CODE = 9;
+var APP_VERSION = "1.0.9";
+var APP_VERSION_CODE = 10;
 var $ = function(id){ return document.getElementById(id); };
 var clamp = function(v,a,b){ return Math.max(a, Math.min(b, v)); };
 var rand = function(a,b){ return a + Math.random()*(b-a); };
@@ -707,6 +734,240 @@ function cardDraw(rng){
 }
 /*GAME_LOGIC_END*/
 
+
+/* ================= Valós adatok logikája (1.0.9) =================
+   Valós időjárás (Open-Meteo, kulcs nélkül) és valós magyar hírcímek
+   (RSS, kulcs nélküli közvetítővel). Hiba esetén szimulált tartalék. */
+/*REAL_DATA_LOGIC_START*/
+var REAL_DATA_REFRESH_MS=30*60*1000;
+var WEATHER_CITIES=[
+  {id:"auto",name:"Automatikus (IP)",lat:null,lon:null},
+  {id:"berhida",name:"Berhida környéke",lat:47.10,lon:18.13},
+  {id:"veszprem",name:"Veszprém",lat:47.09,lon:17.91},
+  {id:"szekesfehervar",name:"Székesfehérvár",lat:47.19,lon:18.41},
+  {id:"siofok",name:"Siófok",lat:46.91,lon:18.05},
+  {id:"budapest",name:"Budapest",lat:47.50,lon:19.04},
+  {id:"gyor",name:"Győr",lat:47.68,lon:17.64},
+  {id:"sopron",name:"Sopron",lat:47.68,lon:16.59},
+  {id:"pecs",name:"Pécs",lat:46.07,lon:18.23},
+  {id:"szeged",name:"Szeged",lat:46.25,lon:20.15},
+  {id:"debrecen",name:"Debrecen",lat:47.53,lon:21.62},
+  {id:"miskolc",name:"Miskolc",lat:48.10,lon:20.78},
+  {id:"geo",name:"Saját helyzet",lat:null,lon:null}
+];
+function weatherCityById(id){
+  for(var i=0;i<WEATHER_CITIES.length;i++) if(WEATHER_CITIES[i].id===id) return WEATHER_CITIES[i];
+  return WEATHER_CITIES[1]; /* ismeretlen -> Berhida */
+}
+function openMeteoUrl(lat,lon){
+  return "https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+
+    "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,"+
+    "precipitation,rain,showers,snowfall,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m"+
+    "&daily=sunrise,sunset&forecast_days=1"+
+    "&timezone=Europe%2FBudapest";
+}
+/* WMO időjárási kód -> a kocsma időjárás-fajtái (state.weather értékei). */
+function mapWeatherCode(code,precip,snowfall,cloud,wind){
+  code=+code||0; precip=+precip||0; snowfall=+snowfall||0;
+  cloud=(cloud==null?50:+cloud); wind=+wind||0;
+  if(code>=95) return {kind:"zivatar",label:"zivatar",icon:"⛈"};
+  if(snowfall>0||[71,73,75,77,85,86].indexOf(code)>=0)
+    return {kind:"hó",label:"havazás",icon:"🌨"};
+  if(code===45||code===48) return {kind:"köd",label:"köd",icon:"🌫"};
+  if(precip>0||[51,53,55,56,57,61,63,65,66,67,80,81,82].indexOf(code)>=0)
+    return {kind:"eső",label:code>=80?"zápor":"eső",icon:"🌧"};
+  if(wind>=35) return {kind:"szél",label:"szeles idő",icon:"💨"};
+  if(code>=2||cloud>=55) return {kind:"felhős",label:cloud>=85?"borult":"felhős",icon:"☁️"};
+  return {kind:"napsütés",label:"napsütés",icon:"☀️"};
+}
+function parseOpenMeteo(data,cityName){
+  var c=data&&data.current;
+  if(!c||typeof c.temperature_2m!=="number"||typeof c.weather_code!=="number") return null;
+  var m=mapWeatherCode(c.weather_code,c.precipitation,c.snowfall,c.cloud_cover,c.wind_speed_10m);
+  return {kind:m.kind,label:m.label,icon:m.icon,
+    temp:c.temperature_2m,feels:(typeof c.apparent_temperature==="number"?c.apparent_temperature:c.temperature_2m),
+    humidity:c.relative_humidity_2m,precip:c.precipitation||0,cloud:c.cloud_cover,
+    wind:c.wind_speed_10m||0,gust:c.wind_gusts_10m||0,isDay:c.is_day!==0,
+    time:c.time||"",city:cityName||"Berhida környéke",source:"Open-Meteo",
+    sunrise:(data.daily&&data.daily.sunrise&&data.daily.sunrise[0])||"",
+    sunset:(data.daily&&data.daily.sunset&&data.daily.sunset[0])||""};
+}
+function weatherReaction(w){
+  if(!w) return "Milyen idő van kint?";
+  var t=Math.round(w.temp);
+  if(w.kind==="eső") return "Esik kint, maradunk még egy körre. 🌧";
+  if(w.kind==="zivatar") return "Zivatar van kint, innen nem megyünk sehova! ⛈";
+  if(w.kind==="hó") return "Havazik! Bent meleg van, kint "+t+" fok. 🌨";
+  if(w.kind==="köd") return "Köd van kint, alig látni a templomot. 🌫";
+  if(w.kind==="szél") return "Fúj a szél rendesen, "+Math.round(w.wind)+" km/h! 💨";
+  if(w.temp>=28) return t+" fok van kint, hideg sör kell! ☀️";
+  if(w.temp<=-2) return t+" fok van kint, forralt bor az orvosság. 🥶";
+  if(w.kind==="napsütés") return "Szép idő van, "+t+" fok. ☀️";
+  return "Kint "+t+" fok van, "+w.label+".";
+}
+var NEWS_FEEDS=[
+  {source:"Telex",url:"https://telex.hu/rss"},
+  {source:"Index",url:"https://index.hu/24ora/rss/"},
+  {source:"HVG",url:"https://hvg.hu/rss"},
+  {source:"444",url:"https://444.hu/feed"},
+  {source:"Portfolio",url:"https://www.portfolio.hu/rss/all.xml"}
+];
+function rss2JsonUrl(feedUrl){
+  return "https://api.rss2json.com/v1/api.json?rss_url="+encodeURIComponent(feedUrl);
+}
+function cleanHeadlineTitle(s){
+  var t=String(s||"")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1")
+    .replace(/<[^>]*>/g," ")
+    .replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'")
+    .replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&nbsp;/g," ")
+    .replace(/&#(\d+);/g,function(m,n){ return String.fromCharCode(+n); })
+    .replace(/\s+/g," ").trim();
+  if(t.length>180) t=t.slice(0,177).trim()+"…";
+  return t;
+}
+function parseRss2Json(data,source){
+  if(!data||data.status!=="ok"||!Array.isArray(data.items)) return [];
+  var out=[],seen={};
+  data.items.forEach(function(it){
+    var title=cleanHeadlineTitle(it&&it.title);
+    if(title.length<12||seen[title]) return;
+    seen[title]=1;
+    out.push({title:title,source:source,pubDate:(it&&it.pubDate)||""});
+  });
+  return out.slice(0,10);
+}
+function parseRssXml(text,source){
+  var out=[],seen={},m;
+  var re=/<item[\s>][\s\S]*?<title>([\s\S]*?)<\/title>/g;
+  while((m=re.exec(String(text||"")))&&out.length<10){
+    var title=cleanHeadlineTitle(m[1]);
+    /* Google Hírek: a cím végén ott a forrás neve, azt levágjuk. */
+    if(source==="Google Hírek") title=title.replace(/\s+-\s+[^-]{2,40}$/,"");
+    if(title.length<12||seen[title]) continue;
+    seen[title]=1;
+    out.push({title:title,source:source,pubDate:""});
+  }
+  return out;
+}
+function headlineText(h){
+  if(!h) return "";
+  if(typeof h==="string") return h;
+  return h.title+" ("+h.source+")";
+}
+
+var IP_GEO_SERVICES=[
+  {name:"geojs",url:"https://get.geojs.io/v1/ip/geo.json"},
+  {name:"ipwho.is",url:"https://ipwho.is/"},
+  {name:"freeipapi",url:"https://freeipapi.com/api/json"}
+];
+function parseIpGeo(data,service){
+  if(!data||typeof data!=="object") return null;
+  var lat=+(data.latitude!=null?data.latitude:data.lat);
+  var lon=+(data.longitude!=null?data.longitude:data.lon);
+  if(!isFinite(lat)||!isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180) return null;
+  if(data.success===false) return null;
+  var city=data.city||data.cityName||"";
+  return {lat:Math.round(lat*100)/100,lon:Math.round(lon*100)/100,
+    city:city?String(city):"IP alapján",source:service||"IP"};
+}
+function parseEspnScoreboard(data){
+  var events=(data&&Array.isArray(data.events))?data.events:[];
+  var parsed=[];
+  events.forEach(function(ev){
+    var comp=ev&&ev.competitions&&ev.competitions[0];
+    if(!comp||!Array.isArray(comp.competitors)||comp.competitors.length<2) return;
+    var home=null,away=null;
+    comp.competitors.forEach(function(c){
+      var t={name:(c.team&&(c.team.shortDisplayName||c.team.displayName))||"?",
+             score:parseInt(c.score,10)||0};
+      if(c.homeAway==="home") home=t; else away=t;
+    });
+    if(!home||!away) return;
+    var st=(ev.status&&ev.status.type)||{};
+    parsed.push({id:String(ev.id||""),home:home.name,away:away.name,
+      homeScore:home.score,awayScore:away.score,
+      state:st.state||"pre",clock:(ev.status&&ev.status.displayClock)||"",
+      detail:st.shortDetail||st.detail||"",date:ev.date||""});
+  });
+  if(!parsed.length) return null;
+  var live=parsed.filter(function(x){return x.state==="in";});
+  if(live.length) return live[0];
+  var post=parsed.filter(function(x){return x.state==="post";});
+  if(post.length) return post[post.length-1];
+  return parsed[0];
+}
+function parseFrankfurter(data){
+  var r=data&&data.rates;
+  if(!r||typeof r.HUF!=="number") return null;
+  return {eurHuf:r.HUF,usdHuf:(typeof r.USD==="number"&&r.USD>0)?r.HUF/r.USD:null,
+    date:data.date||"",source:"frankfurter.app",real:true};
+}
+function parseLottoTitles(items,count,maxNum){
+  var best=null;
+  (items||[]).forEach(function(it){
+    var title=cleanHeadlineTitle(it&&it.title);
+    var m=title.match(/nyerőszámok[^:]*:\s*([\d,\s]+)/i);
+    if(!m) return;
+    var nums=m[1].split(",").map(function(x){return parseInt(x,10);})
+      .filter(function(n){return n>=1&&n<=maxNum;});
+    if(nums.length!==count) return;
+    if(new Set(nums).size!==count) return;
+    var weekM=title.match(/(\d{1,2})\.\s*(játék)?hét/);
+    var cand={numbers:nums.slice().sort(function(a,b){return a-b;}),
+      week:weekM?+weekM[1]:null,pubDate:(it&&it.pubDate)||"",real:true,
+      source:"Google Hírek"};
+    if(!best||cand.pubDate>best.pubDate) best=cand;
+  });
+  return best;
+}
+function simulatedLotto(seed,count,maxNum){
+  var out=[],x=seed||12345;
+  while(out.length<count){
+    x=(x*1103515245+12345)%2147483648;
+    var n=1+(x%maxNum);
+    if(out.indexOf(n)<0) out.push(n);
+  }
+  return {numbers:out.sort(function(a,b){return a-b;}),week:null,real:false,source:"szimulált"};
+}
+function isTransportDelay(title){
+  return /késés|késnek|késve|pótlóbusz|fennakadás|nem közlekedik|kimarad|baleset|lezár|vágányzár|menetidő/i
+    .test(String(title||""));
+}
+var NAMEDAYS=[
+  "Fruzsina|Ábel|Genovéva, Benjámin|Titusz, Leona|Simon|Boldizsár|Attila, Ramóna|Gyöngyvér|Marcell|Melánia|Ágota|Ernő|Veronika|Bódog|Lóránt, Loránd|Gusztáv|Antal, Antónia|Piroska|Sára, Márió|Fábián, Sebestyén|Ágnes|Vince, Artúr|Zelma, Rajmund|Timót|Pál|Vanda, Paula|Angelika|Károly, Karola|Adél|Martina, Gerda|Marcella",
+  "Ignác|Karolina, Aida|Balázs|Ráhel, Csenge|Ágota, Ingrid|Dorottya, Dóra|Tódor, Rómeó|Aranka|Abigél, Alex|Elvira|Bertold, Marietta|Lídia, Lívia|Ella, Linda|Bálint, Valentin|Kolos, Georgina|Julianna, Lilla|Donát|Bernadett|Zsuzsanna|Aladár, Álmos|Eleonóra|Gerzson|Alfréd|Mátyás|Géza|Edina|Ákos, Bátor|Elemér|n/a",
+  "Albin|Lujza|Kornélia|Kázmér|Adorján, Adrián|Leonóra, Inez|Tamás|Zoltán|Franciska, Fanni|Ildi|Szilárd|Gergely|Krisztián, Ajtony|Matild|Kristóf|Henrietta|Gertrúd, Patrik|Sándor, Ede|József, Bánk|Klaudia|Benedek|Beáta, Izolda, Lea|Emőke|Gábor, Karina|Irén, Írisz|Emánuel|Hajnalka|Gedeon, Johanna|Auguszta|Zalán|Árpád",
+  "Hugó|Áron|Buda, Richárd|Izidor|Vince|Vilmos, Bíborka|Herman|Dénes|Erhard|Zsolt|Leó, Szaniszló|Gyula|Ida|Tibor|Anasztázia, Tas|Csongor|Rudolf|Andrea, Ilona|Emma|Tivadar|Konrád|Csilla, Noémi|Béla|György|Márk|Ervin|Zita|Valéria|Péter|Katalin, Kitti",
+  "Fülöp, Jakab|Zsigmond|Tímea, Irma|Mónika, Flórián|Györgyi|Ivett, Frida|Gizella|Mihály|Gergely|Ármin, Pálma|Ferenc|Pongrác|Szervác, Imola|Bonifác|Zsófia, Szonja|Mózes, Botond|Paszkál|Erik, Alexandra|Ivó, Milán|Bernát, Felícia|Konstantin|Júlia, Rita|Dezső|Eszter, Eliza|Orbán|Fülöp, Evelin|Hella|Emil, Csanád|Magdolna|Janka, Zsanett|Angéla, Petronella",
+  "Tünde|Kármen, Anita|Klotild, Cecília|Bulcsú|Fatime, Fatima|Norbert, Cintia|Róbert|Medárd|Félix|Margit, Gréta|Barnabás|Villő|Antal, Anett|Vazul|Jolán, Vid|Jusztin|Laura, Alida|Arnold, Levente|Gyárfás|Rafael|Alajos, Leila|Paulina|Zoltán|Iván|Vilmos|János, Pál, Vu, Cuda|László|Levente, Irén|Péter, Pál|Pál",
+  "Tihamér, Annamária, Amika|Ottó|Kornél, Soma|Ulrik|Emese, Sarolta|Csaba|Apollónia|Ellák|Lukrécia|Amália|Nóra, Lili|Izabella, Dalma|Jenő|Örs, Stella|Henrik, Roland, Örkény|Valter|Endre, Elek, Dzsesszika|Frigyes|Emília|Illés|Daniel, Daniella|Magdolna|Lenke|Kinga, Kincső|Kristóf, Jakab|Anna, Anikó|Olga, Liliána|Szabolcs|Márta, Flóra|Judit, Xénia|Oszkár",
+  "Boglárka|Lehel|Hermina|Domonkos, Dominika|Krisztina|Berta, Bettina|Ibolya|László|Emőd|Lőrinc|Zsuzsanna, Tiborc|Klára|Ipoly|Marcell|Mária|Ábrahám|Jácint|Ilona|Huba|István|Sámuel, Hajna|Menyhért, Mirjam|Bence|Bertalan|Lajos, Patrícia|Izsó|Gáspár|Ágoston|Beatrix, Erna|Rózsa|Erika, Bella",
+  "Egyed, Egon|Rebeka, Dorina|Hilda|Rozália|Viktor, Lőrinc|Zakariás|Regina|Mária, Adrienn|Ádám|Nikolett, Hunor|Teodóra|Mária|Kornél|Szeréna, Roxána|Enikő, Melitta|Edit|Zsófia|Diána|Vilhelmina|Friderika|Máté, Mirella|Móric|Tekla, Líviusz|Gellért, Mercédesz|Eufrozina, Kende|Jusztina|Adalbert|Vencel|Mihály|Jeromos",
+  "Malvin|Petra|Helga|Ferenc|Aurél|Brúnó, Renáta|Amália|Koppány|Dénes|Gedeon|Brigitta|Miksa|Kálmán, Ede|Helén|Teréz|Gál|Hedvig|Lukács|Nándor|Vendel|Orsolya|Előd|Gyöngyi|Salamon|Blanka, Bianka, Mór|Dömötör|Szabina|Simon, Szimonetta|Nárcisz|Alfonz|Farkas",
+  "Marianna|Achilles|Győző|Károly|Imre|Lénárd Nuno|Rezső|Zsombor|Tivadar|Réka|Márton|Jónás, Renátó|Szilvia|Aliz|Albert, Lipót|Ödön|Hortenzia, Gergő|Jenő|Erzsébet|Jolán|Olivér|Cecília|Kelemen, Klementina|Emma|Katalin|Virág|Virgil|Stefánia|Taksony|András, Andor",
+  "Elza|Melinda, Vivien|Ferenc|Borbála, Barbara|Vilma|Miklós|Ambrus|Mária|Natália|Judit|Árpád, Árpádina|Gabriella|Luca, Otília|Szilárda|Valér|Etelka, Aletta|Lázár, Olimpia|Auguszta|Viola|Teofil|Tamás|Zénó|Viktória|Ádám, Éva|Eugénia|István|János|Kamilla|Tamás, Tamara|Dávid|Szilveszter"
+];
+function namedayFor(month,day){
+  var row=NAMEDAYS[month-1]; if(!row) return "";
+  var parts=row.split("|");
+  return parts[day-1]||"";
+}
+function holidayFor(year,month,day){
+  var fixed={"1-1":"Újév","3-15":"Nemzeti ünnep","5-1":"A munka ünnepe",
+    "8-20":"Államalapítás ünnepe","10-23":"Nemzeti ünnep",
+    "11-1":"Mindenszentek","12-25":"Karácsony","12-26":"Karácsony másnapja"};
+  var key=month+"-"+day;
+  if(fixed[key]) return fixed[key];
+  var es=(typeof easterSunday==="function")?easterSunday(year):{month:4,day:5};
+  var diff=Math.round((Date.UTC(year,month-1,day)-Date.UTC(year,es.month-1,es.day))/86400000);
+  if(diff===-2) return "Nagypéntek";
+  if(diff===1) return "Húsvéthétfő";
+  if(diff===50) return "Pünkösdhétfő";
+  return "";
+}
+/*REAL_DATA_LOGIC_END*/
+
 /* ================= Beállítások / mentés ================= */
 var LS_SETTINGS="giraffePub.settings.v1", LS_STATE="giraffePub.state.v1", LS_FAV="giraffePub.radioFav.v1";
 var settings = {
@@ -714,6 +975,8 @@ var settings = {
   contrast:"normal", bigCaptions:false, projectorCaption:true,
   sfx:true, sfxVol:60, station:0, radioVol:70, profanity:false,
   autoCamera:true, tvOn:true,
+  realWeather:true, weatherCity:"auto", realNews:true,
+  realFootball:true, realTransport:true, realExchange:true, realLotto:true, nameday:true,
   screensaverAuto:false, screensaverIdle:5,
   versionUrl:"", driveVersionFileId:"", checkOnStart:true
 };
@@ -2664,7 +2927,7 @@ function updateSim(dt){
       state.simDate.getMonth(),state.simDate.getDate()+1);
     seasonCacheKey=""; /* évszak/ünnep újraértékelése az új dátumra */
     var ns=currentSeason();
-    state.weather=weatherForSeason(ns.id);
+    if(!(settings.realWeather&&realData.weather)) state.weather=weatherForSeason(ns.id);
     toast("🌅 "+fmtSimDateShort(state.simDate)+" – "+ns.label+
       " · "+state.day+". nap, nyitás!",5.5);
     logEvent("Új nap: "+fmtSimDate(state.simDate)+" ("+ns.label+").");
@@ -2743,7 +3006,7 @@ function setTvProgram(id,announce){
   state.tvStatic=0.7; /* rövid hangya csatornaváltáskor */
   state.tvMatch=(def.id==="foci");
   if(def.id==="foci"){ state.tvScore=[0,0]; state.tvMinute=rand(3,40); }
-  if(def.id==="hirado") state.tvHeadline=Math.floor(Math.random()*TV_HEADLINES.length);
+  if(def.id==="hirado") state.tvHeadline=Math.floor(Math.random()*currentHeadlines().length);
   if(announce&&settings.tvOn) toast("📺 TV: "+def.label,3.5);
 }
 function nextTvProgram(){
@@ -2762,9 +3025,22 @@ function updateTV(dt){
   if(state.tvStatic>0) state.tvStatic-=dt;
   state.tvProgramTimer-=dt;
   if(state.tvProgram==="hirado"&&Math.random()<dt*0.08)
-    state.tvHeadline=(state.tvHeadline+1)%TV_HEADLINES.length;
+    state.tvHeadline=(state.tvHeadline+1)%currentHeadlines().length;
   if(state.tvProgram==="foci"){
     state.tvMatch=true;
+    if(settings.realFootball&&realData.football){
+      /* valós állás megy, szimulált gól nincs */
+      if(Math.random()<dt*0.04&&state.guests.length){
+        var fg=pick(state.guests);
+        if(fg.state==="drinking")
+          say(fg,realData.football.state==="in"?
+            "Élő meccs megy, "+realData.football.homeScore+"–"+realData.football.awayScore+" az állás! ⚽":
+            "Láttátok a végeredményt? "+realData.football.home+"–"+realData.football.away+" "+
+            realData.football.homeScore+"–"+realData.football.awayScore+".",4,1);
+      }
+      if(state.tvProgramTimer<=0) nextTvProgram();
+      return;
+    }
     state.tvMinute+=dt*1.4;
     if(Math.random()<dt*0.012){
       var side=Math.random()<0.6?0:1; state.tvScore[side]++;
@@ -2784,8 +3060,14 @@ function updateTV(dt){
   if(Math.random()<dt*0.05&&state.guests.length){
     var g=pick(state.guests);
     if(g.state==="drinking"){
-      if(state.tvProgram==="hirado") say(g,pick(["Hallottátok a híreket?","Ez aztán a hír!","A falu megint bekerült a híradóba!"]),3.4,1);
-      else if(state.tvProgram==="idojaras") say(g,pick(LINES.ido),3.4,1);
+      if(state.tvProgram==="hirado"){
+        var hn=(settings.realNews&&realData.news.length)?
+          realData.news[state.tvHeadline%realData.news.length]:null;
+        say(g,hn?pick(["Hallottátok? A "+hn.source+" írja!","Ez aztán a hír!","Na, erről beszél majd a falu!"])
+               :pick(["Hallottátok a híreket?","Ez aztán a hír!","A falu megint bekerült a híradóba!"]),3.4,1);
+      }
+      else if(state.tvProgram==="idojaras")
+        say(g,(settings.realWeather&&realData.weather)?weatherReaction(realData.weather):pick(LINES.ido),3.4,1);
       else if(state.tvProgram==="reklam") say(g,pick(["Ez a reklám már megint...","Na, erre iszunk egyet!","Ezt a dalt kívülről tudom!"]),3.4,1);
       else if(state.tvProgram==="film") say(g,pick(["Ez a jelenet a kedvencem!","Pszt, most jön a jó rész!","Ezt a filmet már láttam, de jó!"]),3.4,1);
     }
@@ -2794,6 +3076,369 @@ function updateTV(dt){
 }
 if(typeof window!=="undefined") window.GiraffePubTV={programs:TV_PROGRAMS,setTvProgram:setTvProgram,
   nextTvProgram:nextTvProgram,updateTV:updateTV,toggleTv:toggleTv};
+/* ================= Valós adatok futásidőben (1.0.9) ================= */
+var realData={weather:null,weatherStatus:"szimulált időjárás",
+  news:[],newsStatus:"kitalált hírek",geoCoords:null,ipCoords:null,ipCity:"",
+  football:null,footballStatus:"szimulált meccs",
+  transport:[],transportStatus:"",transportDelay:false,
+  exchange:null,exchangeStatus:"szimulált árfolyam",
+  lotto5:null,lotto6:null,lottoStatus:"szimulált húzás",
+  timers:[],weatherBusy:false,newsBusy:false,namedayGreeted:{}};
+function currentHeadlines(){
+  var base=(settings.realNews&&realData.news.length)?
+    realData.news.map(headlineText):TV_HEADLINES.slice();
+  if(settings.realTransport&&realData.transport.length){
+    var out=[];
+    base.forEach(function(h,i){
+      out.push(h);
+      if(i%3===2&&realData.transport.length)
+        out.push("🚆 "+headlineText(realData.transport[(i/3|0)%realData.transport.length]));
+    });
+    return out;
+  }
+  return base;
+}
+function realDataStatusText(){
+  var w=settings.realWeather?realData.weatherStatus:"valós időjárás kikapcsolva (szimulált)";
+  var n=settings.realNews?realData.newsStatus:"valós hírek kikapcsolva (kitalált hírek)";
+  return "🌦 "+w+" · 📰 "+n+" · ⚽ "+(settings.realFootball?realData.footballStatus:"szimulált meccs")+
+    " · 💱 "+(settings.realExchange?realData.exchangeStatus:"szimulált árfolyam")+
+    " · 🎱 "+(settings.realLotto?realData.lottoStatus:"szimulált húzás")+
+    (realData.transportStatus?" · 🚆 "+realData.transportStatus:"");
+}
+function updateRealDataStatus(){
+  var el=$("realDataStatus"); if(el) el.textContent=realDataStatusText();
+  updateHUD();
+}
+function fetchWithTimeout(url,ms,asText){
+  var ctrl=(typeof AbortController!=="undefined")?new AbortController():null;
+  var timer=ctrl?setTimeout(function(){ ctrl.abort(); },ms||12000):null;
+  return fetch(url,{cache:"no-store",signal:ctrl?ctrl.signal:undefined})
+    .then(function(r){
+      if(timer) clearTimeout(timer);
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      return asText?r.text():r.json();
+    }).catch(function(e){ if(timer) clearTimeout(timer); throw e; });
+}
+function simulatedWeatherFallback(reason){
+  realData.weather=null;
+  state.weather=weatherForSeason(currentSeason().id);
+  realData.weatherStatus="szimulált időjárás"+(reason?" ("+reason+")":"");
+  updateRealDataStatus();
+}
+function resolveIpLocation(){
+  if(realData.ipCoords) return Promise.resolve(realData.ipCoords);
+  var i=0;
+  function next(){
+    if(i>=IP_GEO_SERVICES.length) return Promise.resolve(null);
+    var svc=IP_GEO_SERVICES[i++];
+    return fetchWithTimeout(svc.url,9000,false).then(function(d){
+      var loc=parseIpGeo(d,svc.name);
+      if(!loc) return next();
+      realData.ipCoords=loc; realData.ipCity=loc.city;
+      return loc;
+    }).catch(next);
+  }
+  return next();
+}
+function refreshRealWeather(manual){
+  if(!settings.realWeather||realData.weatherBusy) return Promise.resolve(false);
+  var city=weatherCityById(settings.weatherCity);
+  if(city.id==="auto"&&!realData.ipCoords){
+    realData.weatherBusy=true;
+    return resolveIpLocation().then(function(loc){
+      realData.weatherBusy=false;
+      if(!loc){
+        /* IP-hiba: Berhida környéke az alap. */
+        settings.weatherCity="berhida"; saveSettings(); applySettings();
+        toast("🌦 IP-helymeghatározás nem sikerült, Berhida környéke az alap.",4.5);
+      }
+      return refreshRealWeather(manual);
+    });
+  }
+  var lat=city.lat,lon=city.lon,name=city.name;
+  if(city.id==="auto"){
+    lat=realData.ipCoords.lat; lon=realData.ipCoords.lon;
+    name=realData.ipCity+" (IP alapján)";
+  }
+  if(city.id==="geo"){
+    if(!realData.geoCoords){
+      realData.weatherStatus="saját helyzethez nyomd meg a 📍 gombot (engedély kell)";
+      simulatedWeatherFallback("helyzet még nincs engedélyezve");
+      return Promise.resolve(false);
+    }
+    lat=realData.geoCoords.lat; lon=realData.geoCoords.lon; name="Saját helyzet";
+  }
+  realData.weatherBusy=true;
+  return fetchWithTimeout(openMeteoUrl(lat,lon),12000,false).then(function(data){
+    realData.weatherBusy=false;
+    var w=parseOpenMeteo(data,name);
+    if(!w) throw new Error("hibás válasz");
+    var first=!realData.weather;
+    realData.weather=w; state.weather=w.kind;
+    realData.weatherStatus="valós: "+name+" "+Math.round(w.temp)+" °C, "+w.label+
+      " (Open-Meteo"+(w.time?", "+w.time.replace("T"," "):"")+")";
+    updateRealDataStatus();
+    if(manual||first) toast("🌦 Valós időjárás: "+name+" "+Math.round(w.temp)+" °C, "+w.label,4.5);
+    if(state.guests.length&&Math.random()<0.7){
+      var g=pick(state.guests);
+      if(g.state==="drinking") say(g,weatherReaction(w),4,2);
+    }
+    return true;
+  }).catch(function(){
+    realData.weatherBusy=false;
+    simulatedWeatherFallback("Open-Meteo nem elérhető");
+    if(manual) toast("🌦 Az időjárás-API nem elérhető, szimulált időjárás megy.",4.5);
+    return false;
+  });
+}
+function useOwnLocation(){
+  if(!navigator.geolocation){
+    toast("📍 Ez a böngésző nem tud helyzetet adni."); return;
+  }
+  toast("📍 Helyzet lekérése – engedélyezd a böngészőben…",4);
+  navigator.geolocation.getCurrentPosition(function(pos){
+    /* Adatvédelem: kb. 1 km-re kerekítve, csak memóriában, nem mentődik. */
+    realData.geoCoords={lat:Math.round(pos.coords.latitude*100)/100,
+                        lon:Math.round(pos.coords.longitude*100)/100};
+    settings.weatherCity="geo"; settings.realWeather=true; saveSettings();
+    applySettings(); refreshRealWeather(true);
+  },function(){
+    toast("📍 Helyzet nem engedélyezve – marad a választott város.");
+    realData.weatherStatus="helyzet nem engedélyezve";
+    updateRealDataStatus();
+  },{timeout:10000,maximumAge:600000});
+}
+function refreshRealNews(manual){
+  if(!settings.realNews||realData.newsBusy) return Promise.resolve(false);
+  realData.newsBusy=true;
+  var jobs=NEWS_FEEDS.map(function(f){
+    return fetchWithTimeout(rss2JsonUrl(f.url),15000,false)
+      .then(function(d){ return parseRss2Json(d,f.source); })
+      .catch(function(){ return []; });
+  });
+  return Promise.all(jobs).then(function(lists){
+    var all=[],seen={},sources=[];
+    lists.forEach(function(list,i){
+      if(list.length) sources.push(NEWS_FEEDS[i].source);
+      list.forEach(function(h){ if(!seen[h.title]){ seen[h.title]=1; all.push(h); } });
+    });
+    if(all.length){
+      /* Forrásonként keverve, hogy ne egy lap uralja a hírcsíkot. */
+      realData.news=all.slice(0,24);
+      realData.newsStatus="valós hírek: "+sources.join(", ")+" ("+realData.news.length+" cím)";
+      realData.newsBusy=false; updateRealDataStatus();
+      if(manual) toast("📰 Valós hírek betöltve: "+sources.join(", "),4.5);
+      return true;
+    }
+    /* Tartalék: közvetlen RSS (ahol a CORS engedi), Google Hírek + Telex. */
+    return Promise.all([
+      fetchWithTimeout("https://news.google.com/rss?hl=hu&gl=HU&ceid=HU:hu",12000,true)
+        .then(function(t){ return parseRssXml(t,"Google Hírek"); }).catch(function(){ return []; }),
+      fetchWithTimeout("https://telex.hu/rss",12000,true)
+        .then(function(t){ return parseRssXml(t,"Telex"); }).catch(function(){ return []; })
+    ]).then(function(lists2){
+      var all2=[],seen2={};
+      lists2.forEach(function(list){ list.forEach(function(h){
+        if(!seen2[h.title]){ seen2[h.title]=1; all2.push(h); } }); });
+      realData.newsBusy=false;
+      if(all2.length){
+        realData.news=all2.slice(0,24);
+        realData.newsStatus="valós hírek közvetlen RSS-ből ("+realData.news.length+" cím)";
+        updateRealDataStatus(); return true;
+      }
+      realData.news=[];
+      realData.newsStatus="kitalált hírek (RSS nem elérhető)";
+      updateRealDataStatus();
+      if(manual) toast("📰 A hírforrások nem elérhetők, kitalált hírek mennek.",4.5);
+      return false;
+    });
+  });
+}
+
+function refreshRealFootball(manual){
+  if(!settings.realFootball) return Promise.resolve(false);
+  return fetchWithTimeout(
+    "https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard",15000,false)
+  .then(function(data){
+    var match=parseEspnScoreboard(data);
+    if(!match) throw new Error("nincs meccs");
+    var prev=realData.football;
+    realData.football=match;
+    realData.footballStatus=(match.state==="in"?"élő: ":"")+
+      match.home+" "+match.homeScore+"–"+match.awayScore+" "+match.away+" (ESPN)";
+    updateRealDataStatus();
+    if(prev&&prev.id===match.id&&
+       (match.homeScore+match.awayScore)>(prev.homeScore+prev.awayScore)){
+      toast("⚽ GÓÓÓL! "+match.home+" "+match.homeScore+"–"+match.awayScore+" "+match.away,5);
+      SFX.cheer();
+      state.guests.forEach(function(g){
+        g.mood=clamp(g.mood+10,0,100);
+        if(Math.random()<0.6) say(g,"GÓÓÓL! 🎉",3.4,3);
+      });
+      focusEvent(1010,210);
+    }
+    return true;
+  }).catch(function(){
+    realData.football=null;
+    realData.footballStatus="szimulált meccs (ESPN nem elérhető)";
+    updateRealDataStatus();
+    return false;
+  });
+}
+function refreshTransport(manual){
+  if(!settings.realTransport) return Promise.resolve(false);
+  var q=encodeURIComponent("MÁV késés vonat közlekedés");
+  var feed="https://news.google.com/rss/search?q="+q+"&hl=hu&gl=HU&ceid=HU:hu";
+  return fetchWithTimeout(rss2JsonUrl(feed),15000,false)
+  .then(function(d){
+    var items=parseRss2Json(d,"Közlekedés");
+    if(!items.length) throw new Error("üres");
+    realData.transport=items.slice(0,8);
+    var delay=items.filter(function(h){return isTransportDelay(h.title);})[0];
+    realData.transportStatus=delay?"késés/fennakadás a hírekben":"közlekedési hírek (Google Hírek)";
+    updateRealDataStatus();
+    if(delay&&!realData.transportDelay){
+      realData.transportDelay=true;
+      /* A bejáró vendég késve érkezik és morog. */
+      var g=spawnGuest();
+      if(g) setTimeout(function(){
+        if(state.guests.indexOf(g)>=0)
+          say(g,"A vonat megint késett, alig értem ide! 🚆😖",4.5,2);
+      },2500);
+      toast("🚆 Közlekedési hír: "+delay.title,5);
+    }
+    if(!delay) realData.transportDelay=false;
+    return true;
+  }).catch(function(){
+    realData.transport=[]; realData.transportStatus="közlekedési hírek nem elérhetők";
+    updateRealDataStatus(); return false;
+  });
+}
+function refreshExchange(manual){
+  if(!settings.realExchange) return Promise.resolve(false);
+  return fetchWithTimeout(
+    "https://api.frankfurter.app/latest?from=EUR&to=HUF,USD",12000,false)
+  .then(function(d){
+    var ex=parseFrankfurter(d);
+    if(!ex) throw new Error("hibás");
+    realData.exchange=ex;
+    try{ localStorage.setItem("giraffePub.exchange.v1",JSON.stringify(ex)); }catch(e){}
+    realData.exchangeStatus="EUR "+Math.round(ex.eurHuf)+" Ft (frankfurter.app"+(ex.date?", "+ex.date:"")+")";
+    updateRealDataStatus();
+    if(state.guests.length&&Math.random()<0.6){
+      var g=pick(state.guests);
+      if(g.state==="drinking")
+        say(g,ex.eurHuf>=400?"Az euró már "+Math.round(ex.eurHuf)+" forint! 😱":
+          "Az euró "+Math.round(ex.eurHuf)+" forint, a fröccs még belefér.",4,1);
+    }
+    return true;
+  }).catch(function(){
+    var last=null;
+    try{ last=JSON.parse(localStorage.getItem("giraffePub.exchange.v1")||"null"); }catch(e){}
+    if(last&&last.eurHuf){
+      realData.exchange=last;
+      realData.exchangeStatus="utolsó ismert árfolyam ("+(last.date||"")+")";
+    }else{
+      realData.exchange={eurHuf:392,usdHuf:362,date:"",real:false,source:"szimulált"};
+      realData.exchangeStatus="szimulált árfolyam";
+    }
+    updateRealDataStatus(); return false;
+  });
+}
+function refreshLotto(manual){
+  if(!settings.realLotto) return Promise.resolve(false);
+  function query(q){
+    var feed="https://news.google.com/rss/search?q="+encodeURIComponent(q)+
+      "&hl=hu&gl=HU&ceid=HU:hu";
+    return fetchWithTimeout(rss2JsonUrl(feed),15000,false)
+      .then(function(d){ return (d&&d.items)||[]; }).catch(function(){ return []; });
+  }
+  return Promise.all([query("ötöslottó nyerőszámok"),query("hatoslottó nyerőszámok")])
+  .then(function(res){
+    var l5=parseLottoTitles(res[0],5,90);
+    var l6=parseLottoTitles(res[1],6,45);
+    var now=new Date(), seed=now.getFullYear()*100+Math.ceil(now.getDate()/7)+now.getMonth()*7;
+    realData.lotto5=l5||simulatedLotto(seed,5,90);
+    realData.lotto6=l6||simulatedLotto(seed+999,6,45);
+    realData.lottoStatus=(l5||l6)?
+      "valós számok (Google Hírek"+(l5&&l5.week?", "+l5.week+". hét":"")+")":
+      "szimulált húzás (forrás nem elérhető)";
+    updateRealDataStatus();
+    if(state.guests.length){
+      var g=pick(state.guests);
+      if(g.state==="drinking")
+        say(g,"A lottón megint majdnem nyertem! Egy szám hiányzott! 🎱",4.5,2);
+    }
+    return !!(l5||l6);
+  });
+}
+function checkNamedayGuests(){
+  if(!settings.nameday||!state.guests.length) return;
+  var now=new Date();
+  var names=namedayFor(now.getMonth()+1,now.getDate()).split(",")
+    .map(function(x){return x.trim();}).filter(Boolean);
+  if(!names.length) return;
+  state.guests.forEach(function(g){
+    var first=String(g.name||"").split(" ")[0];
+    if(names.indexOf(first)>=0&&!realData.namedayGreeted[g.id]){
+      realData.namedayGreeted[g.id]=1;
+      g.mood=clamp(g.mood+12,0,100);
+      say(g,"Ma van a névnapom! 🎂",4.5,3);
+      state.guests.forEach(function(o){
+        if(o!==g&&Math.random()<0.6) say(o,"Boldog névnapot, "+first+"! 🎉",3.6,2);
+      });
+      toast("🎂 Névnap: "+g.name+" – boldog névnapot!",5);
+      SFX.cheer();
+    }
+  });
+}
+function scheduleRealData(){
+  realData.timers.forEach(clearInterval); realData.timers=[];
+  function every(fn,ms){ realData.timers.push(setInterval(fn,ms)); }
+  if(settings.realWeather){
+    refreshRealWeather(false);
+    every(function(){ refreshRealWeather(false); },REAL_DATA_REFRESH_MS);
+  }else simulatedWeatherFallback("");
+  if(settings.realNews){
+    refreshRealNews(false);
+    every(function(){ refreshRealNews(false); },REAL_DATA_REFRESH_MS);
+  }else{ realData.news=[]; realData.newsStatus="kitalált hírek"; }
+  if(settings.realFootball){
+    refreshRealFootball(false);
+    every(function(){ refreshRealFootball(false); },3*60*1000);
+  }else{ realData.football=null; realData.footballStatus="szimulált meccs"; }
+  if(settings.realTransport){
+    refreshTransport(false);
+    every(function(){ refreshTransport(false); },REAL_DATA_REFRESH_MS);
+  }else{ realData.transport=[]; realData.transportStatus=""; }
+  if(settings.realExchange){
+    refreshExchange(false);
+    every(function(){ refreshExchange(false); },6*60*60*1000);
+  }else{
+    realData.exchange={eurHuf:392,usdHuf:362,date:"",real:false,source:"szimulált"};
+    realData.exchangeStatus="szimulált árfolyam";
+  }
+  if(settings.realLotto){
+    refreshLotto(false);
+    every(function(){ refreshLotto(false); },6*60*60*1000);
+  }else{
+    var now=new Date(), seed=now.getFullYear()*100+now.getMonth()*7;
+    realData.lotto5=simulatedLotto(seed,5,90);
+    realData.lotto6=simulatedLotto(seed+999,6,45);
+    realData.lottoStatus="szimulált húzás";
+  }
+  checkNamedayGuests();
+  every(checkNamedayGuests,60000);
+  updateRealDataStatus();
+}
+if(typeof window!=="undefined") window.GiraffePubRealData={
+  refreshWeather:refreshRealWeather,refreshNews:refreshRealNews,
+  schedule:scheduleRealData,currentHeadlines:currentHeadlines,
+  data:realData,cities:WEATHER_CITIES,feeds:NEWS_FEEDS,
+  refreshFootball:refreshRealFootball,refreshTransport:refreshTransport,
+  refreshExchange:refreshExchange,refreshLotto:refreshLotto};
+
 function focusEvent(x,y){ state.eventFocus={x:x,y:y}; state.eventFocusUntil=performance.now()+6000; }
 function startFootball(){
   settings.tvOn=true; setTvProgram("foci",false);
@@ -2853,6 +3498,19 @@ function resize(){
 window.addEventListener("resize",resize);
 function skyColors(){
   var h=state.minutes/60, season=currentSeason();
+  if(settings.realWeather&&realData.weather){
+    var rw=realData.weather;
+    /* Napkelte/napnyugta valós helyszín szerint, valós időben. */
+    var nowMin=new Date().getHours()*60+new Date().getMinutes();
+    function hm(iso){ var m=String(iso||"").match(/T(\d{2}):(\d{2})/);
+      return m?(+m[1])*60+(+m[2]):null; }
+    var sr=hm(rw.sunrise), ss=hm(rw.sunset);
+    if(sr!=null&&Math.abs(nowMin-sr)<=45) return ["#e8a06a","#f7d9a8"];
+    if(ss!=null&&Math.abs(nowMin-ss)<=45) return ["#e88a4a","#7a4a7a"];
+    if(!rw.isDay) return ["#101a3a","#2a3a6b"];
+    if(rw.cloud>=85) return ["#8fa3b5","#c3ccd4"];
+    if(rw.cloud>=55) return ["#a8c4dc","#e2ecf4"];
+  }
   var sunset=season.id==="nyar"?21:(season.season==="tél"?16.5:19);
   if(h<12) return ["#a8d4f0","#e8f4ff"];
   if(h<sunset-1.5) return ["#8ec9ee","#fdf3d8"];
@@ -3313,9 +3971,11 @@ function drawPub(t){
   ctx.fillStyle="#3a2412"; rr(1030,80,190,190,8); ctx.fill();
   var sg=ctx.createLinearGradient(0,90,0,260); sg.addColorStop(0,sky[0]); sg.addColorStop(1,sky[1]);
   ctx.fillStyle=sg; rr(1042,92,166,166,5); ctx.fill();
-  if(state.minutes>=20*60){ ctx.fillStyle="#fff8d8"; ctx.beginPath(); ctx.arc(1170,125,17,0,7); ctx.fill();
+  var nightSky=(settings.realWeather&&realData.weather)?!realData.weather.isDay:(state.minutes>=20*60);
+  if(nightSky){ ctx.fillStyle="#fff8d8"; ctx.beginPath(); ctx.arc(1170,125,17,0,7); ctx.fill();
     ctx.fillStyle=sky[0]; ctx.beginPath(); ctx.arc(1180,118,15,0,7); ctx.fill(); }
-  else { ctx.fillStyle="#ffe98a"; ctx.beginPath(); ctx.arc(1085,130,22,0,7); ctx.fill(); }
+  else if(!(settings.realWeather&&realData.weather&&realData.weather.cloud>=85)){
+    ctx.fillStyle="#ffe98a"; ctx.beginPath(); ctx.arc(1085,130,22,0,7); ctx.fill(); }
   if(dl>=1){ /* kinti táj: dombok, házak, utcai lámpa */
     ctx.save(); rr(1042,92,166,166,5); ctx.clip();
     ctx.fillStyle=evening?"rgba(24,30,52,.85)":"rgba(90,130,90,.75)";
@@ -3340,7 +4000,8 @@ function drawPub(t){
       for(var di=0;di<drops;di++){
         var dxp=1046+detRand(di*41+10)*158;
         var dyp=92+((detRand(di*43+11)*220 + t*(wth==="zivatar"?0.55:0.38))%178);
-        ctx.moveTo(dxp,dyp); ctx.lineTo(dxp-3,dyp+13);
+        var slant=(settings.realWeather&&realData.weather)?clamp(realData.weather.wind/4,0,10):3;
+        ctx.moveTo(dxp,dyp); ctx.lineTo(dxp-slant,dyp+13);
       }
       ctx.stroke();
       if(wth==="zivatar"&&dl>=2&&Math.sin(t*0.0011)>0.985){
@@ -3368,6 +4029,13 @@ function drawPub(t){
   }
   ctx.strokeStyle="#3a2412"; ctx.lineWidth=7;
   ctx.beginPath(); ctx.moveTo(1125,92); ctx.lineTo(1125,258); ctx.moveTo(1042,175); ctx.lineTo(1208,175); ctx.stroke();
+  if(settings.realWeather&&realData.weather&&dl>=1){
+    /* valós hőmérséklet jelzése az ablak sarkában */
+    var rwt=realData.weather;
+    ctx.fillStyle="rgba(20,14,8,.72)"; rr(1048,226,86,26,7); ctx.fill();
+    ctx.fillStyle="#ffe9c4"; ctx.font="bold 15px system-ui"; ctx.textAlign="center";
+    ctx.fillText(rwt.icon+" "+Math.round(rwt.temp)+" °C",1091,244);
+  }
   if(dl>=1){ /* függönyök + karnis */
     ctx.strokeStyle="#221407"; ctx.lineWidth=5;
     ctx.beginPath(); ctx.moveTo(1018,72); ctx.lineTo(1232,72); ctx.stroke();
@@ -3448,6 +4116,18 @@ function drawPub(t){
       ctx.strokeStyle="#b03030"; ctx.lineWidth=2.2;
       ctx.beginPath(); ctx.arc(73+(state.day%5)*11,181+Math.floor(state.day/5)%5*11,7,0,7); ctx.stroke();
     }
+    if(settings.nameday){
+      var ndNow=new Date();
+      var nd=namedayFor(ndNow.getMonth()+1,ndNow.getDate());
+      var hol=holidayFor(ndNow.getFullYear(),ndNow.getMonth()+1,ndNow.getDate());
+      ctx.fillStyle=hol?"#b03030":"#5a4632";
+      ctx.font="bold 11.5px system-ui"; ctx.textAlign="center";
+      var ndText=hol?("🎉 "+hol):(nd?("🎂 "+nd):"");
+      if(ndText){
+        var ndLines=wrapText(ndText,86).slice(0,2);
+        ndLines.forEach(function(line,li){ ctx.fillText(line,95,252+li*14); });
+      }
+    }
     /* magyar zászló */
     ctx.strokeStyle="#221407"; ctx.lineWidth=4;
     ctx.beginPath(); ctx.moveTo(188,196); ctx.lineTo(188,268); ctx.stroke();
@@ -3471,6 +4151,33 @@ function drawPub(t){
         ctx.fillText(["🦒","🍺","🎻"][ph],159+ph*36,322);
       }
     }
+  }
+  if(dl>=1&&(settings.realExchange||settings.realLotto)){
+    /* krétás falitábla: árfolyam + lottószámok */
+    ctx.fillStyle="#5a3d22"; rr(254,236,196,104,6); ctx.fill();
+    ctx.fillStyle="#24382e"; rr(260,242,184,92,4); ctx.fill();
+    ctx.strokeStyle="rgba(255,255,255,.25)"; ctx.lineWidth=1.4;
+    rr(264,246,176,84,3); ctx.stroke();
+    ctx.fillStyle="#f5f2e4"; ctx.textAlign="left";
+    var by=262;
+    if(settings.realExchange&&realData.exchange){
+      var ex=realData.exchange;
+      ctx.font="bold 13px system-ui";
+      ctx.fillText("💱 ÁRFOLYAM"+(ex.real?"":" (szimulált)"),270,by); by+=19;
+      ctx.font="13.5px system-ui";
+      ctx.fillText("EUR  "+Math.round(ex.eurHuf)+" Ft",270,by);
+      if(ex.usdHuf) ctx.fillText("USD  "+Math.round(ex.usdHuf)+" Ft",356,by);
+      by+=20;
+    }
+    if(settings.realLotto&&(realData.lotto5||realData.lotto6)){
+      ctx.font="bold 13px system-ui";
+      ctx.fillText("🎱 LOTTÓ"+((realData.lotto5&&realData.lotto5.real)?" (valós)":" (szimulált)"),270,by); by+=19;
+      ctx.font="13px system-ui";
+      if(realData.lotto5) ctx.fillText("Ötös: "+realData.lotto5.numbers.join(" "),270,by);
+      by+=18;
+      if(realData.lotto6) ctx.fillText("Hatos: "+realData.lotto6.numbers.join(" "),270,by);
+    }
+    ctx.textAlign="center";
   }
   /* Polc üvegekkel */
   if(dl>=1){ /* tükrös hátlap */
@@ -3538,17 +4245,37 @@ function drawPub(t){
     ctx.fillStyle="#ffffff"; ctx.beginPath(); ctx.arc(px,py,5,0,7); ctx.fill();
     ctx.fillStyle="rgba(0,0,0,.65)"; ctx.fillRect(913,86,194,26);
     ctx.fillStyle="#ffffff"; ctx.font="bold 17px system-ui"; ctx.textAlign="center";
-    ctx.fillText("⚽ "+state.tvScore[0]+" – "+state.tvScore[1]+"   "+Math.floor(state.tvMinute)+"'",1010,105);
+    if(settings.realFootball&&realData.football){
+      var fm=realData.football;
+      ctx.font="bold 13px system-ui";
+      drawFittedText("⚽ "+fm.home+" "+fm.homeScore+" – "+fm.awayScore+" "+fm.away,
+        1010,104,186,13,9,"bold","#ffffff",t);
+      ctx.fillStyle="rgba(0,0,0,.55)"; ctx.fillRect(913,176,194,22);
+      ctx.fillStyle=fm.state==="in"?"#ff8a80":"#ffffff";
+      ctx.font="bold 11.5px system-ui";
+      ctx.fillText((fm.state==="in"?"🔴 ÉLŐ "+(fm.clock||""):
+        fm.state==="post"?"Végeredmény":"Következő meccs")+" · ESPN (valós)",1010,191);
+    }else{
+      ctx.fillText("⚽ "+state.tvScore[0]+" – "+state.tvScore[1]+"   "+Math.floor(state.tvMinute)+"'",1010,105);
+      ctx.fillStyle="rgba(0,0,0,.45)"; ctx.fillRect(913,182,194,16);
+      ctx.fillStyle="#ffffff"; ctx.font="10.5px system-ui";
+      ctx.fillText("szimulált meccs",1010,194);
+    }
   }else if(state.tvProgram==="hirado"){
     ctx.fillStyle="#17365d"; ctx.fillRect(913,86,194,112);
     ctx.fillStyle="#2e5a8a"; ctx.beginPath(); ctx.arc(1010,128,86,0,7); ctx.fill();
     ctx.fillStyle="#f0c297"; ctx.beginPath(); ctx.arc(972,128,17,0,7); ctx.fill(); /* bemondó */
     ctx.fillStyle="#263238"; rr(952,144,40,40,8); ctx.fill();
     ctx.fillStyle="#ffffff"; ctx.font="bold 16px system-ui"; ctx.textAlign="center";
-    ctx.fillText("📰 HÍRADÓ",1048,112);
+    ctx.fillText("📰 HÍRADÓ",1048,106);
+    var headlines=currentHeadlines();
+    var hl=headlines[state.tvHeadline%headlines.length];
+    /* cím a bemondó mögött/mellett, tördelve, olvashatóan */
+    ctx.font="bold 11px system-ui"; ctx.fillStyle="rgba(255,255,255,.95)";
+    var hlLines=wrapText(hl,96).slice(0,4);
+    hlLines.forEach(function(line,li){ ctx.fillText(line,1052,124+li*14); });
     ctx.fillStyle="#c62828"; ctx.fillRect(913,168,194,30);
     ctx.fillStyle="#ffffff"; ctx.font="bold 12.5px system-ui";
-    var hl=TV_HEADLINES[state.tvHeadline%TV_HEADLINES.length];
     var scroll=1107-((t*0.045)%(hl.length*8+320));
     ctx.textAlign="left"; ctx.fillText(hl,scroll,188); ctx.textAlign="center";
   }else if(state.tvProgram==="idojaras"){
@@ -3560,8 +4287,16 @@ function drawPub(t){
       ctx.beginPath(); ctx.arc(cxx,118+i*16,15,0,7); ctx.arc(cxx+16,122+i*16,12,0,7); ctx.fill(); });
     ctx.fillStyle="#17365d"; ctx.font="bold 16px system-ui"; ctx.textAlign="center";
     ctx.fillText("🌦 IDŐJÁRÁS",1010,108);
-    ctx.font="bold 19px system-ui"; ctx.fillText((18+Math.round(Math.sin(t*0.0002)*5))+" °C",1010,166);
-    ctx.font="12.5px system-ui"; ctx.fillText("Holnap: napsütés, fröccs-idő",1010,186);
+    if(settings.realWeather&&realData.weather){
+      var tw=realData.weather;
+      ctx.font="bold 19px system-ui"; ctx.fillText(tw.icon+" "+Math.round(tw.temp)+" °C",1010,160);
+      ctx.font="12.5px system-ui";
+      ctx.fillText(tw.city+": "+tw.label+", szél "+Math.round(tw.wind)+" km/h",1010,180);
+      ctx.font="10.5px system-ui"; ctx.fillText("forrás: Open-Meteo",1010,194);
+    }else{
+      ctx.font="bold 19px system-ui"; ctx.fillText((18+Math.round(Math.sin(t*0.0002)*5))+" °C",1010,166);
+      ctx.font="12.5px system-ui"; ctx.fillText("Holnap: napsütés, fröccs-idő",1010,186);
+    }
   }else if(state.tvProgram==="reklam"){
     var ad=TV_ADS[Math.floor(t/4200)%TV_ADS.length];
     var ag=ctx.createLinearGradient(913,86,1107,198);
@@ -4252,7 +4987,10 @@ function toast(msg,secs){
 function updateHUD(){
   $("hudClock").textContent="🕐 "+fmtClock(state.minutes)+" · "+
     fmtSimDateShort(state.simDate)+" · "+state.day+". nap";
-  $("hudPhase").textContent=phaseOf(state.minutes)+" · "+currentSeason().label;
+  $("hudPhase").textContent=phaseOf(state.minutes)+" · "+currentSeason().label+
+    ((settings.realWeather&&realData.weather)?
+      " · "+realData.weather.icon+" "+Math.round(realData.weather.temp)+" °C · "+
+      realData.weather.city.replace(" (IP alapján)",""):"");
   $("hudMoney").textContent="💰 "+fmtMoney(state.money)+" (ma: "+fmtMoney(state.todayMoney)+")";
   $("hudMood").textContent=Math.round(state.mood);
   $("moodBar").style.width=clamp(state.mood,0,100)+"%";
@@ -4371,6 +5109,15 @@ function applySettings(){
   $("setProjectorCaption").checked=settings.projectorCaption;
   $("setAutoCamera").checked=settings.autoCamera!==false;
   $("setTvOn").checked=settings.tvOn!==false;
+  $("setRealWeather").checked=settings.realWeather!==false;
+  $("setWeatherCity").value=weatherCityById(settings.weatherCity).id;
+  $("setRealNews").checked=settings.realNews!==false;
+  $("setRealFootball").checked=settings.realFootball!==false;
+  $("setRealTransport").checked=settings.realTransport!==false;
+  $("setRealExchange").checked=settings.realExchange!==false;
+  $("setRealLotto").checked=settings.realLotto!==false;
+  $("setNameday").checked=settings.nameday!==false;
+  var rds=$("realDataStatus"); if(rds) rds.textContent=realDataStatusText();
   $("setScreensaverAuto").checked=!!settings.screensaverAuto;
   $("setScreensaverIdle").value=String(settings.screensaverIdle||5);
   var qt=$("quickTv"); if(qt) qt.textContent="📺 TV: "+(settings.tvOn?"be":"ki");
@@ -4402,6 +5149,26 @@ function bindSettings(){
     if(!settings.autoCamera){ cam.tx=0; cam.ty=0; cam.tzoom=1; }
     toast(settings.autoCamera?"🎥 Automatikus kamera be":"🎥 Automatikus kamera ki"); });
   $("setTvOn").addEventListener("change",function(e){ if(e.target.checked!==settings.tvOn) toggleTv(); });
+  $("setRealWeather").addEventListener("change",function(e){
+    settings.realWeather=e.target.checked; saveSettings(); scheduleRealData();
+    toast(settings.realWeather?"🌦 Valós időjárás be (Open-Meteo)":"🌦 Valós időjárás ki – szimulált időjárás"); });
+  $("setWeatherCity").addEventListener("change",function(e){
+    settings.weatherCity=e.target.value; saveSettings();
+    if(settings.weatherCity==="geo"&&!realData.geoCoords) useOwnLocation();
+    else refreshRealWeather(true); });
+  $("btnGeoWeather").addEventListener("click",function(){ useOwnLocation(); });
+  $("setRealNews").addEventListener("change",function(e){
+    settings.realNews=e.target.checked; saveSettings(); scheduleRealData();
+    toast(settings.realNews?"📰 Valós hírek be a TV-ben":"📰 Valós hírek ki – kitalált hírek"); });
+  [["setRealFootball","realFootball","⚽ Valós focieredmények"],
+   ["setRealTransport","realTransport","🚆 Közlekedési hírek"],
+   ["setRealExchange","realExchange","💱 Árfolyam a falitáblán"],
+   ["setRealLotto","realLotto","🎱 Lottószámok a falitáblán"],
+   ["setNameday","nameday","🎂 Névnap a falinaptáron"]].forEach(function(cfg){
+    $(cfg[0]).addEventListener("change",function(e){
+      settings[cfg[1]]=e.target.checked; saveSettings(); scheduleRealData();
+      toast(cfg[2]+(e.target.checked?" be":" ki – szimulált tartalék")); });
+  });
   $("btnScreensaver").addEventListener("click",function(){ closePanels(); startScreensaver(); });
   $("setScreensaverAuto").addEventListener("change",function(e){ settings.screensaverAuto=e.target.checked;
     saveSettings(); noteUserActivity();
@@ -4840,6 +5607,7 @@ for(var gi=0;gi<7;gi++){
   if(g0){ g0.x=g0.tx; g0.y=g0.ty; g0.state="ordering"; g0.timer=rand(0.3,3); }
 }
 updateHUD(); updateRadioUI();
+scheduleRealData();
 toast("🍺 Üdv a GIRAFFE PUB-ban! OK/Enter: gyorsmenü · ←/→: rádió · M: beállítások",5);
 if(window.AndroidUpdate||settings.checkOnStart) checkUpdate(false);
 window.addEventListener("beforeunload",function(){ saveState(); saveSettings(); });
@@ -4884,6 +5652,7 @@ requestAnimationFrame(loop);
  modeBtn.id="btnMode";
  /* Időjárás gomb nincs: az időjárás magától változik 3-6 percenként. */
  setInterval(function(){ if(state.paused) return;
+   if(settings.realWeather&&realData.weather) return; /* valós időjárás él */
    weather=weatherForSeason(currentSeason().id); state.weather=weather;
    toast("🌦 Időjárás: "+weather,4); },180000+Math.random()*180000);
  /* Abszurd események automatikusan, módonkénti gyakorisággal,

@@ -1,5 +1,6 @@
-# Tesztelés – GIRAFFE PUB SIMULATOR 1.0.8
+# Tesztelés – GIRAFFE PUB SIMULATOR 1.0.9
 
+- Valós adat teszt (tests/real-data-test.js, 1.0.9): WMO időjárási kód leképezése a kocsma időjárás-fajtáira, Open-Meteo válasz parse és hibás válasz eldobása, rss2json és közvetlen RSS cím-parse deduplikálással és forrásmegjelöléssel, tartalék (szimulált időjárás / kitalált hírek), beállítások alapból be és kikapcsolhatók, geolocation csak gombnyomásra, koordináta nem mentődik. REAL_DATA_OK.
 ## Elvégzett
 - Különleges esemény + képernyővédő teszt (tests/special-events-screensaver-test.js, 1.0.8): módonkénti ritka gyakoriságok, súlyozott eseményválasztás aktív esemény kizárásával, trágár mód némítása rendőr/ellenőr jelenlétében, képernyővédő tétlenséglogika (alapból ki), bekötés (események, dekoráció, gyertyafény, képernyővédő CSS/óra/kilépés, beállítások). SPECIAL_EVENTS_SCREENSAVER_OK.
 - Számkijelzés-teszt (tests/now-playing-fit-test.js, 1.0.7): 120+ karakteres előadó–cím és hosszú állomásnév illesztése a zenegép 96 egység széles kijelzőjére (betűzsugorítás, marquee-tartomány, ellipszis reduced-motion esetén), projektor betűméret-lépcsők, rádiósáv/projektor CSS szélességkorlátok és keskeny nézet szabály. NOW_PLAYING_FIT_OK.

@@ -1,1 +1,9 @@
-{"version": "1.0.8", "versionCode": 9, "changelog": "Különleges események: rendőr/ellenőr érkezése (trágár beszéd elnémul, verekedés abbamarad), falunap bográccsal és tombolával, lagzi menyasszonytánccal és tortával, áramkimaradás gyertyafénnyel; képernyővédő mód diszkrét órával, opcionális automatikus bekapcsolással tétlenség után.", "apkUrl": "https://github.com/zsirafmix/giraffe-pub-simulator/releases/download/v1.0.8/GIRAFFE-PUB-SIMULATOR-v1.0.8.apk", "apkSize": 4462634, "sha256": "1c7fde357208acb0a9b9974f0996da2980e00ac085a1ffbf5a2bbf7416fc4b06"}
+{
+  "app": "GIRAFFE PUB SIMULATOR",
+  "version": "1.0.9",
+  "versionCode": 10,
+  "apkUrl": "https://github.com/zsirafmix/giraffe-pub-simulator/releases/download/v1.0.9/GIRAFFE-PUB-SIMULATOR-v1.0.9.apk",
+  "apkSize": 4477118,
+  "apkSha256": "170dc7a3e7f3aaedfade0ce57cd5b9235c9b1644196a31396de8918b1f795154",
+  "notes": "v1.0.9: valós időjárás IP-helyszínnel és napkelte/nyugta, valós hírek, élő foci, névnap/ünnep, árfolyam és lottó a falitáblán, közlekedési hírek. Minden valós adat kapcsolható, szimulált tartalékkal."
+}

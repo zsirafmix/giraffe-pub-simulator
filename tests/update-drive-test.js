@@ -16,7 +16,7 @@ const start = html.indexOf('var FALLBACK_VERSION_URL');
 const end = html.indexOf('window.onNativeUpdateResult');
 ok(start >= 0 && end > start, 'frissítési JS blokk nem található');
 let settings = { driveVersionFileId: '', versionUrl: '' };
-const APP_VERSION = '1.0.8', APP_VERSION_CODE = 9;
+const APP_VERSION = '1.0.9', APP_VERSION_CODE = 10;
 const api = eval(html.slice(start, end) +
   '\n;({compareVersions, isNewerVersion, parseVersionInfo, updateSource, driveDirectUrl})');
 const { compareVersions, isNewerVersion, parseVersionInfo, updateSource, driveDirectUrl } = api;
@@ -25,11 +25,11 @@ const { compareVersions, isNewerVersion, parseVersionInfo, updateSource, driveDi
 ok(compareVersions('1.0.10', '1.0.9') > 0, '1.0.10 > 1.0.9');
 ok(compareVersions('1.0.3', '1.0.3') === 0, 'azonos verzió');
 ok(compareVersions('v1.1', '1.0.9') > 0, 'v előtag');
-ok(isNewerVersion({ version: '1.0.9', versionCode: 10 }), 'versionCode újabb');
+ok(isNewerVersion({ version: '1.0.10', versionCode: 11 }), 'versionCode újabb');
 ok(!isNewerVersion({ version: '9.9.9', versionCode: 4 }), 'versionCode dönt, nem a szöveg');
 ok(!isNewerVersion({ version: '1.0.2', versionCode: 3 }), 'régebbi nem új');
-ok(isNewerVersion({ version: '1.0.9' }), 'versionCode nélkül szöveg dönt');
-ok(!isNewerVersion({ version: '1.0.8' }), 'azonos szöveg nem új');
+ok(isNewerVersion({ version: '1.0.10' }), 'versionCode nélkül szöveg dönt');
+ok(!isNewerVersion({ version: '1.0.9' }), 'azonos szöveg nem új');
 ok(!isNewerVersion(null) && !isNewerVersion({}), 'üres adat nem új');
 
 // 2) JSON feldolgozás
@@ -72,7 +72,7 @@ ok(kt.includes('DRIVE_VERSION_JSON_FILE_ID'), 'Drive azonosító konstans');
 ok(kt.includes('1ONJNTQgKG3RJj8WUikLGgbloUXThSPOG'), 'Drive mappa azonosító dokumentálva');
 ok(html.includes('window.AndroidUpdate.check(!!manual'), 'JS natív híd hívás');
 ok(html.includes('id="setDriveVersionId"'), 'Drive azonosító beállítás mező');
-ok(html.includes('APP_VERSION = "1.0.8"') && html.includes('APP_VERSION_CODE = 9'), 'verzió 1.0.8 / code 9');
+ok(html.includes('APP_VERSION = "1.0.9"') && html.includes('APP_VERSION_CODE = 10'), 'verzió 1.0.9 / code 10');
 ok(html.includes('if(window.AndroidUpdate||settings.checkOnStart) checkUpdate(false);'),
   'induláskori ellenőrzés');
 

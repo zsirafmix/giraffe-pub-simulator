@@ -8,6 +8,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.GeolocationPermissions
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -42,6 +43,9 @@ class MainActivity : Activity() {
     private var updateInstallLaunched = false
     private var updateAwaitingPermission = false
     private var downloadedApk: File? = null
+    // Geolocation engedélykérés állapota (valós időjárás, csak kérésre)
+    private var geoOrigin: String? = null
+    private var geoCallback: GeolocationPermissions.Callback? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,10 +62,25 @@ class MainActivity : Activity() {
             mediaPlaybackRequiresUserGesture = false
             allowFileAccess = true
             cacheMode = WebSettings.LOAD_DEFAULT
+            setGeolocationEnabled(true)
             useWideViewPort = true
             loadWithOverviewMode = true
         }
-        web.webChromeClient = WebChromeClient()
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onGeolocationPermissionsShowPrompt(
+                origin: String?, callback: GeolocationPermissions.Callback?
+            ) {
+                // Csak a felhasználó kifejezett kérésére (JS geolocation hívás).
+                if (checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    callback?.invoke(origin, true, false)
+                } else {
+                    geoOrigin = origin; geoCallback = callback
+                    requestPermissions(
+                        arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION), 4711)
+                }
+            }
+        }
         web.webViewClient = WebViewClient()
         web.addJavascriptInterface(RadioBridge(), "AndroidRadio")
         web.addJavascriptInterface(UpdateBridge(), "AndroidUpdate")
@@ -79,6 +98,18 @@ class MainActivity : Activity() {
                 or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                 or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
             )
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 4711) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+            geoCallback?.invoke(geoOrigin, granted, false)
+            geoOrigin = null; geoCallback = null
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
