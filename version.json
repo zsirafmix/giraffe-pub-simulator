@@ -1,9 +1,9 @@
 {
   "app": "GIRAFFE PUB SIMULATOR",
-  "version": "1.0.9",
-  "versionCode": 10,
-  "apkUrl": "https://github.com/zsirafmix/giraffe-pub-simulator/releases/download/v1.0.9/GIRAFFE-PUB-SIMULATOR-v1.0.9.apk",
-  "apkSize": 4477118,
-  "apkSha256": "170dc7a3e7f3aaedfade0ce57cd5b9235c9b1644196a31396de8918b1f795154",
-  "notes": "v1.0.9: valós időjárás IP-helyszínnel és napkelte/nyugta, valós hírek, élő foci, névnap/ünnep, árfolyam és lottó a falitáblán, közlekedési hírek. Minden valós adat kapcsolható, szimulált tartalékkal."
+  "version": "1.1.0",
+  "versionCode": 11,
+  "apkUrl": "https://github.com/zsirafmix/giraffe-pub-simulator/releases/download/v1.1.0/GIRAFFE-PUB-SIMULATOR-v1.1.0.apk",
+  "apkSize": 4486266,
+  "apkSha256": "7c0941c6b927d92f397f68a85c8a844fb457b212299a6fe94def729d864fe21c",
+  "notes": "v1.1.0: súlyos eseménylánc – tömegverekedés, korsódobálás, késelés, mentő, rendőr, takarítás; hulla-változat csak Káosz módban, gyertyával és zárással. Beállításban kikapcsolható (Súlyos események)."
 }

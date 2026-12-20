@@ -32,9 +32,10 @@ ok(L.pickSpecialEvent(Math.random, L.SPECIAL_EVENTS) === null, 'minden aktív ->
 // Trágár némítás rendőr/ellenőr jelenlétében
 ok(L.profanityMutedNow({ inspector: { guest: {} } }) === true, 'némítás be');
 ok(L.profanityMutedNow({ inspector: null }) === false, 'némítás ki');
-ok(html.includes('if(typeof state!=="undefined"&&state.inspector) return text;'),
-  'maybeProfane nem némul el ellenőrnél');
-ok(html.includes('if(state.inspector) return false; /* rendőr/ellenőr előtt nincs verekedés */'),
+ok(html.includes('(state.brawl&&state.brawl.policePresent)') &&
+   html.includes('state.inspector||'),
+  'maybeProfane nem némul el ellenőrnél/rendőrnél');
+ok(html.includes('if(state.inspector||state.brawl) return false;'),
   'verekedés nincs blokkolva ellenőrnél');
 
 // Képernyővédő tétlenséglogika
@@ -75,7 +76,7 @@ ok((html.match(/stopScreensaver\(\); return;/g) || []).length >= 3,
   'kattintás/billentyű/görgetés kilépés hiányzik');
 
 // Verzió
-ok(html.includes('APP_VERSION = "1.0.9"') && html.includes('APP_VERSION_CODE = 10'), 'verzió nem 1.0.9 / code 9');
+ok(html.includes('APP_VERSION = "1.1.0"') && html.includes('APP_VERSION_CODE = 11'), 'verzió nem 1.1.0 / code 11');
 
 if (fail) { console.error(fail + ' hiba'); process.exit(1); }
 console.log('SPECIAL_EVENTS_SCREENSAVER_OK');

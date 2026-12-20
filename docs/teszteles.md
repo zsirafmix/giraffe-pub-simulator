@@ -1,7 +1,10 @@
-# Tesztelés – GIRAFFE PUB SIMULATOR 1.0.9
+# Tesztelés – GIRAFFE PUB SIMULATOR 1.1.0
 
 - Valós adat teszt (tests/real-data-test.js, 1.0.9): WMO időjárási kód leképezése a kocsma időjárás-fajtáira, Open-Meteo válasz parse és hibás válasz eldobása, rss2json és közvetlen RSS cím-parse deduplikálással és forrásmegjelöléssel, tartalék (szimulált időjárás / kitalált hírek), beállítások alapból be és kikapcsolhatók, geolocation csak gombnyomásra, koordináta nem mentődik. REAL_DATA_OK.
 ## Elvégzett
+- Súlyos eseménylánc teszt (tests/brawl-severe-events-test.js, 1.1.0): módonkénti ritka gyakoriságok, „Súlyos események” kapcsoló kikapcsolva sosem indul, hulla csak Káosz módban és késelés után (40 000-es minta módonként), fázissorrend minden változathoz (tömegverekedés → korsódobálás → késelés → sokk → mentő → rendőr → takarítás/gyász), bekötés (mentősök, bilincs, sziréna, bújó csapos, következmények, trágár-némítás, kamera, képernyővédő). BRAWL_SEVERE_EVENTS_OK.
+- Futásidős füstteszt (Node, DOM-stub, 1.1.0): a motor indul, a késelés+mentő+rendőr+takarítás, a hulla+gyász+zárás és a csak-tömegverekedés változat is végigjátszódik és tisztán lezárul, kikapcsolt kapcsolóval nem indul, hosszú futás stabil. SMOKE_OK.
+- Előnézet (elonezet-tomegverekedes.png, 1600×900): a valódi rajzolási logika Node-ban futtatva, Canvas-műveletek rögzítve és PIL-lel kirenderelve; vizuálisan ellenőrizve (korsódobálás repülő korsóval, felborult asztal/székek, törött korsó, pult mögé bújó csapos). Nem képernyőkép: az emoji-k a renderelő betűtípusa miatt hiányozhatnak.
 - Különleges esemény + képernyővédő teszt (tests/special-events-screensaver-test.js, 1.0.8): módonkénti ritka gyakoriságok, súlyozott eseményválasztás aktív esemény kizárásával, trágár mód némítása rendőr/ellenőr jelenlétében, képernyővédő tétlenséglogika (alapból ki), bekötés (események, dekoráció, gyertyafény, képernyővédő CSS/óra/kilépés, beállítások). SPECIAL_EVENTS_SCREENSAVER_OK.
 - Számkijelzés-teszt (tests/now-playing-fit-test.js, 1.0.7): 120+ karakteres előadó–cím és hosszú állomásnév illesztése a zenegép 96 egység széles kijelzőjére (betűzsugorítás, marquee-tartomány, ellipszis reduced-motion esetén), projektor betűméret-lépcsők, rádiósáv/projektor CSS szélességkorlátok és keskeny nézet szabály. NOW_PLAYING_FIT_OK.
 - Webes JS szintaxis: node --check OK.

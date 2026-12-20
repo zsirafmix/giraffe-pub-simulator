@@ -58,8 +58,8 @@ ok((html.match(/camManualOverride\(\)/g) || []).length >= 4,
 });
 
 // Verzió
-ok(html.includes('APP_VERSION = "1.0.9"'), 'verzió nem 1.0.9');
-ok(html.includes('APP_VERSION_CODE = 10'), 'versionCode nem 8');
+ok(html.includes('APP_VERSION = "1.1.0"'), 'verzió nem 1.1.0 / code 11');
+ok(html.includes('APP_VERSION_CODE = 11'), 'versionCode nem 11');
 
 if (fail) { console.error(fail + ' hiba'); process.exit(1); }
 console.log('TV_CAMERA_BARTENDER_OK beépített állomások=' + (rows.length + 8) +
