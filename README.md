@@ -5,7 +5,7 @@
 Vektorgrafikus magyar kocsmaszimulátor: végtelenített, önálló életet élő interaktív rajzfilm procedurálisan generált vendégekkel, beszélgetésekkel, valódi internetes rádióval, abszurd eseményekkel, állatokkal, napszakkal és időjárással. Böngészőben, Android telefonon/tableten, Android TV-n és projektoron is fut.
 
 - **Élő webes változat (GitHub Pages):** https://zsirafmix.github.io/giraffe-pub-simulator/
-- **Verzió:** 1.0.2
+- **Verzió:** 1.0.3 (a felületen is látszik: HUD-ban a cím mellett és a gyorsmenüben, „v1.0.3” formában)
 - **Android package:** `hu.giraffeland.pubsimulator`
 
 ## Mit tud?
@@ -20,7 +20,8 @@ Vektorgrafikus magyar kocsmaszimulátor: végtelenített, önálló életet él�
 - **Trágár mód:** beállításokban és gyorsmenüből kapcsolható (alapból KI, családbarát, mentődik). Bekapcsolva a vendégek beszéde magyar káromkodásokkal és durva beszólásokkal bővül, kontextushoz illően (vita, foci, traktor, meglepetés), karaktertípus és hangulat szerinti gyakorisággal – kb. minden 4–6. mondatban, vitában sűrűbben, polgármesternél ritkábban. Kikapcsolva egyetlen trágár szó sem jelenik meg (tesztelve nagy mintán).
 - **Kocsmai verekedés:** ritka, humoros rajzfilmes bunyó vita eszkalációjaként vagy eseményként: lökdösődés, porfelhő, csillagok a fej körül, kalap leesik, korsó kiborul, szék felborul, a többiek biztatnak/szétválasztanak/fogadnak, a csapos közbelép. Következmények: hangulat- és kapcsolatváltozás, kidobás vagy kibékülés, eseménynapló. Gyakoriság módonként: Realista nagyon ritka, Káosz gyakoribb, Éjszakai alig; nyugodt időszakok megmaradnak. Trágár módban durvább beszólásokkal.
 - **Abszurd események:** 28 alap × 9 szereplő-kiegészítés = **252 változat**, ritkasági szintekkel (hétköznapi, szokatlan, ritka, legendás, rendkívül abszurd) és láncreakciókkal. Kecske, pingvin, UFO, Elvis-hasonmás, lovag, dinoszaurusz, zsiráf az ablakban és társaik. Nyugodt időszakok és események váltakoznak.
-- **Állatok:** 52 faj (kutya, macska, tyúk, liba, kecske, malac, ló, egér, galamb, pingvin, majom, zsiráf stb.), önálló mozgással.
+- **Automatikus élet:** nincs kézi indítógomb. A zenész magától érkezik (Káosz 90–180 mp, alap 240–420 mp, Realista 420–720 mp, Éjszakai 600–900 mp gyakorisággal), az abszurd események, focimeccs és születésnap automatikusan történnek nyugalmi időszakokkal (esemény: Káosz 20–45 mp, alap 60–120 mp, Realista 150–300 mp, Éjszakai 240–420 mp), a vendégforgalom napszak és mód szerint szabályozódik (este a legnagyobb, éjjel és Éjszakai módban a legkisebb), az időjárás 3–6 percenként magától változik. Kézi vezérlők csak a valódiak maradtak: rádió, módválasztás, világítás/TV, beállítások, trágár mód, gyorsmenü, projektor mód.
+- **Állatok:** 52 faj (kutya, macska, tyúk, liba, kecske, malac, ló, egér, galamb, pingvin, majom, zsiráf stb.). Nincs állat gomb: maguktól sétálnak be az ajtón, módonkénti gyakorisággal (Káosz 12–25 mp-enként, legfeljebb 3 egyszerre; alap 45–90 mp, legfeljebb 2; Realista 2–4 percenként, legfeljebb 1; Éjszakai 5–10 percenként, legfeljebb 1), kószálnak, humoros helyzeteket okoznak, a vendégek reagálnak rájuk, majd természetesen távoznak. Az abszurd eseményekhez kötött állatérkezések (kecske, pingvin, zsiráf stb.) külön is működnek.
 - **Napszak és időjárás:** dinamikus nappal-éjszaka, napsütés/eső/hó/köd/zivatar/szél az ablakon át, valós és gyorsított idő.
 - **Berendezés:** pult sörcsappal, italos polcok, asztalok/székek, biliárd, csocsó, darts, zenegép, képcsöves TV, falióra, naptár, ventilátor, játékgép, hűtő, mosdó, ajtó, ablakok utcára régi autókkal és kerékpárokkal.
 - **Üzemmódok:** Megfigyelő, Interaktív, Kocsmáros, Káosz, Realista, TV, Éjszakai, PROJECTOR MODE.
@@ -76,7 +77,53 @@ JAVA_HOME=~/workspace/tools/jdk17 ~/workspace/tools/gradle-8.9/bin/gradle assemb
 - Univerzális APK (nincs natív .so), ARM64/ARMv7/x86_64 készülékeken fut, Google Play nélkül telepíthető.
 - **Aláírás:** az APK debug kulccsal aláírt release build. Play Áruházhoz saját release aláírókulcs kell – ezt Olitól kérjük, addig az APK közvetlen telepítésre alkalmas.
 - Natív rádió: AndroidX Media3/ExoPlayer (MP3/AAC/OGG/HLS, HTTP+HTTPS network security configgal, ICY metaadat, újracsatlakozás, audio focus).
-- Frissítés: `version.json` alapértelmezett forrása a GitHub Pages cím; GitHub Releases alapú APK-letöltés SHA-256 ellenőrzéssel és jóváhagyásos telepítéssel, mentések megőrzésével.
+- Frissítés: Drive-alapú (lásd alább), SHA-256 ellenőrzéssel, jóváhagyásos telepítéssel, mentések megőrzésével.
+
+## Frissítés Google Drive-ról (1.0.3-tól)
+
+A frissítés forrása a Google Drive **„GIRAFFE PUB SIMULATOR”** mappája
+(azonosító: `1ONJNTQgKG3RJj8WUikLGgbloUXThSPOG`,
+link: https://drive.google.com/drive/folders/1ONJNTQgKG3RJj8WUikLGgbloUXThSPOG).
+A mappában két, linkkel elérhetően megosztott fájl van:
+
+- `version.json` – mezők: `version`, `versionCode`, `changelog`,
+  `apkUrl` (Drive közvetlen letöltési link:
+  `https://drive.google.com/uc?export=download&id=<APK_FÁJL_AZONOSÍTÓ>`),
+  `apkSize`, `sha256`.
+- az APK fájl (pl. `GIRAFFE-PUB-SIMULATOR-v1.0.3.apk`).
+
+Működés Androidon:
+
+1. Az app induláskor (és a Beállítások „Frissítés ellenőrzése” gombjával)
+   lekéri a Drive `version.json`-t. Ha a Drive-azonosító nincs beállítva,
+   tartalékként a GitHub Pages `version.json`-t használja.
+2. Ha újabb `versionCode` érhető el, párbeszédablak mutatja a jelenlegi és
+   új verziót, a változásleírást és az APK méretét.
+3. Jóváhagyás után letölti az APK-t az app saját cache mappájába,
+   ellenőrzi a méretet és a SHA-256 hash-t. Eltéréskor törli a fájlt és
+   hibát jelez; a mentések nem sérülnek.
+4. Telepítés FileProvider intenttel indul. Ha az „ismeretlen alkalmazások
+   telepítése” engedély hiányzik, az app a beállításokba irányít, és
+   visszatéréskor folytatja vagy – engedély híján – törli a letöltött fájlt.
+5. **A letöltött APK törlődik**: telepítés után (`MY_PACKAGE_REPLACED`
+   vevő és következő induláskori takarítás), megszakított telepítéskor a
+   telepítőből való visszatéréskor, engedélymegtagadáskor és letöltési/
+   hash-hiba esetén is. Letöltött fájl nem marad a készüléken.
+
+Webes változatban a frissítésellenőrzés tájékoztató jellegű: jelzi az új
+verziót és letöltési linket ad, telepítés csak Androidon történik.
+
+Kiadási folyamat (főagent):
+
+1. `version.json` feltöltése a Drive-mappába, linkkel elérhető megosztással.
+2. A `version.json` fájlazonosítójának beírása az
+   `android/.../UpdateLogic.kt` fájl `UpdateConfig.DRIVE_VERSION_JSON_FILE_ID`
+   konstansába, majd APK újraépítése. (Az azonosító a Beállításokban
+   futásidőben is megadható, újraépítés nélkül.)
+3. Az APK feltöltése ugyanabba a mappába, megosztása, majd a `version.json`
+   tartalmának frissítése ugyanazon a fájlon (fájlcsere, az azonosító
+   változatlan marad): `apkUrl` = Drive közvetlen letöltési link,
+   `apkSize` és `sha256` az új APK értékei.
 
 ## Tesztelés
 

@@ -28,6 +28,12 @@
             </intent-filter>
         </activity>
         <service android:name=".RadioService" android:foregroundServiceType="mediaPlayback" android:exported="false" />
+        <!-- Telepítés után a letöltött frissítő APK törlése -->
+        <receiver android:name=".UpdateCleanupReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="hu.giraffeland.pubsimulator.fileprovider"

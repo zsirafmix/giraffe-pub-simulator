@@ -36,6 +36,7 @@ body.profile-high-contrast{--panel:rgba(0,0,0,.97);--text:#ffffff;--muted:#ffe9a
   background:linear-gradient(180deg,rgba(0,0,0,.65),rgba(0,0,0,0));pointer-events:none;
   font-size:calc(15px*var(--ui-scale));z-index:5}
 #hud .brand{font-weight:800;letter-spacing:.04em;color:var(--accent);text-shadow:0 2px 6px #000}
+#hud .versionBadge{font-size:.78em;font-weight:600;color:var(--muted);opacity:.75;text-shadow:0 1px 4px #000;white-space:nowrap}
 #hud .pill{background:rgba(0,0,0,.55);border:1px solid rgba(255,179,64,.5);border-radius:999px;
   padding:.18em .7em;white-space:nowrap}
 #hud .spacer{flex:1}
@@ -101,6 +102,7 @@ body.paused #pausedBadge{display:block}
 
   <div id="hud">
     <span class="brand">🦒 GIRAFFE PUB</span>
+    <span class="versionBadge" id="versionBadge" title="Alkalmazás verziója">v1.0.3</span>
     <span class="pill" id="hudClock">🕐 17:00 · 1. nap</span>
     <span class="pill" id="hudPhase">Este</span>
     <span class="pill" id="hudMoney">💰 0 Ft</span>
@@ -138,16 +140,14 @@ body.paused #pausedBadge{display:block}
       <div class="menuList" id="quickList">
         <button data-action="resume">▶ Folytatás</button>
         <button data-action="radio">📻 Rádió: következő állomás</button>
-        <button data-action="event-football">⚽ Focimeccs a tévén</button>
-        <button data-action="event-birthday">🎂 Születésnap</button>
-        <button data-action="event-musician">🎸 Zenész hívása</button>
         <button data-action="projector">🎬 Projector Mode ki/be</button>
         <button data-action="profanity" id="quickProfanity">🤬 Trágár mód: ki</button>
         <button data-action="settings">⚙ Beállítások</button>
         <button data-action="save">💾 Mentés most</button>
         <button data-action="close">✕ Bezárás (Esc)</button>
       </div>
-      <p class="hint">Navigáció: ↑/↓ vagy D-pad, OK/Enter választ, Esc/Vissza bezár.</p>
+      <p class="hint">Navigáció: ↑/↓ vagy D-pad, OK/Enter választ, Esc/Vissza bezár.<br>
+      GIRAFFE PUB SIMULATOR <span id="quickVersion">v1.0.3</span></p>
     </div>
   </div>
 
@@ -186,12 +186,14 @@ body.paused #pausedBadge{display:block}
       <h3>Beszéd</h3>
       <div class="row"><label><input type="checkbox" id="setProfanity"> 🤬 Trágár mód (kocsmai káromkodások a vendégek beszédében; alapból ki, családbarát)</label></div>
       <h3>Frissítés</h3>
-      <div class="row"><label for="setVersionUrl">version.json URL</label>
+      <div class="row"><label for="setDriveVersionId">Drive version.json fájlazonosító</label>
+        <input id="setDriveVersionId" type="text" placeholder="üres = beépített / GitHub Pages tartalék" style="flex:1 1 16em"></div>
+      <div class="row"><label for="setVersionUrl">version.json URL (tartalék)</label>
         <input id="setVersionUrl" type="url" placeholder="https://pelda.hu/version.json" style="flex:1 1 16em"></div>
       <div class="row"><label><input type="checkbox" id="setCheckOnStart"> Frissítés ellenőrzése induláskor</label></div>
       <div class="row"><button id="btnCheckUpdate">🔄 Frissítés ellenőrzése</button>
         <span class="hint" id="updateResult">Jelenlegi verzió: <b id="curVersion"></b></span></div>
-      <p class="hint">Androidon a frissítést a natív oldal végzi, a webes motor csak kijelzi az eredményt.</p>
+      <p class="hint">A frissítés forrása a Google Drive-on lévő version.json (tartalék: GitHub Pages). Androidon az app induláskor ellenőriz, jóváhagyással letölti és telepíti az új APK-t, majd törli a letöltött fájlt. Weben csak jelzi az új verziót.</p>
       <h3>Adatok</h3>
       <div class="row"><button id="btnResetSave">🗑 Mentett állapot törlése</button>
         <button id="btnCloseSettings">✕ Bezárás (Esc)</button></div>
@@ -224,7 +226,8 @@ body.paused #pausedBadge{display:block}
 
 <script>
 "use strict";
-var APP_VERSION = "1.0.2";
+var APP_VERSION = "1.0.3";
+var APP_VERSION_CODE = 4;
 var $ = function(id){ return document.getElementById(id); };
 var clamp = function(v,a,b){ return Math.max(a, Math.min(b, v)); };
 var rand = function(a,b){ return a + Math.random()*(b-a); };
@@ -307,7 +310,7 @@ var settings = {
   profile:"medium", autoQuality:true, showFps:false, overscan:0, uiScale:100,
   contrast:"normal", bigCaptions:false, projectorCaption:true,
   sfx:true, sfxVol:60, station:0, radioVol:70, profanity:false,
-  versionUrl:"", checkOnStart:false
+  versionUrl:"", driveVersionFileId:"", checkOnStart:true
 };
 var favorites = [];
 function loadJSON(key, fallback){
@@ -332,7 +335,7 @@ var state = {
   todayMoney: 0,
   minutes: 17*60,
   paused:false, projector:false,
-  mood:60, guests:[], particles:[],
+  mood:60, guests:[], particles:[], animals:[],
   tvMatch:false, tvScore:[0,0], tvMinute:0,
   birthdayGuest:null, musician:null,
   followGuest:null, eventFocus:null, eventFocusUntil:0
@@ -340,7 +343,7 @@ var state = {
 var quality = {level:0, shadows:true, particles:true, bgAnim:true, renderScale:1, animStep:1};
 var cam = {x:0,y:0,zoom:1, tx:0,ty:0,tzoom:1};
 var WORLD = {w:1280,h:720};
-var nextGuestId=1, spawnTimer=2, saveTimer=20, eventTimer=45;
+var nextGuestId=1, spawnTimer=2, saveTimer=20, eventTimer=45, animalTimer=rand(14,30), nextAnimalId=1, musicianTimer=rand(60,140);
 
 var TABLES=[
   {x:250,y:520,r:52},{x:470,y:560,r:52},{x:700,y:530,r:56},
@@ -1076,6 +1079,166 @@ function updateGuest(g,dt){
     }
   }
 }
+
+/* ================= Állatok: automatikus érkezés, gomb nélkül =================
+   Az állatok maguktól sétálnak be az ajtón, módonként eltérő
+   gyakorisággal, egyszerre korlátozott számban, majd természetesen
+   távoznak. Az abszurd eseményekhez kötött érkezések külön is működnek. */
+var ANIMAL_SPECIES="kutya,macska,tyúk,liba,kecske,malac,ló,egér,galamb,pingvin,majom,zsiráf,kacsa,nyúl,béka,teknős,szamár,tehén,bárány,pulyka,kakas,veréb,varjú,bagoly,róka,sün,mókus,patkány,menyét,gólya,fecske,denevér,csiga,lepke,méh,darázs,hangya,pók,hal,rák,polip,medve,farkas,szarvas,őz,vaddisznó,borz,hód,vidra,flamingó,papagáj,kanári".split(",");
+var ANIMAL_BIRDS={tyúk:1,liba:1,galamb:1,kacsa:1,pulyka:1,kakas:1,veréb:1,varjú:1,bagoly:1,gólya:1,fecske:1,denevér:1,lepke:1,méh:1,darázs:1,flamingó:1,papagáj:1,kanári:1,pingvin:1};
+var ANIMAL_BIG={ló:1,tehén:1,zsiráf:1,szamár:1,medve:1,szarvas:1,vaddisznó:1};
+var ANIMAL_SMALL={egér:1,csiga:1,hangya:1,pók:1,sün:1,mókus:1,béka:1,hal:1,rák:1};
+var ANIMAL_COLORS=["#8a5a2b","#5b4636","#d8cfc0","#3a3a42","#c9a227","#7a4a21","#9a9a9a","#e8e0d0","#6b8e4e","#b5651d"];
+function animalSpawnInterval(mode){
+  if(mode==="Káosz") return [12,25];
+  if(mode==="Realista") return [120,240];
+  if(mode==="Éjszakai") return [300,600];
+  if(mode==="TV"||mode==="PROJECTOR MODE") return [35,70];
+  return [45,90]; /* Megfigyelő, Interaktív, Kocsmáros */
+}
+function maxAnimalsForMode(mode){
+  if(mode==="Káosz") return 3;
+  if(mode==="Realista"||mode==="Éjszakai") return 1;
+  return 2;
+}
+function animalReact(a,lines){
+  var near=state.guests.filter(function(g){return g.state!=="leaving"&&g.state!=="gone";})
+    .sort(function(x,y){return Math.hypot(x.x-a.x,x.y-a.y)-Math.hypot(y.x-a.x,y.y-a.y);}).slice(0,4);
+  near.forEach(function(g,i){
+    g.mood=clamp(g.mood+4,0,100);
+    if(Math.random()<0.65) say(g,pick(lines),3.6,2);
+  });
+}
+function spawnAnimal(species,fromEvent){
+  var mode=window.GiraffePubMode||"Megfigyelő";
+  if(state.animals.length>=maxAnimalsForMode(mode)&&!fromEvent) return null;
+  if(state.animals.length>=4) return null; /* eseménynél is van felső korlát */
+  var sp=species&&ANIMAL_SPECIES.indexOf(species)>=0?species:pick(ANIMAL_SPECIES);
+  var a={id:nextAnimalId++,species:sp,x:DOOR.x,y:DOOR.y+rand(-6,14),
+    tx:rand(220,1120),ty:rand(470,670),face:1,state:"entering",
+    stay:rand(35,95),wander:rand(3,7),incident:rand(14,30),
+    scale:ANIMAL_BIG[sp]?1.5:(ANIMAL_SMALL[sp]?0.55:1),
+    color:ANIMAL_COLORS[Math.floor(Math.random()*ANIMAL_COLORS.length)],
+    phase:rand(0,6.28)};
+  state.animals.push(a);
+  toast("🐾 Egy "+sp+" besétált a kocsmába!",5);
+  animalReact(a,["Nézzétek, egy "+sp+"!","Na, ez is törzsvendég lesz!","Hát ez meg honnan jött?",
+    "Adjunk neki is egy kis vizet!","Ezért érdemes ide járni!"]);
+  focusEvent(a.x,a.y-30);
+  return a;
+}
+function updateAnimals(dt){
+  var mode=window.GiraffePubMode||"Megfigyelő";
+  animalTimer-=dt;
+  if(animalTimer<=0){
+    var iv=animalSpawnInterval(mode);
+    animalTimer=rand(iv[0],iv[1]);
+    if(state.animals.length<maxAnimalsForMode(mode)) spawnAnimal();
+    else animalTimer=Math.min(animalTimer,10); /* tele van: hamarabb újrapróbálja */
+  }
+  for(var i=state.animals.length-1;i>=0;i--){
+    var a=state.animals[i];
+    var dx=a.tx-a.x, dy=a.ty-a.y, dist=Math.hypot(dx,dy);
+    if(dist>6){
+      var sp=(ANIMAL_BIG[a.species]?42:62)*a.scale;
+      a.x+=dx/dist*Math.min(dist,sp*dt);
+      a.y+=dy/dist*Math.min(dist,sp*dt);
+      a.face=dx>=0?1:-1; a.phase+=dt*9;
+    }else if(a.state==="entering"){
+      a.state="wandering";
+    }else if(a.state==="leaving"){
+      state.animals.splice(i,1);
+      continue;
+    }
+    if(a.state==="wandering"){
+      a.stay-=dt; a.wander-=dt; a.incident-=dt;
+      if(a.wander<=0){ a.wander=rand(4,9); a.tx=rand(200,1140); a.ty=rand(460,675); }
+      if(a.incident<=0){
+        a.incident=rand(20,45);
+        if(Math.random()<0.55){
+          var jokes=["A "+a.species+" felmászott egy székre!","A "+a.species+" ellopta valaki vacsoráját!",
+            "A "+a.species+" körbeszaladt az asztalok között!","A "+a.species+" a zenegép előtt táncol!",
+            "A "+a.species+" beleivott egy korsó vízbe!"];
+          toast("🐾 "+pick(jokes),5);
+          animalReact(a,["Hahaha, ezt nézzétek!","Ez a "+a.species+" kész kabaré!","Na, ez bekerül a krónikába!"]);
+          burst(a.x,a.y-40,"#ffb340",10);
+        }
+      }
+      if(a.stay<=0){ a.state="leaving"; a.tx=DOOR.x; a.ty=DOOR.y; }
+    }
+  }
+}
+function drawAnimal(a,t){
+  var x=a.x,y=a.y,s=a.scale,f=a.face,bob=Math.sin(a.phase)*2*s;
+  ctx.save(); ctx.translate(x,y+bob); ctx.scale(f*s,s);
+  ctx.fillStyle="rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(0,4,26,6,0,0,7); ctx.fill();
+  ctx.fillStyle=a.color;
+  if(ANIMAL_BIRDS[a.species]){
+    ctx.beginPath(); ctx.ellipse(0,-16,20,14,0,0,7); ctx.fill();       /* test */
+    ctx.beginPath(); ctx.arc(16,-30,9,0,7); ctx.fill();                  /* fej */
+    ctx.fillStyle="#e8a13a"; ctx.beginPath();                              /* csőr */
+    ctx.moveTo(24,-32); ctx.lineTo(36,-28); ctx.lineTo(24,-25); ctx.closePath(); ctx.fill();
+    ctx.fillStyle="rgba(0,0,0,.18)"; ctx.beginPath();                     /* szárny */
+    ctx.ellipse(-2,-17,13,8,-0.4,0,7); ctx.fill();
+    ctx.strokeStyle="#3a2a18"; ctx.lineWidth=2.4;                          /* lábak */
+    var lp=Math.sin(a.phase)*6;
+    ctx.beginPath(); ctx.moveTo(-5,-4); ctx.lineTo(-5+lp,4);
+    ctx.moveTo(6,-4); ctx.lineTo(6-lp,4); ctx.stroke();
+  }else{
+    ctx.beginPath(); ctx.ellipse(0,-20,26,15,0,0,7); ctx.fill();         /* test */
+    var neck=a.species==="zsiráf"?34:0;
+    ctx.beginPath(); ctx.ellipse(24,-34-neck,11,9,0,0,7); ctx.fill();    /* fej */
+    if(neck){ ctx.fillRect(16,-58,9,30); }                                /* zsiráfnyak */
+    ctx.beginPath(); ctx.arc(20,-42-neck,4,0,7); ctx.fill();              /* fül */
+    ctx.strokeStyle=a.color; ctx.lineWidth=4; ctx.lineCap="round";       /* farok */
+    ctx.beginPath(); ctx.moveTo(-25,-26);
+    ctx.quadraticCurveTo(-36,-34+Math.sin(t*0.006+a.id)*5,-34,-18); ctx.stroke();
+    ctx.lineWidth=5;                                                       /* lábak */
+    var lp2=Math.sin(a.phase)*7;
+    [[-16,lp2],[-7,-lp2],[12,-lp2],[20,lp2]].forEach(function(L){
+      ctx.beginPath(); ctx.moveTo(L[0],-10); ctx.lineTo(L[0]+L[1],4); ctx.stroke(); });
+  }
+  ctx.fillStyle="#241a12"; ctx.beginPath();                               /* szem */
+  ctx.arc(ANIMAL_BIRDS[a.species]?19:28,(ANIMAL_BIRDS[a.species]?-32:-36-(a.species==="zsiráf"?34:0)),2.2,0,7); ctx.fill();
+  ctx.restore();
+  ctx.font="600 12px system-ui"; ctx.textAlign="center";
+  ctx.fillStyle="rgba(255,246,230,.85)";
+  ctx.fillText(a.species,x,y+18*s);
+}
+if(typeof window!=="undefined") window.GiraffePubAnimals={spawnAnimal:spawnAnimal,
+  animalSpawnInterval:animalSpawnInterval,maxAnimalsForMode:maxAnimalsForMode,
+  species:ANIMAL_SPECIES,updateAnimals:updateAnimals};
+
+
+/* ===== Automatikus élet: nincs kézi indítógomb =====
+   Zenész, események, vendégforgalom és időjárás maguktól történnek,
+   módonként eltérő gyakorisággal, nyugalmi időszakokkal. */
+function musicianInterval(mode){
+  if(mode==="Káosz") return [90,180];
+  if(mode==="Realista") return [420,720];
+  if(mode==="Éjszakai") return [600,900];
+  if(mode==="TV"||mode==="PROJECTOR MODE") return [180,300];
+  return [240,420];
+}
+function absurdEventInterval(mode){
+  if(mode==="Káosz") return [20,45];
+  if(mode==="Realista") return [150,300];
+  if(mode==="Éjszakai") return [240,420];
+  if(mode==="TV"||mode==="PROJECTOR MODE") return [45,90];
+  return [60,120];
+}
+function guestSpawnParams(mode,hour){
+  var rush=(hour>=17&&hour<22)?0.92:(hour>=12&&hour<17)?0.6:(hour>=22||hour<12)?0.35:0.5;
+  var interval=[2.5,7];
+  if(mode==="Káosz"){ rush=Math.min(1,rush+0.08); interval=[1.5,4]; }
+  else if(mode==="Realista"){ rush*=0.75; interval=[4,10]; }
+  else if(mode==="Éjszakai"){ rush*=0.35; interval=[8,18]; }
+  else if(mode==="TV"||mode==="PROJECTOR MODE"){ interval=[2,5.5]; }
+  return {rush:rush,interval:interval};
+}
+if(typeof window!=="undefined") window.GiraffePubAuto={musicianInterval:musicianInterval,
+  absurdEventInterval:absurdEventInterval,guestSpawnParams:guestSpawnParams};
+
 function updateSim(dt){
   state.minutes+=dt*2;
   if(state.minutes>=24*60){
@@ -1087,13 +1250,21 @@ function updateSim(dt){
   var closing=state.minutes>=23*60+30;
   spawnTimer-=dt;
   if(spawnTimer<=0){
-    spawnTimer=rand(2.5,7);
-    var hour=state.minutes/60;
-    var rush=(hour>=17&&hour<22)?0.92:(hour>=12&&hour<17)?0.6:0.35;
-    if(!closing && Math.random()<rush) spawnGuest();
+    var gp=guestSpawnParams(window.GiraffePubMode||"Megfigyelő",state.minutes/60);
+    spawnTimer=rand(gp.interval[0],gp.interval[1]);
+    if(!closing && Math.random()<gp.rush) spawnGuest();
+  }
+  /* Zenész automatikusan érkezik, módonkénti gyakorisággal. */
+  musicianTimer-=dt;
+  if(musicianTimer<=0){
+    var mi=musicianInterval(window.GiraffePubMode||"Megfigyelő");
+    musicianTimer=rand(mi[0],mi[1]);
+    if(!state.musician && !closing) startMusician();
+    else musicianTimer=Math.min(musicianTimer,30);
   }
   updateBartender(dt);
   updateFight(dt);
+  updateAnimals(dt);
   for(var i=state.guests.length-1;i>=0;i--){
     var g=state.guests[i];
     updateGuest(g,dt);
@@ -1122,11 +1293,10 @@ function updateSim(dt){
   }
   eventTimer-=dt;
   if(eventTimer<=0){
-    eventTimer=rand(70,150);
-    var r=Math.random();
-    if(r<0.33 && !state.tvMatch) startFootball();
-    else if(r<0.66 && !state.birthdayGuest) startBirthday();
-    else if(!state.musician) startMusician();
+    var ai=absurdEventInterval(window.GiraffePubMode||"Megfigyelő");
+    eventTimer=rand(ai[0]*1.4,ai[1]*1.4);
+    if(Math.random()<0.5 && !state.tvMatch) startFootball();
+    else if(!state.birthdayGuest) startBirthday();
   }
   for(var p=state.particles.length-1;p>=0;p--){
     var pt=state.particles[p];
@@ -1544,6 +1714,7 @@ function render(t){
   drawBartender(t);
   drawTables();
   var sorted=state.guests.slice().sort(function(a,b){return a.y-b.y;});
+  state.animals.slice().sort(function(a,b){return a.y-b.y;}).forEach(function(a){ drawAnimal(a,t); });
   sorted.forEach(function(g){ drawCharacter(g,t); });
   state.particles.forEach(function(p){
     ctx.globalAlpha=clamp(p.life,0,1); ctx.fillStyle=p.color;
@@ -1598,9 +1769,6 @@ function quickAction(action){
   if(action==="resume"){ if(state.paused) togglePause(); }
   if(action==="radio") setStation(settings.station+1,true);
   else if(action==="profanity"){ toggleProfanity(); openPanel("quickMenu"); }
-  else if(action==="event-football") startFootball();
-  else if(action==="event-birthday") startBirthday();
-  else if(action==="event-musician") startMusician();
   else if(action==="projector") toggleProjector();
   else if(action==="settings") openPanel("settingsPanel");
   else if(action==="save"){ saveState(); saveSettings(); toast("💾 Mentve."); }
@@ -1672,8 +1840,11 @@ function applySettings(){
   $("setSfxVol").value=settings.sfxVol;
   $("volSlider").value=settings.radioVol;
   $("setVersionUrl").value=settings.versionUrl||"";
+  $("setDriveVersionId").value=settings.driveVersionFileId||"";
   $("setCheckOnStart").checked=settings.checkOnStart;
   $("curVersion").textContent=APP_VERSION;
+  $("versionBadge").textContent="v"+APP_VERSION;
+  $("quickVersion").textContent="v"+APP_VERSION;
   resize(); updateRadioUI(); updateHUD();
 }
 function bindSettings(){
@@ -1695,6 +1866,7 @@ function bindSettings(){
     settings.profanity=e.target.checked; saveSettings(); updateProfanityUI();
     toast(settings.profanity?"🤬 Trágár mód be":"😇 Trágár mód ki"); });
   $("setVersionUrl").addEventListener("change",function(e){ settings.versionUrl=e.target.value.trim(); saveSettings(); });
+  $("setDriveVersionId").addEventListener("change",function(e){ settings.driveVersionFileId=e.target.value.trim(); saveSettings(); });
   $("setCheckOnStart").addEventListener("change",function(e){ settings.checkOnStart=e.target.checked; saveSettings(); });
   $("btnCheckUpdate").addEventListener("click",function(){ checkUpdate(true); });
   $("btnResetSave").addEventListener("click",function(){
@@ -1707,23 +1879,79 @@ function bindSettings(){
     $(id).addEventListener("click",function(e){ if(e.target===this) closePanels(); });
   });
 }
+/* ===== Drive-alapú frissítés (web: tájékoztató, Android: natív telepítés) ===== */
+var FALLBACK_VERSION_URL="https://zsirafmix.github.io/giraffe-pub-simulator/version.json";
+function driveDirectUrl(fileId){
+  return "https://drive.google.com/uc?export=download&id="+String(fileId||"").trim();
+}
+function updateSource(){
+  var id=(settings.driveVersionFileId||"").trim();
+  if(id) return {url:driveDirectUrl(id), name:"Google Drive"};
+  if(settings.versionUrl) return {url:settings.versionUrl, name:"egyéni cím"};
+  return {url:FALLBACK_VERSION_URL, name:"GitHub Pages (tartalék)"};
+}
+function compareVersions(a,b){
+  function parts(v){ return String(v||"").trim().replace(/^v/i,"").split(/[.\-_]/)
+    .map(function(x){ var n=parseInt(x,10); return isNaN(n)?0:n; }); }
+  var pa=parts(a), pb=parts(b), n=Math.max(pa.length,pb.length);
+  for(var i=0;i<n;i++){ var d=(pa[i]||0)-(pb[i]||0); if(d) return d; }
+  return 0;
+}
+function isNewerVersion(data){
+  var code=parseInt(data&&data.versionCode,10);
+  if(code>0) return code>APP_VERSION_CODE;
+  var v=(data&&(data.version||data.latestVersion))||"";
+  return !!v&&compareVersions(v,APP_VERSION)>0;
+}
+function parseVersionInfo(data){
+  if(!data||typeof data!=="object") return null;
+  var v=data.version||data.latestVersion||"";
+  var code=parseInt(data.versionCode,10)||0;
+  if(!v&&code<=0) return null;
+  return {version:String(v), versionCode:code, changelog:String(data.changelog||data.notes||""),
+    apkUrl:String(data.apkUrl||""), apkSize:parseInt(data.apkSize,10)||0,
+    sha256:String(data.sha256||"").toLowerCase()};
+}
+window.onNativeUpdateResult=function(json){
+  try{
+    var r=JSON.parse(json);
+    var el=$("updateResult"); if(el) el.textContent=r.message||"";
+  }catch(e){}
+};
 function checkUpdate(manual){
-  var url=settings.versionUrl;
-  if(!url){ if(manual) $("updateResult").innerHTML="Nincs megadva version.json URL. Jelenlegi verzió: <b>"+APP_VERSION+"</b>"; return; }
-  $("updateResult").textContent="Ellenőrzés…";
-  fetch(url,{cache:"no-store"}).then(function(r){
+  /* Androidon a natív oldal ellenőriz (Drive -> tartalék), letölt, telepít, töröl. */
+  if(window.AndroidUpdate&&window.AndroidUpdate.check){
+    if(manual) $("updateResult").textContent="Ellenőrzés…";
+    try{
+      window.AndroidUpdate.check(!!manual, settings.versionUrl||"", settings.driveVersionFileId||"");
+    }catch(e){
+      /* régi híd-aláírás tartaléka */
+      try{ window.AndroidUpdate.check(updateSource().url); }catch(e2){}
+    }
+    return;
+  }
+  /* Web: csak tájékoztatás, telepítés nincs. */
+  var src=updateSource();
+  if(manual) $("updateResult").textContent="Ellenőrzés…";
+  fetch(src.url,{cache:"no-store"}).then(function(r){
     if(!r.ok) throw new Error("HTTP "+r.status);
     return r.json();
   }).then(function(data){
-    var v=data.version||data.latestVersion||"?";
-    var log=data.changelog||data.notes||"";
-    var newer=String(v)!==APP_VERSION;
-    $("updateResult").innerHTML=(newer?"🆕 Új verzió elérhető: <b>"+String(v).replace(/</g,"&lt;")+"</b>":"✅ Naprakész: <b>"+APP_VERSION+"</b>")+
-      (log?"<br>"+String(log).replace(/</g,"&lt;"):"")+
-      (newer?"<br><span class='hint'>Androidon a frissítést a natív oldal végzi.</span>":"");
-    if(newer) toast("🆕 Új verzió: "+v);
+    var info=parseVersionInfo(data);
+    if(!info) throw new Error("hibás version.json tartalom");
+    var newer=isNewerVersion(info);
+    var esc=function(x){ return String(x).replace(/</g,"&lt;"); };
+    $("updateResult").innerHTML=(newer
+      ?"🆕 Új verzió elérhető: <b>"+esc(info.version)+"</b> (jelenlegi: "+APP_VERSION+", forrás: "+esc(src.name)+")"
+      :"✅ Naprakész: <b>"+APP_VERSION+"</b> (forrás: "+esc(src.name)+")")+
+      (info.changelog?"<br>"+esc(info.changelog):"")+
+      (newer&&info.apkUrl?"<br><a href='"+esc(info.apkUrl)+"' target='_blank' rel='noopener'>APK letöltése</a>"+
+        " <span class='hint'>Androidon az app magától letölti, telepíti, majd törli a fájlt.</span>":"");
+    if(newer) toast("🆕 Új verzió: "+info.version);
   }).catch(function(err){
-    $("updateResult").textContent="⚠ Nem sikerült ellenőrizni ("+err.message+"). Jelenlegi verzió: "+APP_VERSION;
+    var msg="⚠ Nem sikerült ellenőrizni ("+src.name+": "+err.message+"). Jelenlegi verzió: "+APP_VERSION;
+    $("updateResult").textContent=msg;
+    if(manual) toast(msg,5);
   });
 }
 
@@ -1987,7 +2215,7 @@ for(var gi=0;gi<7;gi++){
 }
 updateHUD(); updateRadioUI();
 toast("🍺 Üdv a GIRAFFE PUB-ban! OK/Enter: gyorsmenü · ←/→: rádió · M: beállítások",5);
-if(settings.checkOnStart&&settings.versionUrl) checkUpdate(false);
+if(window.AndroidUpdate||settings.checkOnStart) checkUpdate(false);
 window.addEventListener("beforeunload",function(){ saveState(); saveSettings(); });
 requestAnimationFrame(loop);
 /* ===== Specifikáció 1-18 kiegészítés: típusok, párbeszéd-generátor, események, állatok, időjárás, üzemmódok, Radio Browser ===== */
@@ -2018,17 +2246,30 @@ requestAnimationFrame(loop);
  var bar=document.getElementById("radioBar");
  function addBtn(label,fn){ var b=document.createElement("button"); b.type="button"; b.textContent=label; b.onclick=function(){ ensureAudio(); fn(); }; if(bar)bar.appendChild(b); return b; }
  function fireEvent(){ var e=eventBase[Math.floor(Math.random()*eventBase.length)]; var txt="★ "+e[0].charAt(0).toUpperCase()+e[0].slice(1)+actors[Math.floor(Math.random()*actors.length)]+" ("+e[1]+")"; toast(txt,6);
+   var evAnimal=["kecske","ló","pingvin","macska","zsiráf","tyúk"].filter(function(sp){return e[0].indexOf(sp)>=0;})[0];
+   if(evAnimal&&window.GiraffePubAnimals) window.GiraffePubAnimals.spawnAnimal(evAnimal,true);
    state.guests.slice(0,6).forEach(function(g){ if(Math.random()<.6) say(g,["Hát ezt nézzétek!","Ilyet még nem láttam!","Na, ez bekerül a krónikába!","Ezért érdemes ide járni!"][Math.floor(Math.random()*4)],4,3); });
    if(Math.random()<.18) setTimeout(fireEvent,6000); }
- addBtn("★ Esemény",fireEvent);
- addBtn("🐾 Állat",function(){ toast("Egy "+animals[Math.floor(Math.random()*animals.length)]+" besétált a kocsmába!",5); });
+ /* Esemény gomb nincs: az abszurd események automatikusak. */
+ /* Állat gomb nincs: az állatok automatikusan érkeznek (updateAnimals). */
  var modeBtn=addBtn("Üzemmód: Megfigyelő",function(){ modeIdx=(modeIdx+1)%modes.length; var m=modes[modeIdx]; modeBtn.textContent="Üzemmód: "+m; window.GiraffePubMode=m; toast("Üzemmód: "+m,4);
    if(m==="PROJECTOR MODE"||m==="TV"){ if(!state.projector) toggleProjector(); } else if(state.projector) toggleProjector();
-   if(m==="Káosz") setTimeout(fireEvent,1500); });
+ });
  modeBtn.id="btnMode";
- addBtn("🌦 Időjárás",function(){ weather=["napsütés","felhős","eső","szél","köd","zivatar","hó"][Math.floor(Math.random()*7)]; toast("Időjárás: "+weather,4); });
- setInterval(function(){ if(!state.paused&&Math.random()<.35) fireEvent(); },75000);
- if(!settings.versionUrl){ settings.versionUrl="https://zsirafmix.github.io/giraffe-pub-simulator/version.json"; }
+ /* Időjárás gomb nincs: az időjárás magától változik 3-6 percenként. */
+ setInterval(function(){ if(state.paused) return;
+   weather=["napsütés","felhős","eső","szél","köd","zivatar","hó"][Math.floor(Math.random()*7)];
+   toast("🌦 Időjárás: "+weather,4); },180000+Math.random()*180000);
+ /* Abszurd események automatikusan, módonkénti gyakorisággal,
+    nyugalmi időszakokkal (az időköz maga a nyugalom). */
+ var nextAbsurd=Date.now()+(30+Math.random()*60)*1000;
+ setInterval(function(){
+   if(state.paused||Date.now()<nextAbsurd) return;
+   fireEvent();
+   var iv=(window.GiraffePubAuto?window.GiraffePubAuto.absurdEventInterval(window.GiraffePubMode||"Megfigyelő"):[60,120]);
+   nextAbsurd=Date.now()+(iv[0]+Math.random()*(iv[1]-iv[0]))*1000;
+ },5000);
+ /* versionUrl üresen marad: a frissítés forrása Drive, tartalék GitHub Pages (updateSource). */
  window.GiraffePubSpec={types:TYPES.length,animals:animals.length,events:eventBase.length*actors.length,sentenceCombos:combos,modes:modes,fireEvent:fireEvent};
 })();
 

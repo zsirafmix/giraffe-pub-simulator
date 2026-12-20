@@ -28,7 +28,16 @@ ok(html.includes('natív kattintása él'),'hiányzik fókuszált gomb védelem'
 // 7) nincs duplikált keresőgomb, van projektor-kilépő
 ok(!html.includes('📻 Keresés'),'duplikált keresőgomb maradt');
 ok(html.includes('btnExitProjector'),'nincs projektor kilépő gomb');
-// 8) verzió
-ok(html.includes('APP_VERSION = "1.0.2"'),'verzió nem 1.0.2');
+// 7b) nincs kézi indítógomb (állat/esemény/zenész/meccs/születésnap/időjárás automatikus)
+['🐾 Állat','★ Esemény','Zenész hívása','event-musician','event-football','event-birthday'].forEach(k=>
+  ok(!html.includes(k),'kézi indítógomb maradt: '+k));
+// 8) verzió + verziókijelzés (HUD cím mellett és gyorsmenüben, APP_VERSION konstansból)
+ok(html.includes('APP_VERSION = "1.0.3"'),'verzió nem 1.0.3');
+ok(html.includes('id="versionBadge"'),'nincs verziókijelzés a HUD-ban');
+ok(html.includes('$("versionBadge").textContent="v"+APP_VERSION'),'HUD verzió nem az APP_VERSION konstansból jön');
+ok(html.includes('id="quickVersion"'),'nincs verziókijelzés a gyorsmenüben');
+ok(html.includes('$("quickVersion").textContent="v"+APP_VERSION'),'gyorsmenü verzió nem az APP_VERSION konstansból jön');
+// projektor módban a HUD (vele a verziókijelzés) rejtett
+ok(html.includes('body.projector #hud,body.projector #radioBar{display:none}'),'projektor módban a HUD nem rejtett');
 if(fail){ console.error(fail+' hiba'); process.exit(1); }
 console.log('BUTTON_RADIO_AUDIT_OK gombok='+btnIds.length+' állomások='+stations.length);
