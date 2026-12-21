@@ -26,7 +26,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * GIRAFFE PUB SIMULATOR – natív mód (v1.3.0).
+ * GIRAFFE PUB SIMULATOR – natív mód (v1.3.1).
  *
  * WebView nélkül, natív Kotlin Canvas-szal rajzolja a kocsmát 1280x720
  * belső felbontásban. Azért készült, mert a HY320 Pro projektoron a
@@ -100,15 +100,33 @@ class NativePubView(
             "Itt a történetek sosem fogynak el.", "A zenegép jó számokat játszik ma."
         )
         val HORROR_LINES = listOf(
-            "Hallottátok azt a sikolyt? 😱", "A lámpa megint villog...",
-            "Valaki áll a sarokban, vagy árnyék?", "A ködben mozgást láttam!",
-            "Csapos, zárd be az ajtót!", "A szellem megint itt jár!",
-            "Ne menj ki egyedül a sötétbe!", "A falon árnyék mozog magától!",
-            "A gyertya magától aludt el!", "Ki kopog az ablakon ilyenkor?",
-            "A sötétben valaki a nevemet suttogta.", "Ez már nem játék, komolyan!",
-            "A szellem a zenegépnél áll!", "A lámpák sorban alszanak ki...",
-            "Ma éjjel senki nem megy haza egyedül.", "Segítség! Valaki segítsen! 😱"
+            "Hallottátok azt a sikolyt? 😱", "Világos van, mégis mindenki egymást öli!",
+            "Vér van a padlón, csapos, felmosót!", "A kutya rátámadt valakire, segítség!",
+            "Csapos, zárd be az ajtót!", "A szellem fényes nappal is itt lebeg!",
+            "Ne állj a zsiráf feje közelébe!", "A macska karmol, a tyúk csőröz!",
+            "Láttátok? Korsóval ütötték fejbe!", "Ki kopog az ablakon ilyenkor?",
+            "Vér fröccsent a ruhámra, úristen!", "Ez már nem játék, komolyan!",
+            "A szellem a zenegépnél áll!", "A ló rúg, a kecske öklel, fussatok!",
+            "A vérfolt egyre nagyobb a padlón!", "Segítség! Valaki segítsen! 😱"
         )
+        // 1.3.1: változatos horror támadásmódok (ember/állat, vérrel)
+        val HORROR_ATTACKS = listOf(
+            "knife" to "🔪 Késelés! Folyik a vér!",
+            "mug" to "🍺 Korsó fejbe! Vér és sör fröccsen!",
+            "chair" to "🪑 Székkel ütés! Folyik a vér!",
+            "cue" to "🎱 Biliárddákó! Vér a padlón!",
+            "bottle" to "🍾 Üveggel ütés! Folyik a vér!",
+            "choke" to "😱 Fojtogatás! Valaki segítsen!",
+            "bite" to "🦷 Harapás! Vérig harapta!",
+            "gore" to "🐐 Öklelés! Folyik a vér!",
+            "kick" to "🐴 Rúgás! Vér fakadt!",
+            "peck" to "🐔 Csőrözés! Véresre csípte!",
+            "giraffe-head" to "🦒 A zsiráf fejjel ütött! Folyik a vér!",
+            "scratch" to "🐱 Karmolás! Véres karmok!",
+            "monkey-hit" to "🐒 Majomütés! Vér mindenütt!",
+            "trample" to "🐾 Taposás! Folyik a vér!"
+        )
+        val ANIMAL_NAMES = listOf("macska", "kutya", "kecske", "tyúk", "ló", "pingvin", "zsiráf")
         val DRUNK_LINES = listOf(
             "Hoppá, a padló megmozdult! 🥴", "A korsóm magától esett le!",
             "Szeretlek benneteket mind!", "Énekeljünk még egy nótát!",
@@ -142,7 +160,7 @@ class NativePubView(
         var bubble = ""; var bubbleUntil = 0f
         var nextTalk = 0f; var leaveAt = 0f; var phase = 0f
         var hat = false
-        var fallUntil = 0f; var sleepUntil = 0f; var hugUntil = 0f; var collapsed = false
+        var fallUntil = 0f; var sleepUntil = 0f; var hugUntil = 0f; var collapsed = false; var wound = false
     }
     private val guests = mutableListOf<Guest>()
     // Ülőhelyek: 4 asztal x 3 szék + 4 bárszék
@@ -151,12 +169,14 @@ class NativePubView(
     private var bartenderX = 1050f
     private var nextGuestAt = 1f
     private var nextAnimalAt = 25f
-    private var animalKind = 0; private var animalX = -80f; private var animalActive = false
+    private var animalKind = 0; private var animalX = -80f; private var animalY = 648f
+    private var animalActive = false; private var animalWound = false; private var animalDead = false
+    private var animalDeadUntil = 0f
     private var nextFightAt = 70f
     private var fightUntil = 0f; private var fightA: Guest? = null; private var fightB: Guest? = null
     private var mugX = 0f; private var mugY = 0f; private var mugVx = 0f; private var mugVy = 0f
     private var mugActive = false
-    // --- 1.3.0: buborékok, horror, részeg ---
+    // --- 1.3.0: buborékok, horror, részeg; 1.3.1: világos horror vérrel ---
     private val prefs = context.getSharedPreferences("giraffe_pub_native", Context.MODE_PRIVATE)
     private var bubblesOn = prefs.getBoolean("bubbles", true)
     private var maxBubbles = prefs.getInt("maxBubbles", 6).coerceIn(0, 12)
@@ -166,6 +186,12 @@ class NativePubView(
     private var nextHorrorAt = 8f
     private var horrorUntil = 0f; private var horrorA: Guest? = null; private var horrorB: Guest? = null
     private var horrorKill = false
+    private var severeOn = prefs.getBoolean("severe", true)
+    private var horrorAttackKind = "knife"
+    private var horrorAnimalAttacker = false; private var horrorAnimalVictim = false
+    private var horrorMx = 640f; private var horrorMy = 560f; private var horrorStrikes = 0
+    private val bloodStains = mutableListOf<FloatArray>() // x, y, sugár, élet, maxÉlet
+    private val bloodDrops = mutableListOf<FloatArray>() // x, y, vx, vy, élet
     private val ghosts = mutableListOf<FloatArray>() // x, y, születés, élettartam
     private var nextDrunkAt = 5f
     private val tippedTables = mutableMapOf<Int, Float>()
@@ -295,14 +321,33 @@ class NativePubView(
         // csapos sétál a pult mögött
         bartenderX += sin(t * 0.35f) * 22f * dt
         bartenderX = bartenderX.coerceIn(920f, 1180f)
-        // állat
+        // állat (horror módban gyakrabban és változatos fajokkal jön)
         if (!animalActive && t > nextAnimalAt) {
-            animalActive = true; animalKind = rnd.nextInt(3); animalX = -70f
-            toast(when (animalKind) { 0 -> "🐱 Egy macska tévedt be!"; 1 -> "🐶 Egy kutya jött be!"; else -> "🐐 Egy kecske a kocsmában!" })
+            animalActive = true; animalKind = rnd.nextInt(ANIMAL_NAMES.size)
+            animalX = -70f; animalY = 600f + rnd.nextFloat() * 55f
+            animalWound = false; animalDead = false
+            toast("🐾 Egy ${ANIMAL_NAMES[animalKind]} tévedt be a kocsmába!")
         }
-        if (animalActive) {
+        if (animalActive && horrorUntil == 0f && !animalDead) {
             animalX += 55f * dt
-            if (animalX > W + 80f) { animalActive = false; nextAnimalAt = t + 40f + rnd.nextFloat() * 70f }
+            if (animalX > W + 80f) {
+                animalActive = false
+                nextAnimalAt = t + if (horrorOn) 4f + rnd.nextFloat() * 8f
+                                   else 40f + rnd.nextFloat() * 70f
+            }
+        }
+        if (animalDead && t > animalDeadUntil) {
+            animalActive = false; animalDead = false
+            nextAnimalAt = t + if (horrorOn) 4f + rnd.nextFloat() * 8f else 40f
+        }
+        // vérfoltok öregedése; a csapos felmosása gyorsítja
+        val mopping = bloodStains.isNotEmpty() && horrorUntil == 0f
+        bloodStains.removeAll { st -> st[3] -= dt * if (mopping) 7f else 1f; st[3] <= 0f }
+        val dropIt = bloodDrops.iterator()
+        while (dropIt.hasNext()) {
+            val d = dropIt.next()
+            d[0] += d[2] * dt; d[1] += d[3] * dt; d[3] += 620f * dt; d[4] -= dt
+            if (d[4] <= 0f) dropIt.remove()
         }
         // verekedés
         if (fightUntil == 0f && t > nextFightAt) {
@@ -337,42 +382,119 @@ class NativePubView(
             mugX += mugVx * dt; mugY += mugVy * dt; mugVy += 620f * dt
             if (mugY > 640f) mugActive = false
         }
-        // --- horror mód: támadás, szellem, összeesés (gore nélkül) ---
+        // --- horror mód (1.3.1): VILÁGOS kocsma, emberek és állatok
+        //     változatos módon gyilkolják egymást, folyik a vér ---
         ghosts.removeAll { t - it[2] > it[3] }
         if (horrorOn && horrorUntil == 0f && t > nextHorrorAt && fightUntil == 0f) {
             val seated = guests.filter { it.state == 1 && !it.collapsed }
-            if (seated.size >= 2) {
-                horrorA = seated[rnd.nextInt(seated.size)]
-                horrorB = seated.firstOrNull { it !== horrorA }
-                if (horrorB != null) {
-                    horrorKill = rnd.nextFloat() < 0.5f
-                    horrorA!!.state = 3; horrorB!!.state = 3
-                    say(horrorA!!, pickLine(HORROR_LINES), 3.5f)
-                    say(horrorB!!, "Segítség! 😱", 3f)
-                    horrorUntil = t + 7f
-                    toast(if (horrorKill) "👻 Horror: támadás a sötétben!" else "👻 Horror: ijesztő támadás!")
+            val animalReady = animalActive && !animalDead
+            // párosítás: vendég-vendég, vendég-állat, állat-vendég
+            val combo = when {
+                seated.size >= 2 && animalReady -> rnd.nextInt(3)
+                animalReady && seated.isNotEmpty() -> 1 + rnd.nextInt(2)
+                seated.size >= 2 -> 0
+                else -> -1
+            }
+            if (combo >= 0) {
+                horrorAnimalAttacker = combo == 2
+                horrorAnimalVictim = combo == 1
+                horrorA = if (horrorAnimalAttacker) null else seated[rnd.nextInt(seated.size)]
+                horrorB = when {
+                    horrorAnimalVictim -> null
+                    horrorA != null -> seated.firstOrNull { it !== horrorA }
+                    else -> seated[rnd.nextInt(seated.size)]
+                }
+                if (horrorAnimalAttacker || horrorA != null) {
+                    if (horrorAnimalVictim || horrorB != null) {
+                        horrorKill = severeOn && rnd.nextFloat() < 0.5f
+                        horrorAttackKind = when {
+                            horrorAnimalAttacker -> when (animalKind) {
+                                0 -> "scratch"; 1 -> "bite"; 2 -> "gore"
+                                3, 5 -> "peck"; 4 -> if (rnd.nextBoolean()) "kick" else "trample"
+                                else -> "giraffe-head"
+                            }
+                            horrorAnimalVictim -> listOf("knife", "mug", "chair", "cue", "bottle")
+                                .let { it[rnd.nextInt(it.size)] }
+                            else -> listOf("knife", "mug", "chair", "cue", "bottle", "choke")
+                                .let { it[rnd.nextInt(it.size)] }
+                        }
+                        horrorA?.state = 3; horrorB?.state = 3
+                        val ax = if (horrorAnimalAttacker) animalX else horrorA!!.x
+                        val ay = if (horrorAnimalAttacker) animalY else horrorA!!.y
+                        val bx = if (horrorAnimalVictim) animalX else horrorB!!.x
+                        val by = if (horrorAnimalVictim) animalY else horrorB!!.y
+                        horrorMx = ((ax + bx) / 2f).coerceIn(300f, 980f)
+                        horrorMy = maxOf(ay, by).coerceIn(500f, 640f)
+                        horrorStrikes = 0
+                        horrorA?.let { say(it, pickLine(HORROR_LINES), 3.5f) }
+                        horrorB?.let { say(it, "Segítség! 😱", 3f) }
+                        horrorUntil = t + 7f
+                        val label = HORROR_ATTACKS.firstOrNull { it.first == horrorAttackKind }?.second
+                        toast(if (severeOn) (label ?: "👻 Horror támadás!")
+                              else "👻 Horror: ijesztő támadás, de senki nem hal meg és vér sem folyik!")
+                    }
                 }
             }
             nextHorrorAt = t + 9f + rnd.nextFloat() * 12f
         }
-        if (horrorUntil > 0f && t > horrorUntil) {
-            val b = horrorB
-            if (b != null) {
-                ghosts.add(floatArrayOf(b.x, b.y - 90f, t, 9f))
-                if (horrorKill) {
-                    b.collapsed = true; b.state = 4
-                    toast("👻 ${b.name} szelleme felszállt...")
-                    // a test eltűnik, új vendég jön helyette
-                    handler.postDelayed({ guests.remove(b) }, 5200)
-                } else {
-                    if (b.seat >= 0) { b.state = 1; b.x = seats[b.seat].first; b.y = seats[b.seat].second }
-                    say(b, "Élek... de a szellemet láttam! 👻", 3.5f)
+        if (horrorUntil > 0f) {
+            val remain = horrorUntil - t
+            val lunge = maxOf(0f, sin((7f - remain) * 5.2f)) * 22f
+            if (horrorAnimalAttacker) { animalX = horrorMx - 52f + lunge; animalY = horrorMy }
+            else horrorA?.let { it.x = horrorMx - 42f + lunge; it.y = horrorMy }
+            if (horrorAnimalVictim) { animalX = horrorMx + 52f; animalY = horrorMy }
+            else horrorB?.let { it.x = horrorMx + 42f; it.y = horrorMy }
+            // csapások: vérfröccsenés + padlófolt (csak súlyos eseményekkel)
+            val strikeAt = listOf(4.8f, 3.4f, 2.0f)
+            if (horrorStrikes < strikeAt.size && remain < strikeAt[horrorStrikes]) {
+                horrorStrikes++
+                if (severeOn) {
+                    val vx = horrorMx + 42f; val vy = horrorMy
+                    if (horrorAnimalVictim) animalWound = true else horrorB?.wound = true
+                    if (!horrorAnimalAttacker) horrorA?.wound = true
+                    repeat(22) {
+                        bloodDrops.add(floatArrayOf(vx, vy - 70f,
+                            (rnd.nextFloat() - 0.5f) * 320f, -60f - rnd.nextFloat() * 190f,
+                            0.6f + rnd.nextFloat() * 0.7f))
+                    }
+                    bloodStains.add(floatArrayOf(vx + (rnd.nextFloat() - 0.5f) * 36f,
+                        vy + 8f, 34f + rnd.nextFloat() * 22f, 65f, 65f))
+                    if (bloodStains.size > 14) bloodStains.removeAt(0)
+                }
+                if (horrorKill && horrorStrikes >= 2) {
+                    if (horrorAnimalVictim) animalDead = true
+                    else horrorB?.let { it.collapsed = true }
                 }
             }
-            horrorA?.let { a ->
-                if (a.seat >= 0) { a.state = 1; a.x = seats[a.seat].first; a.y = seats[a.seat].second }
+            if (t > horrorUntil) {
+                val victimName = if (horrorAnimalVictim) "a ${ANIMAL_NAMES[animalKind]}"
+                                 else horrorB?.name ?: "valaki"
+                ghosts.add(floatArrayOf(horrorMx + 42f, horrorMy - 90f, t, 9f))
+                if (horrorKill) {
+                    toast("👻 $victimName szelleme felszállt a világos kocsma fölé...")
+                    if (horrorAnimalVictim) {
+                        animalDead = true; animalDeadUntil = t + 5.2f
+                    } else horrorB?.let { b ->
+                        b.collapsed = true; b.state = 4
+                        handler.postDelayed({ guests.remove(b) }, 5200)
+                    }
+                } else {
+                    horrorB?.let { b ->
+                        if (b.seat >= 0) { b.state = 1; b.x = seats[b.seat].first; b.y = seats[b.seat].second }
+                        say(b, if (severeOn) "Élek... de folyik a vérem! 🩸"
+                               else "Élek... de a szellemet láttam! 👻", 3.5f)
+                    }
+                    if (horrorAnimalVictim) animalY = 620f
+                    toast(if (severeOn) "🩸 $victimName életben maradt, de véresen. A csapos felmossa a vért."
+                          else "👻 Szellem jelent meg, de $victimName életben maradt.")
+                }
+                horrorA?.let { a ->
+                    if (a.seat >= 0) { a.state = 1; a.x = seats[a.seat].first; a.y = seats[a.seat].second }
+                }
+                if (bloodStains.isNotEmpty()) toast("🧹 A csapos felmossa a vért a padlóról...")
+                horrorA = null; horrorB = null; horrorUntil = 0f
+                horrorAnimalAttacker = false; horrorAnimalVictim = false
             }
-            horrorA = null; horrorB = null; horrorUntil = 0f
         }
         if (horrorOn && rnd.nextFloat() < dt * 0.03f)
             ghosts.add(floatArrayOf(180f + rnd.nextFloat() * 920f, 320f + rnd.nextFloat() * 200f, t, 8f))
@@ -544,13 +666,14 @@ class NativePubView(
         "💬 Buborékok száma: $maxBubbles – OK: +1 (0–12)",
         if (horrorOn) "👻 Horror mód: be – OK: ki" else "👻 Horror mód: ki – OK: be",
         if (drunkOn) "🥴 Részeg mód: be – OK: ki" else "🥴 Részeg mód: ki – OK: be",
+        if (severeOn) "🚨 Súlyos események: be – OK: ki" else "🚨 Súlyos események: ki (horror sem öl) – OK: be",
         "🌐 WebView mód (teljes motor)",
         "🚪 Kilépés"
     )
 
     private fun saveModePrefs() {
         prefs.edit().putBoolean("bubbles", bubblesOn).putInt("maxBubbles", maxBubbles)
-            .putBoolean("horror", horrorOn).putBoolean("drunk", drunkOn).apply()
+            .putBoolean("horror", horrorOn).putBoolean("drunk", drunkOn).putBoolean("severe", severeOn).apply()
     }
 
     private fun activateMenu() {
@@ -572,13 +695,15 @@ class NativePubView(
                    if (maxBubbles <= 0) guests.forEach { it.bubbleUntil = 0f }
                    saveModePrefs(); toast("💬 Egyszerre $maxBubbles buborék") }
             5 -> { horrorOn = !horrorOn; saveModePrefs()
-                   if (horrorOn) nextHorrorAt = t + 4f
-                   toast(if (horrorOn) "👻 Horror mód be – sötét, köd, szellemek..." else "🌅 Horror mód ki") }
+                   if (horrorOn) { nextHorrorAt = t + 4f; if (!animalActive) nextAnimalAt = t + 1f }
+                   toast(if (horrorOn) "👻 Horror mód be – világos kocsma, de folyik a vér!" else "🌅 Horror mód ki") }
             6 -> { drunkOn = !drunkOn; saveModePrefs()
                    if (drunkOn) nextDrunkAt = t + 3f
                    toast(if (drunkOn) "🥴 Részeg mód be!" else "☕ Részeg mód ki") }
-            7 -> { stop(); onSwitchToWeb() }
-            8 -> { stop(); onExit() }
+            7 -> { severeOn = !severeOn; saveModePrefs()
+                   toast(if (severeOn) "🚨 Súlyos események be" else "🚨 Súlyos események ki – a horror sem öl") }
+            8 -> { stop(); onSwitchToWeb() }
+            9 -> { stop(); onExit() }
         }
     }
 
@@ -617,8 +742,8 @@ class NativePubView(
             else {
                 val items = menuItems()
                 for (i in items.indices) {
-                    val y0 = 196f + i * 50f
-                    if (ix in 340f..940f && iy in y0..y0 + 46f) { menuSel = i; activateMenu(); break }
+                    val y0 = 186f + i * 46f
+                    if (ix in 340f..940f && iy in y0..y0 + 43f) { menuSel = i; activateMenu(); break }
                 }
             }
             invalidate()
@@ -670,7 +795,7 @@ class NativePubView(
             circle(c, x, 84f, 17f, Color.rgb(255, 240, 190))
         }
         text(c, "🦒 GIRAFFE PUB", 36f, 58f, 40f, Color.rgb(255, 226, 160))
-        text(c, "v1.3.0 · NATÍV MÓD", 38f, 92f, 22f, Color.rgb(255, 240, 210))
+        text(c, "v1.3.1 · NATÍV MÓD", 38f, 92f, 22f, Color.rgb(255, 240, 210))
         val clock = SimpleDateFormat("HH:mm", Locale("hu")).format(Date())
         text(c, clock, W - 36f, 58f, 40f, Color.rgb(255, 226, 160), Paint.Align.RIGHT)
 
@@ -681,6 +806,7 @@ class NativePubView(
 
         // asztalok és vendégek (mélység szerint)
         for ((idx, pair) in tables.withIndex()) drawTable(c, pair.first, pair.second, (tippedTables[idx] ?: 0f) > t)
+        drawBloodStains(c) // vérfoltok/tócsák a padlón
         val sorted = guests.sortedBy { it.y }
         for (g in sorted) drawGuest(c, g)
         if (animalActive) drawAnimal(c)
@@ -702,6 +828,7 @@ class NativePubView(
             }
         }
         drawHorrorOverlay(c)
+        for (d in bloodDrops) circle(c, d[0], d[1], 4.5f, Color.rgb(176, 18, 30)) // vérfröccsenés
         // alsó sáv: rádió + súgó
         rect(c, 0f, H - 46f, W, 46f, Color.argb(210, 30, 18, 8))
         text(c, "📻 ${STATIONS[radioIdx].first} · $radioState" +
@@ -718,28 +845,47 @@ class NativePubView(
         if (menuOpen) drawMenu(c)
     }
 
-    private fun drawHorrorOverlay(c: Canvas) {
-        if (!horrorOn && ghosts.isEmpty()) return
-        if (horrorOn) {
-            rect(c, 0f, 0f, W, H, Color.argb(118, 5, 4, 20))
-            for (lx in listOf(300f, 640f, 980f)) {
-                paint.color = Color.argb(52, 255, 52, 52); paint.style = Paint.Style.FILL
-                c.drawCircle(lx, 96f, 240f, paint)
-                circle(c, lx, 92f, 10f, Color.rgb(255, 90, 90))
-            }
-            for (i in 0..8) { // köd
-                val fx = ((i * 173f + t * 22f * (if (i % 2 == 0) 1f else -1f)) % (W + 320f)) - 160f
-                val fy = 560f + (i % 3) * 52f
-                paint.color = Color.argb(34, 205, 215, 232); paint.style = Paint.Style.FILL
-                c.drawOval(RectF(fx - 150f, fy - 30f, fx + 150f, fy + 30f), paint)
+    private fun drawBloodStains(c: Canvas) {
+        for (st in bloodStains) {
+            val alpha = (235f * (st[3] / st[4])).toInt().coerceIn(0, 235)
+            paint.color = Color.argb(alpha, 150, 14, 24); paint.style = Paint.Style.FILL
+            c.drawOval(RectF(st[0] - st[2], st[1] - st[2] * 0.3f, st[0] + st[2], st[1] + st[2] * 0.3f), paint)
+            paint.color = Color.argb(alpha, 190, 24, 36)
+            c.drawOval(RectF(st[0] - st[2] * 0.6f, st[1] - st[2] * 0.2f,
+                st[0] + st[2] * 0.25f, st[1] + st[2] * 0.16f), paint)
+            for (i in 0..6) { // fröccsenési cseppek
+                val a = i * 0.9f + st[0] * 0.01f
+                circle(c, st[0] + kotlin.math.cos(a) * st[2] * 1.15f,
+                    st[1] + sin(a) * st[2] * 0.36f, 4f, Color.argb(alpha, 176, 18, 30))
             }
         }
-        for (gh in ghosts) { // szellem
+    }
+
+    private fun drawHorrorOverlay(c: Canvas) {
+        // 1.3.1: NINCS sötétítés, vörös lámpa és köd – a kocsma világos
+        // marad. Csak a támadás jele és a szellemek rajzolódnak.
+        if (horrorUntil > 0f) {
+            val icon = when (horrorAttackKind) {
+                "knife" -> "🔪"; "mug" -> "🍺"; "chair" -> "🪑"; "cue" -> "🎱"
+                "bottle" -> "🍾"; "choke" -> "✋"; "bite" -> "🦷"; "gore" -> "🐐"
+                "kick" -> "🐴"; "peck" -> "🐔"; "giraffe-head" -> "🦒"
+                "scratch" -> "🐱"; "monkey-hit" -> "🐒"; else -> "🐾"
+            }
+            val swing = sin(t * 16f) * 16f
+            text(c, icon, horrorMx + swing, horrorMy - 118f, 52f, Color.WHITE, Paint.Align.CENTER)
+            text(c, "✦", horrorMx + 42f, horrorMy - 128f + sin(t * 14f) * 6f, 30f,
+                Color.rgb(255, 215, 106), Paint.Align.CENTER)
+            if (severeOn) for (i in 0..7) // vér a levegőben csapáskor
+                circle(c, horrorMx + 30f + sin(t * 9f + i * 2.4f) * 42f,
+                    horrorMy - 70f + kotlin.math.cos(t * 11f + i) * 30f,
+                    5f, Color.rgb(190, 24, 36))
+        }
+        for (gh in ghosts) { // szellem: világosban is jól látható
             val age = t - gh[2]
-            val alpha = (170f * (1f - age / gh[3])).toInt().coerceIn(0, 190)
+            val alpha = (225f * (1f - age / gh[3])).toInt().coerceIn(0, 235)
             val gx = gh[0] + sin(t * 1.7f + gh[2]) * 14f
             val gy = gh[1] - age * 13f + sin(t * 4f + gh[2]) * 6f
-            paint.color = Color.argb(alpha, 238, 246, 255); paint.style = Paint.Style.FILL
+            paint.color = Color.argb(alpha, 255, 255, 255); paint.style = Paint.Style.FILL
             val path = android.graphics.Path()
             path.moveTo(gx - 27f, gy + 34f)
             path.lineTo(gx - 27f, gy - 20f)
@@ -748,9 +894,11 @@ class NativePubView(
             for (i in 0..3) path.quadTo(gx + 20f - i * 14f, gy + 20f, gx + 13f - i * 14f, gy + 34f)
             path.close()
             c.drawPath(path, paint)
-            circle(c, gx - 10f, gy - 38f, 5f, Color.argb(alpha + 40, 20, 24, 44))
-            circle(c, gx + 10f, gy - 38f, 5f, Color.argb(alpha + 40, 20, 24, 44))
-            paint.color = Color.argb(alpha + 40, 20, 24, 44)
+            paint.color = Color.argb(alpha, 38, 92, 104); paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 3f; c.drawPath(path, paint)
+            circle(c, gx - 10f, gy - 38f, 5f, Color.argb(alpha, 20, 24, 44))
+            circle(c, gx + 10f, gy - 38f, 5f, Color.argb(alpha, 20, 24, 44))
+            paint.color = Color.argb(alpha, 20, 24, 44); paint.style = Paint.Style.FILL
             c.drawOval(RectF(gx - 6f, gy - 26f, gx + 6f, gy - 8f), paint)
         }
     }
@@ -856,7 +1004,7 @@ class NativePubView(
             rect(c, bx + 5f, 104f, 6f, 16f, bottleColors[i % bottleColors.size])
         }
         // csapos (csak felsőtest, a pult takarja az alsót)
-        drawPerson(c, bartenderX, if (horrorOn) 382f else 330f, Color.rgb(245, 245, 240), Color.rgb(241, 194, 125),
+        drawPerson(c, bartenderX, if (horrorUntil > 0f) 382f else 330f, Color.rgb(245, 245, 240), Color.rgb(241, 194, 125),
             Color.rgb(60, 40, 25), hat = false, seated = false, phase = 0f, bartender = true)
         // pult eleje a csapos után rajzolódik
         rect(c, 895f, 330f, 365f, 130f, Color.rgb(110, 66, 34))
@@ -875,6 +1023,13 @@ class NativePubView(
             rect(c, mx, 286f, 20f, 8f, Color.WHITE)
         }
         text(c, "🍺", 1075f, 300f, 30f, Color.WHITE, Paint.Align.CENTER)
+        if (bloodStains.isNotEmpty() && horrorUntil == 0f) { // felmosó a csaposnál
+            line(c, bartenderX + 30f, 268f, bartenderX + 58f, 352f, Color.rgb(138, 90, 43), 6f)
+            paint.color = Color.rgb(220, 225, 230); paint.style = Paint.Style.FILL
+            c.drawOval(RectF(bartenderX + 34f, 344f, bartenderX + 86f, 368f), paint)
+            paint.color = Color.argb(170, 176, 18, 30)
+            c.drawOval(RectF(bartenderX + 48f, 350f, bartenderX + 76f, 364f), paint)
+        }
     }
 
     private fun drawTable(c: Canvas, tx: Float, ty: Float, tipped: Boolean = false) {
@@ -953,12 +1108,23 @@ class NativePubView(
             circle(c, g.x - 72f, g.y - 8f, 21f, g.skin)
             line(c, g.x + 26f, g.y - 4f, g.x + 74f, g.y + 4f, Color.rgb(52, 58, 92), 13f)
             line(c, g.x + 24f, g.y + 6f, g.x + 66f, g.y + 16f, Color.rgb(52, 58, 92), 13f)
+            if (g.wound) { // vérfolt a ruhán és a test alatt
+                paint.color = Color.argb(225, 165, 18, 28); paint.style = Paint.Style.FILL
+                c.drawOval(RectF(g.x - 52f, g.y + 2f, g.x + 40f, g.y + 18f), paint)
+                paint.color = Color.rgb(195, 24, 36)
+                c.drawOval(RectF(g.x - 24f, g.y - 14f, g.x + 8f, g.y + 4f), paint)
+            }
             for (i in 0..2) text(c, "⭐", g.x - 72f + sin(t * 6f + i * 2.1f) * 30f,
                 g.y - 44f, 22f, Color.YELLOW, Paint.Align.CENTER)
             return
         }
         val sway = if (drunkOn) sin(t * 4.5f + g.phase * 3f) * 9f else 0f
         drawPerson(c, g.x + sway, g.y, g.shirt, g.skin, g.hair, g.hat, seated = g.state == 1, phase = g.phase)
+        if (g.wound) { // vérfolt a ruhán csepegéssel
+            paint.color = Color.rgb(195, 24, 36); paint.style = Paint.Style.FILL
+            c.drawOval(RectF(g.x + sway - 12f, g.y - 42f, g.x + sway + 14f, g.y - 18f), paint)
+            line(c, g.x + sway + 4f, g.y - 20f, g.x + sway + 7f, g.y + 4f, Color.rgb(165, 18, 28), 5f)
+        }
         if (t < g.hugUntil) text(c, "💗", g.x + sway, g.y - 128f, 28f, Color.WHITE, Paint.Align.CENTER)
         if (t < g.sleepUntil) text(c, "Z z z", g.x + 34f, g.y - 112f, 24f,
             Color.rgb(207, 228, 255), Paint.Align.CENTER)
@@ -972,15 +1138,47 @@ class NativePubView(
     }
 
     private fun drawAnimal(c: Canvas) {
-        val y = 648f + sin(t * 10f) * 3f
-        val body = when (animalKind) { 0 -> Color.rgb(240, 150, 60); 1 -> Color.rgb(150, 105, 65); else -> Color.rgb(235, 230, 220) }
+        val y = animalY + if (animalDead) 0f else sin(t * 10f) * 3f
+        val body = when (animalKind) {
+            0 -> Color.rgb(240, 150, 60); 1 -> Color.rgb(150, 105, 65)
+            2 -> Color.rgb(235, 230, 220); 3 -> Color.rgb(245, 240, 230)
+            4 -> Color.rgb(120, 78, 45); 5 -> Color.rgb(45, 50, 70)
+            else -> Color.rgb(227, 185, 89)
+        }
+        if (animalDead) { // elpusztult állat vérfolttal
+            paint.color = Color.argb(225, 165, 18, 28); paint.style = Paint.Style.FILL
+            c.drawOval(RectF(animalX - 58f, y - 6f, animalX + 62f, y + 18f), paint)
+            paint.color = body
+            c.drawOval(RectF(animalX - 46f, y - 30f, animalX + 40f, y + 2f), paint)
+            circle(c, animalX + 48f, y - 18f, 19f, body)
+            for (dx in listOf(-30f, -10f, 14f, 30f))
+                line(c, animalX + dx, y - 24f, animalX + dx + 6f, y - 58f, body, 9f)
+            paint.color = Color.rgb(195, 24, 36)
+            c.drawOval(RectF(animalX - 22f, y - 26f, animalX + 18f, y - 4f), paint)
+            line(c, animalX + 42f, y - 24f, animalX + 54f, y - 12f, Color.BLACK, 4f)
+            line(c, animalX + 54f, y - 24f, animalX + 42f, y - 12f, Color.BLACK, 4f)
+            return
+        }
         paint.color = body; paint.style = Paint.Style.FILL
+        val big = animalKind == 4 || animalKind == 6
         c.drawOval(RectF(animalX - 42f, y - 42f, animalX + 42f, y - 4f), paint)
-        circle(c, animalX + 46f, y - 48f, 20f, body)
+        if (animalKind == 6) rect(c, animalX + 28f, y - 104f, 17f, 66f, body) // zsiráfnyak
+        circle(c, animalX + 46f, y - if (animalKind == 6) 108f else 48f, 20f, body)
+        if (animalKind == 5) { // pingvin hasa
+            paint.color = Color.WHITE
+            c.drawOval(RectF(animalX - 24f, y - 40f, animalX + 28f, y - 6f), paint)
+        }
         for (dx in listOf(-28f, -10f, 16f, 32f))
-            line(c, animalX + dx, y - 8f, animalX + dx + sin(t * 12f + dx) * 6f, y + 22f, body, 9f)
+            line(c, animalX + dx, y - 8f, animalX + dx + sin(t * 12f + dx) * 6f,
+                y + if (big) 30f else 22f, body, 9f)
         line(c, animalX - 40f, y - 38f, animalX - 62f, y - 62f + sin(t * 7f) * 8f, body, 8f)
-        circle(c, animalX + 53f, y - 52f, 3.5f, Color.BLACK)
+        circle(c, animalX + 53f, y - if (animalKind == 6) 112f else 52f, 3.5f, Color.BLACK)
+        if (animalKind == 3 || animalKind == 5) { // csőr
+            paint.color = Color.rgb(232, 161, 58)
+            val p = android.graphics.Path()
+            p.moveTo(animalX + 62f, y - 52f); p.lineTo(animalX + 84f, y - 45f)
+            p.lineTo(animalX + 62f, y - 38f); p.close(); c.drawPath(p, paint)
+        }
         if (animalKind == 0) { // macskafül
             paint.color = body
             val p = android.graphics.Path()
@@ -990,6 +1188,11 @@ class NativePubView(
         if (animalKind == 2) { // kecskeszarv
             line(c, animalX + 38f, y - 64f, animalX + 26f, y - 86f, Color.rgb(190, 175, 150), 6f)
             line(c, animalX + 50f, y - 66f, animalX + 42f, y - 88f, Color.rgb(190, 175, 150), 6f)
+        }
+        if (animalWound) { // vérfolt az állaton
+            paint.color = Color.rgb(195, 24, 36); paint.style = Paint.Style.FILL
+            c.drawOval(RectF(animalX - 18f, y - 40f, animalX + 20f, y - 14f), paint)
+            line(c, animalX + 2f, y - 16f, animalX + 5f, y + 8f, Color.rgb(165, 18, 28), 5f)
         }
     }
 
@@ -1010,19 +1213,19 @@ class NativePubView(
     private fun drawMenu(c: Canvas) {
         rect(c, 0f, 0f, W, H, Color.argb(150, 15, 8, 4))
         paint.color = Color.rgb(52, 32, 18); paint.style = Paint.Style.FILL
-        c.drawRoundRect(RectF(320f, 120f, 960f, 660f), 24f, 24f, paint)
+        c.drawRoundRect(RectF(320f, 108f, 960f, 672f), 24f, 24f, paint)
         paint.color = Color.rgb(255, 205, 110); paint.style = Paint.Style.STROKE; paint.strokeWidth = 4f
-        c.drawRoundRect(RectF(320f, 120f, 960f, 660f), 24f, 24f, paint)
-        text(c, "🦒 GIRAFFE PUB – MENÜ", W / 2, 172f, 34f, Color.rgb(255, 226, 160), Paint.Align.CENTER)
+        c.drawRoundRect(RectF(320f, 108f, 960f, 672f), 24f, 24f, paint)
+        text(c, "🦒 GIRAFFE PUB – MENÜ", W / 2, 162f, 34f, Color.rgb(255, 226, 160), Paint.Align.CENTER)
         val items = menuItems()
         for (i in items.indices) {
-            val y0 = 196f + i * 50f
+            val y0 = 186f + i * 46f
             if (i == menuSel) {
                 paint.color = Color.rgb(255, 190, 70); paint.style = Paint.Style.FILL
-                c.drawRoundRect(RectF(345f, y0, 935f, y0 + 46f), 14f, 14f, paint)
-                text(c, items[i], W / 2, y0 + 33f, 24f, Color.rgb(45, 26, 10), Paint.Align.CENTER)
+                c.drawRoundRect(RectF(345f, y0, 935f, y0 + 43f), 14f, 14f, paint)
+                text(c, items[i], W / 2, y0 + 31f, 23f, Color.rgb(45, 26, 10), Paint.Align.CENTER)
             } else {
-                text(c, items[i], W / 2, y0 + 33f, 24f, Color.rgb(255, 240, 215), Paint.Align.CENTER)
+                text(c, items[i], W / 2, y0 + 31f, 23f, Color.rgb(255, 240, 215), Paint.Align.CENTER)
             }
         }
     }

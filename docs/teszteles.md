@@ -1,7 +1,10 @@
-# Tesztelés – GIRAFFE PUB SIMULATOR 1.3.0
+# Tesztelés – GIRAFFE PUB SIMULATOR 1.3.1
 
 - Valós adat teszt (tests/real-data-test.js, 1.0.9): WMO időjárási kód leképezése a kocsma időjárás-fajtáira, Open-Meteo válasz parse és hibás válasz eldobása, rss2json és közvetlen RSS cím-parse deduplikálással és forrásmegjelöléssel, tartalék (szimulált időjárás / kitalált hírek), beállítások alapból be és kikapcsolhatók, geolocation csak gombnyomásra, koordináta nem mentődik. REAL_DATA_OK.
 ## Elvégzett
+- Világos horror/vér teszt (tests/horror-bright-blood-test.js, 1.3.1): horror overlayben nincs sötétítés/vörös lámpa/köd, szellem fehér körvonallal világosban is látszik; 14 támadásmód (kés, korsó, szék, dákó, üveg, fojtogatás, harapás, öklelés, rúgás, csőrözés, zsiráf-fej, karmolás, majomütés, taposás) vendég-vendég, vendég-állat, állat-vendég és állat-állat irányban, 20 000-es mintán mind előfordul; súlyos kikapcsolva 0 ölés és 0 vér, súlyos bekapcsolva minden támadás véres; vérfolt mérete/élete és felmosás (7x gyorsabb eltűnés); natív bekötések. HORROR_BRIGHT_BLOOD_OK.
+- Futásidős füstteszt (Node, DOM-stub, 1.3.1): 120 mp horror mód, támadások állatokkal is, vérfoltok és szellemek, hiba nélkül. SMOKE_OK.
+- Előnézet (elonezet-vilagos-horror.png, 1600×900): valódi rajzolási logika Node-ban, Canvas-műveletek PIL-lel renderelve, nappali világos kocsma karácsonyfával, állat-állat harapás, vérfolt a padlón, fehér szellem. Nem képernyőkép, emoji hiányozhat.
 - Buborék/horror/részeg/szöveg teszt (tests/bubbles-horror-drunk-dialogue-test.js, 1.3.0): buborék-kapcsoló és 0–12 korlát (kikapcsolva/0-nál eseménybeszéd sem), horror ölés csak súlyos eseményekkel (20 000-es mintán súlyos kikapcsolva 0 ölés), horror+részeg sűrűbb támadás, 7 részeg eseményfajta, szövegkombináció 9 245 342 (generált 9 244 800, kézi 386, válasz 120), ismétlés 20 000 generált mondaton: 19 677 egyedi, utolsó 90-en belül 0 ismétlés, vendégenként utolsó 24-ben 0 ismétlés, natív bekötések. BUBBLES_HORROR_DRUNK_DIALOGUE_OK.
 - Futásidős füstteszt (Node, DOM-stub, 1.3.0): 90 mp horror+részeg mód és 90 mp kikapcsolt buborékkal, hiba nélkül. SMOKE_OK.
 - Előnézet (elonezet-horror-reszeg.png, 1600×900): valódi rajzolási logika Node-ban, Canvas-műveletek PIL-lel renderelve; sötét horror fény, vörös lámpák, köd, elesett és asztalon alvó vendég. Nem képernyőkép, emoji hiányozhat.

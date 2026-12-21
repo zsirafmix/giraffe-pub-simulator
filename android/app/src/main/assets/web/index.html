@@ -122,7 +122,7 @@ body.paused #pausedBadge{display:block}
 
   <div id="hud">
     <span class="brand">🦒 GIRAFFE PUB</span>
-    <span class="versionBadge" id="versionBadge" title="Alkalmazás verziója">v1.3.0</span>
+    <span class="versionBadge" id="versionBadge" title="Alkalmazás verziója">v1.3.1</span>
     <span class="pill" id="hudClock">🕐 17:00 · 1. nap</span>
     <span class="pill" id="hudPhase">Este</span>
     <span class="pill" id="hudMoney">💰 0 Ft</span>
@@ -173,7 +173,7 @@ body.paused #pausedBadge{display:block}
         <button data-action="close">✕ Bezárás (Esc)</button>
       </div>
       <p class="hint">Navigáció: ↑/↓ vagy D-pad, OK/Enter választ, Esc/Vissza bezár.<br>
-      GIRAFFE PUB SIMULATOR <span id="quickVersion">v1.3.0</span></p>
+      GIRAFFE PUB SIMULATOR <span id="quickVersion">v1.3.1</span></p>
     </div>
   </div>
 
@@ -262,7 +262,7 @@ body.paused #pausedBadge{display:block}
         <input id="setMaxBubbles" type="range" min="0" max="12" step="1" value="6"><span id="maxBubblesVal">6</span></div>
       <div class="row"><label><input type="checkbox" id="setProfanity"> 🤬 Trágár mód (kocsmai káromkodások a vendégek beszédében; alapból ki, családbarát)</label></div>
       <h3>Módok</h3>
-      <div class="row"><label><input type="checkbox" id="setHorrorMode"> 👻 Horror mód (sötét fény, vörös lámpa, köd, támadások, szellemek, sikoly; stilizált, gore nélkül; alapból ki. Ha a Súlyos események ki van kapcsolva, nem öl: csak ijesztgetés és szellemek)</label></div>
+      <div class="row"><label><input type="checkbox" id="setHorrorMode"> 👻 Horror mód (a kocsma világos marad, mint általában; emberek és állatok változatos módon gyilkolják egymást, folyik a vér, szellemek jelennek meg; alapból ki. Ha a Súlyos események ki van kapcsolva, nem öl és nem folyik vér: csak ijesztgetés és szellemek)</label></div>
       <div class="row"><label><input type="checkbox" id="setDrunkMode"> 🥴 Részeg mód (mindenki dülöngél, esik-kel, asztal borul, pohár törik, nótázás, ölelkezés, alvás az asztalon; alapból ki, a horror móddal kombinálható)</label></div>
       <h3>Események</h3>
       <div class="row"><label><input type="checkbox" id="setSevereEvents"> 🚨 Súlyos események (ritka tömegverekedés korsódobálással, késeléssel, mentővel és rendőrrel; a legsúlyosabb változat csak Káosz módban; alapból be)</label></div>
@@ -320,8 +320,8 @@ body.paused #pausedBadge{display:block}
 
 <script>
 "use strict";
-var APP_VERSION = "1.3.0";
-var APP_VERSION_CODE = 14;
+var APP_VERSION = "1.3.1";
+var APP_VERSION_CODE = 15;
 var $ = function(id){ return document.getElementById(id); };
 var clamp = function(v,a,b){ return Math.max(a, Math.min(b, v)); };
 var rand = function(a,b){ return a + Math.random()*(b-a); };
@@ -797,7 +797,7 @@ var DIALOGUE_EXTRA_LINES={
  szuret:["A szőlő cukorfoka idén magas.","A must már édesen forr a hordóban.","Szüretkor mindenki segít a hegyen.","Az újbor első kóstolója ma van.","A puttony nehéz, de megéri.","A szüreti bálon mindenki táncol."],
  osz:["A köd reggelente betakarja a falut.","A dió idén bőségesen termett.","Az őszi levelek aranyba borítják az utcát.","A pince már tele van musttal.","A vadlibák délre vonulnak.","Az őszi esték korábban sötétednek."],
  tel:["A hó ropog a csizma alatt.","A kályha mellett a legjobb hely.","A forralt bor átmelegít mindenkit.","A jégvirág az ablakon gyönyörű.","Télen a kocsma a meleg sziget.","A hóembert a gyerekek építették."],
- horror:["Hallottátok azt a sikolyt az előbb? 😱","A lámpa megint villog, ez nem jó jel...","Valaki áll a sarokban, vagy csak árnyék?","A ködben mozgást láttam az ajtónál!","Csapos, zárd be az ajtót, gyorsan!","Ez a hely ma éjjel nem biztonságos...","A szellem megint itt jár közöttünk!","Ne menj ki egyedül a sötétbe!","A falon árnyék mozog, pedig senki sincs ott!","Hallom a láncok csörgését a pincéből...","A gyertya magától aludt el, láttátok?","Valami hideg érintette meg a nyakamat!","A tükörben nem magamat láttam az előbb...","Ez a nóta túl ijesztő ehhez az estéhez.","A hold ma vörösen kel fel, rossz jel.","Ki kopog az ablakon ilyenkor?","A padló nyikorog, pedig mindenki ül.","Azt hittem, csak mese a kísértet...","Fussunk, amíg még lehet!","A csapos is rémülten bújik a pult mögé!","A köd egyre sűrűbb lesz odabent is.","A régi fényképen valaki ránk néz...","Hallottátok? Megint az a sikoly!","Ma éjjel senki nem megy haza egyedül.","A sötétben valaki a nevemet suttogta.","Ez már nem játék, komolyan mondom!","A szellem a zenegépnél áll, nézzétek!","A lámpák sorban alszanak ki...","Isten óvjon minket ezen az éjszakán!","A horror a kocsmába költözött ma este!"],
+ horror:["Hallottátok azt a sikolyt az előbb? 😱","Világos van, mégis mindenki egymást öli! 😱","Vér van a padlón, csapos, felmosót!","A kutya rátámadt valakire, segítség!","Csapos, zárd be az ajtót, gyorsan!","Ez a hely ma nem biztonságos, pedig süt a nap...","A szellem megint itt jár közöttünk!","Ne állj a zsiráf feje közelébe!","A macska karmol, a tyúk csőröz, mindenki támad!","Hallom a láncok csörgését a pincéből...","Láttátok? Korsóval ütötték fejbe!","Vér fröccsent a ruhámra, úristen!","A tükörben nem magamat láttam az előbb...","Ez a nóta túl ijesztő ehhez az estéhez.","A ló rúg, a kecske öklel, fussatok!","Ki kopog az ablakon ilyenkor?","A padló nyikorog, pedig mindenki ül.","Azt hittem, csak mese a kísértet...","Fussunk, amíg még lehet!","A csapos is rémülten bújik a pult mögé!","A vérfolt egyre nagyobb a padlón!","A régi fényképen valaki ránk néz...","Hallottátok? Megint az a sikoly!","Ma éjjel senki nem megy haza egyedül.","A szellem fényes nappal is itt lebeg!","Ez már nem játék, komolyan mondom!","A szellem a zenegépnél áll, nézzétek!","A biliárddákó is fegyver lett...","Isten óvjon minket ezen a napon!","A horror a világos kocsmába költözött!"],
  reszeg:["Hoppá, a padló megmozdult alattam! 🥴","A korsóm magától esett le, esküszöm!","Szeretlek benneteket, mindannyiótokat!","Énekeljünk még egy nótát, hangosan!","Az asztal közelebb jött, mint gondoltam.","A csapos a legjobb barátom a világon!","Még egy kör, aztán tényleg haza!","A szék megint elszaladt alólam!","Ölelj meg, komám, olyan jó itt!","A világ forog, de a sör stabil.","Ezt a poharat a gravitáció törte el.","Aludtam egy kicsit az asztalon, friss vagyok!","A dülöngélés is egyfajta tánc, nem?","Koccintsunk az egészségre, sokadszor!","A kabátomat megint nem találom.","Hazaúton a kerítés lesz a támaszom.","A nóta szövegét mindenki másképp tudja.","Ma este mindenki a barátom!","A korsó üres, ez tragédia, csapos!","A padlóval barátságot kötöttem az előbb.","Vigyázz, az asztal mindjárt felborul!","A poharak ma különösen törékenyek.","Énekeljünk, amíg a csapos engedi!","A fejem holnap fájni fog, érzem.","Még egy fröccs, a biztonság kedvéért!","A táncparkett az egész kocsma ma!","Ölelés mindenkinek, sorban álljatok!","A székkel együtt estem el, csapatmunka!","A világ szép, főleg innen nézve.","Csapos, te vagy a falu lelke!","A nóta végén mindenki sírva fakad.","Holnap ugyanitt, ha fel tudok kelni!","A korsóm tartalma a padlón landolt.","Ez az este bekerül a krónikába!","A dülöngélő vendég is vendég, nem?","Még egy kör a társaság egészségére!"]
 };
 Object.keys(DIALOGUE_EXTRA_LINES).forEach(function(k){
@@ -1378,7 +1378,7 @@ var state = {
   tvProgram:"foci", tvProgramTimer:45, tvStatic:0, tvHeadline:0, weather:"napsütés",
   birthdayGuest:null, musician:null,
   inspector:null, villageDay:null, wedding:null, blackout:null, screensaver:false, brawl:null,
-  horrorAttack:null, ghosts:[], tippedTables:{},
+  horrorAttack:null, ghosts:[], bloodStains:[], tippedTables:{},
   followGuest:null, eventFocus:null, eventFocusUntil:0
 };
 state.weather=weatherForSeason(seasonForDate(state.simDate.getFullYear(),
@@ -2506,6 +2506,7 @@ function updateAnimals(dt){
   }
   for(var i=state.animals.length-1;i>=0;i--){
     var a=state.animals[i];
+    if(a.state==="horror"||a.dead||a.collapsed) continue; /* horror támadás mozgatja */
     var dx=a.tx-a.x, dy=a.ty-a.y, dist=Math.hypot(dx,dy);
     if(dist>6){
       var sp=(ANIMAL_BIG[a.species]?42:62)*a.scale;
@@ -2538,6 +2539,23 @@ function updateAnimals(dt){
 }
 function drawAnimal(a,t){
   var x=a.x,y=a.y,s=a.scale,f=a.face,bob=Math.sin(a.phase)*2*s;
+  if(a.dead||a.collapsed){ /* elpusztult állat a padlón, vérfolttal */
+    ctx.save(); ctx.translate(x,y); ctx.scale(f*s,s);
+    ctx.fillStyle="rgba(0,0,0,.28)"; ctx.beginPath(); ctx.ellipse(0,5,42,8,0,0,7); ctx.fill();
+    ctx.fillStyle="rgba(165,18,28,.88)"; ctx.beginPath(); ctx.ellipse(2,3,38,8,0,0,7); ctx.fill();
+    ctx.fillStyle=a.color; ctx.beginPath(); ctx.ellipse(0,-8,34,15,0,0,7); ctx.fill();
+    ctx.beginPath(); ctx.arc(34,-10,12,0,7); ctx.fill();
+    ctx.strokeStyle=a.color; ctx.lineWidth=5; ctx.lineCap="round";
+    [[-20,-18],[-6,-22],[14,-20],[26,-16]].forEach(function(L){
+      ctx.beginPath(); ctx.moveTo(L[0],-14); ctx.lineTo(L[0]+4,L[1]-14); ctx.stroke(); });
+    ctx.fillStyle="rgba(176,24,34,.92)";
+    ctx.beginPath(); ctx.ellipse(4,-10,15,8,0.25,0,7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(30,-8,8,5,-0.2,0,7); ctx.fill();
+    ctx.strokeStyle="#241a12"; ctx.lineWidth=2.4;
+    ctx.beginPath(); ctx.moveTo(30,-14); ctx.lineTo(38,-6);
+    ctx.moveTo(38,-14); ctx.lineTo(30,-6); ctx.stroke(); /* X szem */
+    ctx.restore(); return;
+  }
   ctx.save(); ctx.translate(x,y+bob); ctx.scale(f*s,s);
   ctx.fillStyle="rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(0,4,26,6,0,0,7); ctx.fill();
   ctx.fillStyle=a.color;
@@ -2566,6 +2584,12 @@ function drawAnimal(a,t){
     [[-16,lp2],[-7,-lp2],[12,-lp2],[20,lp2]].forEach(function(L){
       ctx.beginPath(); ctx.moveTo(L[0],-10); ctx.lineTo(L[0]+L[1],4); ctx.stroke(); });
   }
+  if(a.woundSpot){ /* vérfolt az állat testén/fején */
+    ctx.fillStyle="rgba(176,24,34,.92)";
+    ctx.beginPath(); ctx.ellipse(2,-20,13,8,0.3,0,7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(22,-30-(a.species==="zsiráf"?30:0),7,5,-0.2,0,7); ctx.fill();
+    ctx.strokeStyle="rgba(150,16,26,.9)"; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(4,-14); ctx.lineTo(6,2); ctx.stroke(); }
   ctx.fillStyle="#241a12"; ctx.beginPath();                               /* szem */
   ctx.arc(ANIMAL_BIRDS[a.species]?19:28,(ANIMAL_BIRDS[a.species]?-32:-36-(a.species==="zsiráf"?34:0)),2.2,0,7); ctx.fill();
   ctx.restore();
@@ -3819,12 +3843,15 @@ if(typeof window!=="undefined") window.GiraffePubBrawl={
 
 
 
-/* ================= Horror mód és részeg mód (1.3.0) =================
-   Horror: sötét fény, vörös lámpa, köd, ijesztő hangok, vendégek
-   egymásra támadnak, összeesnek, szellemek emelkednek fel, a csapos
-   rémülten bújik, néha sikoly. Stilizált, gore nélkül. Alapból ki.
-   Ha a „Súlyos események” ki van kapcsolva, a horror mód nem öl:
-   csak ijesztgetés és szellemek vannak.
+/* ================= Horror mód és részeg mód (1.3.0, horror 1.3.1) =================
+   Horror (1.3.1): a kocsma VILÁGOS marad, ugyanúgy néz ki, mint
+   általában (napszak szerinti fény, karácsonyfa stb.) – nincs sötét
+   fény, vörös lámpa és köd. Csak az emberek és az állatok gyilkolják
+   egymást változatos módokon, folyik a vér (fröccsenés, ruhafolt,
+   padlótócsa, amit a csapos felmos), szellemek emelkednek fel
+   világosban is jól láthatóan, néha sikoly. Alapból ki.
+   Ha a „Súlyos események” ki van kapcsolva, a horror mód nem öl és
+   nem folyik vér: csak ijesztgetés és szellemek vannak.
    Részeg: mindenki dülöngél, esik-kel, asztal borul, pohár törik,
    hangos éneklés, ölelkezés, alvás az asztalon, a csapos takarít.
    Alapból ki, a horror móddal kombinálható. */
@@ -3838,10 +3865,87 @@ function horrorAttackInterval(drunkOn){
 function drunkEventInterval(horrorOn){
   return horrorOn?[4,8]:[5,10];
 }
-function horrorPlan(rng,severeOn){
+/* Támadásmód-katalógus (1.3.1): legalább 10-féle, mindegyikhez saját
+   animáció (drawHorrorAttackEffect) és szöveg tartozik.
+   attacker: "guest"|"animal", species: csak ezekre az állatokra,
+   victim: "guest"|"animal"|"any", blood: vérmennyiség-szorzó. */
+var HORROR_ATTACKS=[
+ {id:"knife",label:"késelés",attacker:"guest",victim:"any",blood:1.5,
+  line:"Most megkapod! 🔪",toast:"🔪 Késelés a világos kocsmában! Folyik a vér!"},
+ {id:"mug",label:"korsó fejbe",attacker:"guest",victim:"any",blood:1.1,
+  line:"Nesze, egy korsó a fejedre! 🍺",toast:"🍺 Korsóval ütötték fejbe! Vér és sör fröccsen!"},
+ {id:"chair",label:"székkel ütés",attacker:"guest",victim:"any",blood:1.2,
+  line:"Ezt a széket neked tartogattam! 🪑",toast:"🪑 Székkel ütöttek valakit! Folyik a vér!"},
+ {id:"cue",label:"biliárddákó",attacker:"guest",victim:"any",blood:1.0,
+  line:"A dákó most nem a golyót találja el!",toast:"🎱 Biliárddákóval támadtak! Vér a padlón!"},
+ {id:"bottle",label:"üveggel ütés",attacker:"guest",victim:"any",blood:1.3,
+  line:"Ez az üveg most fegyver! 🍾",toast:"🍾 Üveggel ütöttek valakit! Folyik a vér!"},
+ {id:"choke",label:"fojtogatás",attacker:"guest",victim:"guest",blood:0.55,
+  line:"Most nem menekülsz!",toast:"😱 Fojtogatás a kocsmában! Valaki segítsen!"},
+ {id:"bite",label:"harapás",attacker:"animal",victim:"any",blood:1.35,
+  species:["kutya","farkas","róka","menyét","patkány","vaddisznó","medve","majom"],
+  line:"",toast:"🦷 Harapás! Az állat vérig harapta az áldozatát!"},
+ {id:"gore",label:"öklelés",attacker:"animal",victim:"any",blood:1.4,
+  species:["kecske","szarvas","őz","tehén","bárány","szamár"],
+  line:"",toast:"🐐 Öklelés! Szarvval támadt az állat, folyik a vér!"},
+ {id:"kick",label:"rúgás",attacker:"animal",victim:"any",blood:1.15,
+  species:["ló","szamár","tehén","zsiráf","szarvas","őz"],
+  line:"",toast:"🐴 Rúgás! Az állat patája vért fakasztott!"},
+ {id:"peck",label:"csőrözés",attacker:"animal",victim:"any",blood:0.95,
+  species:["tyúk","kakas","pingvin","liba","kacsa","galamb","pulyka","papagáj","gólya","varjú"],
+  line:"",toast:"🐔 Csőrözés! A madár véresre csípte az áldozatát!"},
+ {id:"giraffe-head",label:"zsiráf fejjel üt",attacker:"animal",victim:"any",blood:1.25,
+  species:["zsiráf"],
+  line:"",toast:"🦒 A zsiráf a fejével ütött! Folyik a vér!"},
+ {id:"scratch",label:"karmolás",attacker:"animal",victim:"any",blood:1.05,
+  species:["macska","róka","menyét"],
+  line:"",toast:"🐱 Karmolás! Véres karmok tépték fel a bőrt!"},
+ {id:"monkey-hit",label:"majomütés",attacker:"animal",victim:"any",blood:1.0,
+  species:["majom"],
+  line:"",toast:"🐒 A majom korsóval ütött! Vér és sör mindenütt!"},
+ {id:"trample",label:"taposás",attacker:"animal",victim:"any",blood:1.3,
+  species:["ló","tehén","medve","vaddisznó","szarvas"],
+  line:"",toast:"🐾 Taposás! Az állat a földön taposta az áldozatát!"}
+];
+function horrorAttackOptions(attacker,victim){
+  /* attacker/victim: {kind:"guest"} vagy {kind:"animal",species:"kutya"} */
+  return HORROR_ATTACKS.filter(function(k){
+    if(k.attacker!==attacker.kind) return false;
+    if(k.species&&k.species.indexOf(attacker.species)<0) return false;
+    if(k.victim!=="any"&&k.victim!==victim.kind) return false;
+    return true;
+  });
+}
+function chooseHorrorAttack(rng,attacker,victim){
   var r=(typeof rng==="function")?rng:Math.random;
-  var kill=horrorKillAllowed(true,severeOn)&&r()<0.5;
-  return {kill:kill,ghost:true,scream:r()<0.75,dur:5+r()*3};
+  var opts=horrorAttackOptions(attacker,victim);
+  if(!opts.length) return null;
+  return opts[Math.min(opts.length-1,Math.floor(r()*opts.length))];
+}
+function horrorBloodAmount(attack,kill){
+  var base=attack&&attack.blood?attack.blood:1;
+  return base*(kill?1.6:1);
+}
+function makeBloodStain(x,y,scale,life){
+  return {x:x,y:y,r:26*(scale||1),life:life||60,maxLife:life||60,
+    seed:Math.abs(Math.sin(x*12.9898+y*78.233))*6.28};
+}
+/* Vérfoltok öregedése: felmosáskor sokkal gyorsabban tűnnek el. */
+function ageBloodStains(stains,dt,mopping){
+  if(!stains) return stains;
+  for(var i=stains.length-1;i>=0;i--){
+    stains[i].life-=dt*(mopping?7:1);
+    if(stains[i].life<=0) stains.splice(i,1);
+  }
+  return stains;
+}
+function horrorPlan(rng,severeOn,attacker,victim){
+  var r=(typeof rng==="function")?rng:Math.random;
+  var wound=horrorKillAllowed(true,severeOn);
+  var kill=wound&&r()<0.5;
+  var attack=(attacker&&victim)?chooseHorrorAttack(r,attacker,victim):null;
+  return {kill:kill,wound:wound,ghost:true,scream:r()<0.75,dur:5+r()*3,
+    attack:attack,blood:wound?horrorBloodAmount(attack,kill):0};
 }
 function drunkEventKind(rng){
   var kinds=["fall","table","glass","sing","hug","sleep","stumble"];
@@ -3849,82 +3953,169 @@ function drunkEventKind(rng){
   return kinds[Math.min(kinds.length-1,Math.floor(r()*kinds.length))];
 }
 /*HORROR_DRUNK_LOGIC_END*/
-var horrorTimer=rand(6,12), horrorSoundTimer=rand(8,16);
+var horrorTimer=rand(6,12), horrorSoundTimer=rand(8,16), horrorAnimalTimer=rand(2,6);
 var drunkTimer=rand(4,8);
+var HORROR_ANIMAL_SPECIES=["kutya","macska","tyúk","kecske","ló","pingvin","zsiráf","kakas","liba","majom"];
 function horrorGuests(){
   return state.guests.filter(function(g){
     return (g.state==="drinking"||g.state==="ordering"||g.state==="waiting")&&
       !g.collapsed&&g!==state.musician&&g!==state.birthdayGuest;
   });
 }
+function horrorAnimals(){
+  return (state.animals||[]).filter(function(a){
+    return !a.dead&&!a.collapsed&&a.state!=="horror"&&a.state!=="leaving";
+  });
+}
+function horrorEntityName(e,isAnimal){
+  return isAnimal?("a "+e.species):e.name;
+}
+function horrorDescriptor(e,isAnimal){
+  return isAnimal?{kind:"animal",species:e.species}:{kind:"guest"};
+}
+function pickHorrorPair(){
+  var guests=horrorGuests(), animals=horrorAnimals();
+  var combos=[];
+  if(guests.length>=2) combos.push(["guest","guest",0.34]);
+  if(guests.length>=1&&animals.length>=1){
+    combos.push(["guest","animal",0.25]);
+    combos.push(["animal","guest",0.25]);
+  }
+  if(animals.length>=2) combos.push(["animal","animal",0.16]);
+  if(!combos.length) return null;
+  var total=combos.reduce(function(s,c){return s+c[2];},0), roll=Math.random()*total, chosen=combos[0];
+  for(var i=0;i<combos.length;i++){ roll-=combos[i][2]; if(roll<=0){ chosen=combos[i]; break; } }
+  function take(kind,exclude){
+    var pool=(kind==="guest"?guests:animals).filter(function(e){return e!==exclude;});
+    return pool.length?pick(pool):null;
+  }
+  var a=take(chosen[0],null), b=a?take(chosen[1],a):null;
+  if(!a||!b) return null;
+  return {a:a,b:b,aIsAnimal:chosen[0]==="animal",bIsAnimal:chosen[1]==="animal"};
+}
+function prepareHorrorEntity(e,isAnimal){
+  if(isAnimal){
+    e.horrorFrom={x:e.x,y:e.y,tx:e.tx,ty:e.ty,state:e.state,stay:e.stay};
+    e.state="horror";
+  }else{
+    if(e.seat){ e.seat.takenBy=null; }
+    e.horrorSeat=e.seat; e.seat=null;
+    e.horrorFrom={x:e.x,y:e.y,state:e.state};
+    e.state="horror"; e.arguing=6; e.drink=null; e.drinkLevel=0;
+  }
+}
+function restoreHorrorEntity(e,isAnimal,dead){
+  if(isAnimal){
+    if(dead){ e.state="dead"; return; }
+    e.state="wandering"; e.stay=Math.max(e.stay||20,25);
+    e.tx=rand(200,1140); e.ty=rand(460,675);
+    return;
+  }
+  if(dead) return;
+  e.state="ordering"; e.timer=rand(2,5); e.arguing=0;
+  if(e.horrorSeat){ e.seat=e.horrorSeat; e.seat.takenBy=e.id; e.x=e.seat.x; e.y=e.seat.y; }
+}
+function spawnBlood(x,y,amount){
+  /* vérfröccsenés: piros cseppek minden irányba (karikatúra, de egyértelmű) */
+  var n=Math.round(16*(amount||1));
+  var colors=["#b01220","#8e0f1c","#c81e2b","#7a0c18"];
+  for(var i=0;i<n;i++){
+    state.particles.push({x:x+rand(-8,8),y:y+rand(-8,8),
+      vx:rand(-150,150),vy:rand(-190,-25),life:rand(.55,1.25),
+      color:colors[i%colors.length],r:rand(2.2,5.2)});
+  }
+}
+function addBloodStain(x,y,amount){
+  state.bloodStains=state.bloodStains||[];
+  var stain=makeBloodStain(clamp(x,70,1210),clamp(y,430,692),
+    0.8+0.45*(amount||1),rand(50,80));
+  state.bloodStains.push(stain);
+  if(state.bloodStains.length>14) state.bloodStains.shift();
+  return stain;
+}
 function startHorrorAttack(){
   if(state.horrorAttack||state.brawl||state.fight||state.inspector) return false;
-  var cand=horrorGuests();
-  if(cand.length<2) return false;
-  var a=pick(cand), others=cand.filter(function(g){return g!==a;});
-  var b=pick(others);
-  var plan=horrorPlan(Math.random,settings.severeEvents!==false);
-  [a,b].forEach(function(g){
-    if(g.seat){ g.seat.takenBy=null; }
-    g.horrorSeat=g.seat; g.seat=null;
-    g.horrorFrom={x:g.x,y:g.y,state:g.state};
-    g.state="horror"; g.arguing=6; g.drink=null; g.drinkLevel=0;
-  });
-  var mx=(a.x+b.x)/2, my=Math.max(a.y,b.y);
-  state.horrorAttack={a:a,b:b,t:0,dur:plan.dur,kill:plan.kill,
-    ghost:plan.ghost,scream:plan.scream,mx:mx,my:my,struck:false};
+  var pair=pickHorrorPair();
+  if(!pair) return false;
+  var a=pair.a,b=pair.b;
+  var plan=horrorPlan(Math.random,settings.severeEvents!==false,
+    horrorDescriptor(a,pair.aIsAnimal),horrorDescriptor(b,pair.bIsAnimal));
+  if(!plan.attack) return false;
+  prepareHorrorEntity(a,pair.aIsAnimal);
+  prepareHorrorEntity(b,pair.bIsAnimal);
+  if(!pair.aIsAnimal) a.hasHorrorWeapon=plan.attack.id;
+  if(plan.attack.id==="knife"&&!pair.aIsAnimal) a.hasKnife=true;
+  var mx=clamp((a.x+b.x)/2,300,980), my=clamp(Math.max(a.y,b.y),500,640);
+  state.horrorAttack={a:a,b:b,aIsAnimal:pair.aIsAnimal,bIsAnimal:pair.bIsAnimal,
+    attack:plan.attack,t:0,dur:plan.dur,kill:plan.kill,wound:plan.wound,
+    blood:plan.blood,ghost:plan.ghost,scream:plan.scream,mx:mx,my:my,strikes:0};
   bartender.hiding=true;
-  say(a,pickLine("horror",a),3.6,3);
-  say(b,"Segítség! Valaki segítsen! 😱",3.4,3);
+  var aName=horrorEntityName(a,pair.aIsAnimal), bName=horrorEntityName(b,pair.bIsAnimal);
+  if(!pair.aIsAnimal) say(a,plan.attack.line||pickLine("horror",a),3.6,3);
+  if(!pair.bIsAnimal) say(b,"Segítség! Valaki segítsen! 😱",3.4,3);
   if(plan.scream&&typeof SFX!=="undefined"&&SFX.horrorScream) SFX.horrorScream();
-  toast(plan.kill?"👻 Horror: támadás a sötét kocsmában!":"👻 Horror: ijesztő támadás, de senki nem hal meg!");
+  toast(plan.wound?plan.attack.toast:
+    "👻 Horror: ijesztő támadás ("+plan.attack.label+"), de senki nem hal meg és vér sem folyik!");
   focusEvent(mx,my-60);
   state.guests.forEach(function(o){
     if(o!==a&&o!==b&&Math.random()<0.45) say(o,pickLine("horror",o),3.4,2);
   });
-  logEvent("Horror mód: "+a.name+" rátámadt "+b.name+"-ra a sötétben.");
+  logEvent("Horror mód: "+aName+" "+plan.attack.label+" módon rátámadt "+bName+"-ra a világos kocsmában.");
   return true;
 }
 function endHorrorAttack(){
   var h=state.horrorAttack; if(!h) return;
   state.horrorAttack=null;
   var a=h.a,b=h.b;
-  adjustRelation(a,b,-45,"horror támadás",
-    "amikor "+b.name+"-ra támadtam a horror éjszakán",
-    "amikor "+a.name+" rám támadt a horror éjszakán");
-  addRumor(a.name,a.name+" horror éjszakán rátámadt "+b.name+"-ra a kocsmában");
-  /* szellem emelkedik fel */
+  var aName=horrorEntityName(a,h.aIsAnimal), bName=horrorEntityName(b,h.bIsAnimal);
+  if(!h.aIsAnimal&&!h.bIsAnimal){
+    adjustRelation(a,b,-45,"horror támadás",
+      "amikor "+b.name+"-ra támadtam ("+h.attack.label+") a világos kocsmában",
+      "amikor "+a.name+" rám támadt ("+h.attack.label+") és folyt a vér");
+  }
+  addRumor(aName,aName+" horror módban "+h.attack.label+" módon támadt "+bName+"-ra, folyt a vér");
+  /* szellem emelkedik fel – világosban is jól látszik */
   state.ghosts=state.ghosts||[];
   state.ghosts.push({x:b.x,y:b.y-70,t:0,life:rand(7,11),seed:rand(0,6)});
   if(h.kill){
-    b.collapsed=true; b.covered=false; b.woundSpot=false; b.bubbleUntil=0;
-    say(a,"Mit tettem...? 👻",3.6,3);
-    toast("👻 "+b.name+" szelleme felszállt a kocsma fölé...");
-    logEvent("Horror mód: "+b.name+" összeesett, szelleme felszállt.");
+    b.collapsed=true; b.dead=true; b.covered=false; b.bubbleUntil=0;
+    if(h.wound){ b.woundSpot=true; addBloodStain(b.x,b.y+8,h.blood); }
+    if(!h.aIsAnimal) say(a,"Mit tettem...? 👻",3.6,3);
+    toast("👻 "+bName+" szelleme felszállt a világos kocsma fölé...");
+    logEvent("Horror mód: "+bName+" meghalt ("+h.attack.label+"), szelleme felszállt, vérfolt maradt a padlón.");
     setTimeout(function(){
-      var idx=state.guests.indexOf(b);
-      if(idx>=0) state.guests.splice(idx,1);
-      if(b.horrorSeat) b.horrorSeat.takenBy=null;
+      if(h.bIsAnimal){
+        var ai=state.animals.indexOf(b);
+        if(ai>=0) state.animals.splice(ai,1);
+      }else{
+        var idx=state.guests.indexOf(b);
+        if(idx>=0) state.guests.splice(idx,1);
+        if(b.horrorSeat) b.horrorSeat.takenBy=null;
+      }
     },5200);
   }else{
-    b.collapsed=false; b.dizzy=true;
-    say(b,"Élek... de azt a szellemet láttam! 👻",3.8,3);
-    toast("👻 Szellem jelent meg, de "+b.name+" életben maradt.");
-    logEvent("Horror mód: szellem ijesztette meg "+b.name+"-t, haláleset nélkül.");
+    b.collapsed=false; b.dead=false; b.dizzy=true;
+    if(h.wound) b.woundSpot=true;
+    if(!h.bIsAnimal) say(b,h.wound?"Élek... de folyik a vérem! 🩸":"Élek... de azt a szellemet láttam! 👻",3.8,3);
+    toast(h.wound?("🩸 "+bName+" életben maradt, de véresen. A csapos felmossa a vért."):
+      ("👻 Szellem jelent meg, de "+bName+" életben maradt."));
+    logEvent("Horror mód: "+aName+" támadása ("+h.attack.label+") után "+bName+" életben maradt"+(h.wound?", vérfolttal.":", haláleset és vér nélkül."));
     setTimeout(function(){ b.dizzy=false; },3500);
+    restoreHorrorEntity(b,h.bIsAnimal,false);
   }
-  /* támadó visszaül vagy távozik rémülten */
-  if(Math.random()<0.45){
-    a.state="leaving"; a.tx=DOOR.x; a.ty=DOOR.y;
-    if(a.horrorSeat) a.horrorSeat.takenBy=null;
-    say(a,"Én... én megyek innen! 😱",3.4,2);
-  }else{
-    a.state="ordering"; a.timer=rand(2,5);
-    if(a.horrorSeat){ a.seat=a.horrorSeat; a.seat.takenBy=a.id; a.x=a.seat.x; a.y=a.seat.y; }
-  }
-  if(!h.kill){
-    b.state="ordering"; b.timer=rand(2,5);
-    if(b.horrorSeat){ b.seat=b.horrorSeat; b.seat.takenBy=b.id; b.x=b.seat.x; b.y=b.seat.y; }
+  /* támadó visszaül/távozik, állat tovább kóborol */
+  if(!h.aIsAnimal){
+    a.hasKnife=false; a.hasHorrorWeapon=null;
+    if(Math.random()<0.45){
+      a.state="leaving"; a.tx=DOOR.x; a.ty=DOOR.y; a.arguing=0;
+      if(a.horrorSeat) a.horrorSeat.takenBy=null;
+      say(a,"Én... én megyek innen! 😱",3.4,2);
+    }else restoreHorrorEntity(a,false,false);
+  }else restoreHorrorEntity(a,true,false);
+  if(!state.brawl) bartender.hiding=false;
+  if(state.bloodStains&&state.bloodStains.length){
+    bartender.moppingBlood=true;
+    toast("🧹 A csapos felmossa a vért a padlóról...",4.5);
   }
   state.mood=clamp(state.mood-(h.kill?16:8),0,100);
   saveState();
@@ -3936,12 +4127,24 @@ function updateHorror(dt){
     gh.x+=Math.sin(gh.t*1.7+gh.seed)*dt*16;
     if(gh.t>gh.life) state.ghosts.splice(i,1);
   }
+  /* vérfoltok: maguktól is halványulnak, a csapos felmosása gyorsítja */
+  state.bloodStains=state.bloodStains||[];
+  var mopping=!!bartender.moppingBlood&&!state.horrorAttack;
+  if(mopping&&state.bloodStains.length){
+    var oldest=state.bloodStains[0];
+    bartender.x+=(clamp(oldest.x,BAR.x+60,BAR.x+BAR.w-60)-bartender.x)*Math.min(1,dt*1.8);
+    bartender.face=oldest.x>=bartender.x?1:-1;
+    bartender.walkPhase+=dt*9;
+  }
+  ageBloodStains(state.bloodStains,dt,mopping);
+  if(!state.bloodStains.length) bartender.moppingBlood=false;
   if(!settings.horrorMode){
     if(state.horrorAttack) endHorrorAttack();
     if(!state.brawl) bartender.hiding=false;
     return;
   }
-  bartender.hiding=true; /* a csapos rémülten bújik a pult mögé */
+  /* a kocsma világos marad: a csapos csak támadáskor bújik el,
+     egyébként dolgozik és felmossa a vért */
   horrorSoundTimer-=dt;
   if(horrorSoundTimer<=0){
     horrorSoundTimer=rand(9,19);
@@ -3955,23 +4158,43 @@ function updateHorror(dt){
       say(scared,pickLine("horror",scared),3.6,2);
       scared.nervousUntil=performance.now()+4200;
     }
-    /* kóbor szellem ijesztgetésként is megjelenhet */
+    /* kóbor szellem ijesztgetésként is megjelenhet, világosban */
     if(Math.random()<0.35)
       state.ghosts.push({x:rand(180,1100),y:rand(300,520),t:0,life:rand(6,10),seed:rand(0,6)});
+  }
+  /* állatok is legyenek a kocsmában, hogy támadhassanak és őket is érhesse támadás */
+  horrorAnimalTimer-=dt;
+  if(horrorAnimalTimer<=0){
+    horrorAnimalTimer=rand(8,16);
+    if(horrorAnimals().length<2&&state.animals.length<3)
+      spawnAnimal(pick(HORROR_ANIMAL_SPECIES),true);
   }
   if(state.horrorAttack){
     var h=state.horrorAttack; h.t+=dt;
     var a=h.a,b=h.b;
-    a.x=h.mx-36+Math.sin(h.t*8)*9; a.y=h.my+Math.sin(h.t*11)*3;
-    b.x=h.mx+36+Math.cos(h.t*7)*7; b.y=h.my;
-    a.face=1; b.face=-1; a.walkPhase+=dt*15; b.walkPhase+=dt*12;
-    if(Math.random()<dt*5) burst(h.mx+rand(-34,34),h.my-rand(10,70),"#8a2432",3);
-    if(!h.struck&&h.t>h.dur*0.55){
-      h.struck=true;
+    var lunge=Math.max(0,Math.sin(h.t*5.2))*22; /* támadó előrelendülése */
+    var recoil=Math.max(0,Math.sin(h.t*5.2-0.7))*13;
+    a.x=h.mx-38+lunge; a.y=h.my+Math.sin(h.t*11)*3;
+    b.x=h.mx+38+recoil; b.y=h.my;
+    a.face=1; b.face=-1;
+    if(a.walkPhase!==undefined) a.walkPhase+=dt*15;
+    if(b.walkPhase!==undefined) b.walkPhase+=dt*12;
+    if(a.phase!==undefined) a.phase+=dt*16;
+    if(b.phase!==undefined) b.phase+=dt*13;
+    /* csapások: vérfröccsenés és padlófolt (csak súlyos eseményekkel) */
+    var strikeTimes=[0.32,0.52,0.72];
+    if(h.strikes<strikeTimes.length&&h.t>h.dur*strikeTimes[h.strikes]){
+      h.strikes++;
       if(h.scream&&typeof SFX!=="undefined"&&SFX.horrorScream) SFX.horrorScream();
-      say(b,"Áááá! 😱",2.6,3);
+      if(!h.bIsAnimal) say(b,"Áááá! 😱",2.6,3);
       b.dizzy=true;
-      if(h.kill){ b.collapsed=true; }
+      if(h.wound){
+        b.woundSpot=true;
+        if(!h.aIsAnimal) a.woundSpot=true; /* a támadóra is fröccsen */
+        spawnBlood(b.x-8,b.y-(h.bIsAnimal?34:72),h.blood);
+        addBloodStain(b.x+rand(-18,18),b.y+rand(2,14),h.blood*0.8);
+      }
+      if(h.kill&&h.strikes>=2){ b.collapsed=true; b.dead=true; }
     }
     if(h.t>=h.dur) endHorrorAttack();
     return;
@@ -3983,51 +4206,133 @@ function updateHorror(dt){
     if(!isClosingTime()) startHorrorAttack();
   }
 }
-function drawHorrorOverlay(t){
-  if(!settings.horrorMode&&!(state.ghosts&&state.ghosts.length)) return;
-  var flick=reducedMotion?1:(0.88+0.12*Math.sin(t*0.013)+
-    (Math.sin(t*0.0017)>0.965?-0.35:0));
-  if(settings.horrorMode){
-    ctx.fillStyle=gfxSafe?"rgba(8,6,24,.30)":"rgba(5,4,20,.46)";
-    ctx.fillRect(0,0,WORLD.w,WORLD.h);
-    /* vörös lámpafény */
-    [300,640,980].forEach(function(lx){
-      /* vörös fényfolt koncentrikus körökkel, frame-enkénti gradiens nélkül */
-      for(var rr2=250;rr2>=50;rr2-=50){
-        ctx.fillStyle="rgba(255,52,52,"+(0.055*flick)+")";
-        ctx.beginPath(); ctx.arc(lx,96,rr2,0,7); ctx.fill();
-      }
-      ctx.fillStyle="rgba(255,90,90,.9)";
-      ctx.beginPath(); ctx.arc(lx,92,9,0,7); ctx.fill();
-    });
-    /* köd a padló felett */
-    if(!reducedMotion){
-      for(var fi=0;fi<9;fi++){
-        var fx=((fi*173+t*0.018*(fi%2?1:-1))%(WORLD.w+320))-160;
-        var fy=560+(fi%3)*52+Math.sin(t*0.001+fi)*9;
-        ctx.fillStyle="rgba(205,215,232,"+(0.10+0.05*Math.sin(t*0.002+fi))+")";
-        ctx.beginPath(); ctx.ellipse(fx,fy,150,30,0,0,7); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(fx+70,fy+14,110,22,0,0,7); ctx.fill();
-      }
-    }else{
-      ctx.fillStyle="rgba(205,215,232,.14)";
-      ctx.beginPath(); ctx.ellipse(640,620,520,54,0,0,7); ctx.fill();
+function drawBloodStains(t){
+  (state.bloodStains||[]).forEach(function(st){
+    var alpha=clamp(0.92*(st.life/st.maxLife),0,0.92);
+    ctx.save(); ctx.translate(st.x,st.y);
+    ctx.fillStyle="rgba(150,14,24,"+alpha+")";
+    ctx.beginPath(); ctx.ellipse(0,0,st.r,st.r*0.30,0,0,7); ctx.fill();
+    ctx.fillStyle="rgba(185,22,34,"+alpha+")";
+    ctx.beginPath(); ctx.ellipse(-st.r*0.35,-2,st.r*0.55,st.r*0.20,0.2,0,7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(st.r*0.45,3,st.r*0.42,st.r*0.16,-0.15,0,7); ctx.fill();
+    for(var di=0;di<7;di++){ /* fröccsenési cseppek a tócsa körül */
+      var da=st.seed+di*0.9, dd=st.r*(1.05+((di*37)%40)/100);
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(da)*dd,Math.sin(da)*dd*0.32,3.6-(di%3),2.2,da,0,7);
+      ctx.fill();
     }
+    ctx.fillStyle="rgba(255,120,120,"+(alpha*0.35)+")"; /* csillanás a vérben */
+    ctx.beginPath(); ctx.ellipse(-st.r*0.3,-3,st.r*0.34,st.r*0.09,-0.1,0,7); ctx.fill();
+    ctx.restore();
+  });
+}
+function drawHorrorAttackEffect(t){
+  var h=state.horrorAttack; if(!h) return;
+  var a=h.a,b=h.b,kind=h.attack.id;
+  var ax=a.x, ay=a.y-(h.aIsAnimal?42:82);
+  var bx=b.x, by=b.y-(h.bIsAnimal?38:88);
+  var swing=Math.sin(h.t*5.2)*0.55;
+  ctx.save(); ctx.lineCap="round"; ctx.lineJoin="round";
+  if(kind==="knife"){
+    ctx.translate(ax+34,ay+18); ctx.rotate(-0.7+swing);
+    ctx.fillStyle="#5a3a1e"; rr(-4,-5,16,10,4); ctx.fill();
+    ctx.fillStyle="#d7dee6"; ctx.beginPath();
+    ctx.moveTo(12,-5); ctx.lineTo(46,0); ctx.lineTo(12,6); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle="rgba(90,100,112,.85)"; ctx.lineWidth=1.6; ctx.stroke();
+  }else if(kind==="mug"||kind==="monkey-hit"){
+    ctx.translate(ax+40,ay-6+swing*22); ctx.rotate(swing*1.4);
+    ctx.fillStyle="#f2b233"; rr(-13,-18,26,34,5); ctx.fill();
+    ctx.fillStyle="#ffffff"; rr(-13,-24,26,10,5); ctx.fill();
+    ctx.strokeStyle="#c98a1e"; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.arc(17,0,10,-1.2,1.2); ctx.stroke();
+  }else if(kind==="chair"){
+    ctx.translate(ax+42,ay-34+swing*26); ctx.rotate(0.5+swing*0.8);
+    ctx.strokeStyle="#7a4a21"; ctx.lineWidth=7;
+    ctx.beginPath(); ctx.moveTo(-20,-34); ctx.lineTo(-20,28);
+    ctx.moveTo(20,-34); ctx.lineTo(20,28);
+    ctx.moveTo(-20,-34); ctx.lineTo(20,-34);
+    ctx.moveTo(-20,-8); ctx.lineTo(20,-8); ctx.stroke();
+    ctx.fillStyle="#9a6232"; rr(-26,4,52,12,4); ctx.fill();
+  }else if(kind==="cue"){
+    ctx.strokeStyle="#c9a876"; ctx.lineWidth=6;
+    ctx.beginPath(); ctx.moveTo(ax-24,ay+34);
+    ctx.lineTo(bx-8+swing*16,by+8); ctx.stroke();
+    ctx.strokeStyle="#5a3a1e"; ctx.lineWidth=8;
+    ctx.beginPath(); ctx.moveTo(ax-24,ay+34); ctx.lineTo(ax+2,ay+24); ctx.stroke();
+  }else if(kind==="bottle"){
+    ctx.translate(ax+40,ay-10+swing*24); ctx.rotate(0.8+swing*1.2);
+    ctx.fillStyle="#2e7d32"; rr(-10,-26,20,42,6); ctx.fill();
+    ctx.fillRect(-4,-42,8,18);
+    ctx.fillStyle="#f5efdd"; rr(-8,-8,16,16,2); ctx.fill();
+  }else if(kind==="choke"){
+    ctx.strokeStyle=a.type?a.type.shirt:"#7a4a21"; ctx.lineWidth=11;
+    ctx.beginPath(); ctx.moveTo(ax+22,ay+22); ctx.lineTo(bx-10,by+16); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ax+22,ay+38); ctx.lineTo(bx-8,by+28); ctx.stroke();
+    ctx.fillStyle=a.type?a.type.skin:"#f0c297";
+    ctx.beginPath(); ctx.arc(bx-8,by+18,8,0,7); ctx.fill();
+    ctx.beginPath(); ctx.arc(bx-6,by+30,8,0,7); ctx.fill();
+  }else if(kind==="bite"||kind==="gore"||kind==="peck"||kind==="giraffe-head"||kind==="scratch"){
+    /* állati támadás jelei az áldozatnál: fogak / szarv / csőr / fej / karmok */
+    ctx.strokeStyle="#ffffff"; ctx.lineWidth=4;
+    if(kind==="bite"){
+      for(var ti=0;ti<5;ti++){
+        ctx.beginPath(); ctx.moveTo(bx-24+ti*9,by-8);
+        ctx.lineTo(bx-19+ti*9,by+8); ctx.lineTo(bx-14+ti*9,by-8); ctx.stroke();
+      }
+    }else if(kind==="gore"){
+      ctx.strokeStyle="#e8dcc0"; ctx.lineWidth=7;
+      ctx.beginPath(); ctx.moveTo(ax+34,ay-16); ctx.quadraticCurveTo(ax+62,ay-34,bx-12,by); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(ax+34,ay+2); ctx.quadraticCurveTo(ax+64,ay-8,bx-12,by+16); ctx.stroke();
+    }else if(kind==="peck"){
+      ctx.fillStyle="#e8a13a";
+      ctx.beginPath(); ctx.moveTo(ax+34,ay-8); ctx.lineTo(bx-8,by);
+      ctx.lineTo(ax+34,ay+8); ctx.closePath(); ctx.fill();
+    }else if(kind==="giraffe-head"){
+      ctx.strokeStyle="#c9a227"; ctx.lineWidth=13;
+      ctx.beginPath(); ctx.moveTo(ax+18,ay+34);
+      ctx.quadraticCurveTo(ax+58,ay-42+swing*30,bx-16,by); ctx.stroke();
+      ctx.fillStyle="#e3b959"; ctx.beginPath();
+      ctx.ellipse(bx-20,by,17,12,0.4,0,7); ctx.fill();
+    }else{ /* scratch */
+      ctx.strokeStyle="rgba(255,240,240,.95)"; ctx.lineWidth=4;
+      for(var ci=0;ci<3;ci++){
+        ctx.beginPath(); ctx.moveTo(bx-22,by-18+ci*13);
+        ctx.quadraticCurveTo(bx,by-4+ci*13,bx+24,by-22+ci*13); ctx.stroke();
+      }
+    }
+  }else if(kind==="kick"||kind==="trample"){
+    ctx.strokeStyle=a.color||"#7a4a21"; ctx.lineWidth=11;
+    var ky=kind==="trample"?b.y-8:by+34;
+    ctx.beginPath(); ctx.moveTo(ax+24,ay+42);
+    ctx.lineTo(bx-16+swing*14,ky); ctx.stroke();
+    ctx.fillStyle="#3a2a18"; ctx.beginPath();
+    ctx.ellipse(bx-12+swing*14,ky,12,7,0.3,0,7); ctx.fill(); /* pata */
   }
-  /* szellemek */
+  /* ütés csillaga az áldozat fejénél */
+  ctx.font="24px system-ui"; ctx.textAlign="center"; ctx.fillStyle="#ffd76a";
+  ctx.fillText("✦",bx-6,by-30+Math.sin(t*0.02)*5);
+  ctx.restore();
+}
+function drawHorrorOverlay(t){
+  /* 1.3.1: NINCS sötétítés, vörös lámpa és köd – a kocsma világos
+     marad. Csak a támadás eszköze/jelei és a szellemek rajzolódnak. */
+  drawHorrorAttackEffect(t);
+  if(!(state.ghosts&&state.ghosts.length)) return;
+  /* szellemek: világosban is jól látható, fehér test sötét-teal körvonallal */
   (state.ghosts||[]).forEach(function(gh){
-    var alpha=clamp(0.72*(1-gh.t/gh.life),0,0.72);
+    var alpha=clamp(0.9*(1-gh.t/gh.life),0,0.9);
     var bob=reducedMotion?0:Math.sin(t*0.004+gh.seed)*7;
     ctx.save(); ctx.translate(gh.x,gh.y+bob);
-    ctx.fillStyle="rgba(238,246,255,"+alpha+")";
+    ctx.fillStyle="rgba(255,255,255,"+alpha+")";
+    ctx.strokeStyle="rgba(38,92,104,"+(alpha+0.1)+")"; ctx.lineWidth=3;
     ctx.beginPath();
     ctx.arc(0,-34,27,Math.PI,0);
     ctx.lineTo(27,34);
     for(var wi=0;wi<4;wi++)
       ctx.quadraticCurveTo(20-wi*14,22,13-wi*14,34);
     ctx.lineTo(-27,-34);
-    ctx.closePath(); ctx.fill();
-    ctx.fillStyle="rgba(20,24,44,"+(alpha+0.18)+")";
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle="rgba(20,24,44,"+(alpha+0.1)+")";
     ctx.beginPath(); ctx.ellipse(-10,-38,5.4,8,0,0,7); ctx.fill();
     ctx.beginPath(); ctx.ellipse(10,-38,5.4,8,0,0,7); ctx.fill();
     ctx.beginPath(); ctx.ellipse(0,-16,6.4,9.5,0,0,7); ctx.fill();
@@ -4122,6 +4427,10 @@ if(typeof window!=="undefined") window.GiraffePubHorrorDrunk={
   horrorKillAllowed:horrorKillAllowed,horrorPlan:horrorPlan,
   horrorAttackInterval:horrorAttackInterval,drunkEventInterval:drunkEventInterval,
   drunkEventKind:drunkEventKind,startHorrorAttack:startHorrorAttack,
+  HORROR_ATTACKS:HORROR_ATTACKS,horrorAttackOptions:horrorAttackOptions,
+  chooseHorrorAttack:chooseHorrorAttack,horrorBloodAmount:horrorBloodAmount,
+  makeBloodStain:makeBloodStain,ageBloodStains:ageBloodStains,
+  pickHorrorPair:pickHorrorPair,drawBloodStains:drawBloodStains,
   startDrunkEvent:startDrunkEvent,updateHorror:updateHorror,updateDrunk:updateDrunk};
 
 function celebrateNewYear(){
@@ -5768,9 +6077,12 @@ function drawCharacter(g,t){
     ctx.fillStyle="#241a12"; ctx.fillRect(56,-12,15,7); ctx.fillRect(50,-24,15,7);
     /* törzs a padlón */
     ctx.fillStyle=g.type.shirt; rr(-34,-30,58,24,11); ctx.fill();
-    if(g.woundSpot){ /* minimális jelzés: kis piros folt a ruhán */
-      ctx.fillStyle="rgba(176,48,48,.85)";
-      ctx.beginPath(); ctx.ellipse(-6,-19,7,5,0.3,0,7); ctx.fill(); }
+    if(g.woundSpot){ /* vérfolt a ruhán és a test alatt */
+      ctx.fillStyle="rgba(165,18,28,.9)";
+      ctx.beginPath(); ctx.ellipse(-2,0,44,8,0,0,7); ctx.fill();
+      ctx.fillStyle="rgba(190,24,34,.95)";
+      ctx.beginPath(); ctx.ellipse(-6,-19,14,9,0.3,0,7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(10,-14,8,6,-0.2,0,7); ctx.fill(); }
     /* karok szétvetve */
     ctx.strokeStyle=g.type.shirt; ctx.lineWidth=10;
     ctx.beginPath(); ctx.moveTo(-24,-22); ctx.lineTo(-52,-8); ctx.stroke();
@@ -6001,8 +6313,12 @@ function drawCharacter(g,t){
     ctx.fillRect(-3,torsoY+12,7,22); ctx.fillRect(-10,torsoY+19,21,7);
     ctx.fillStyle="#d92626"; rr(-15,-120,30,11,5); ctx.fill(); /* sapka */
     ctx.fillStyle="#ffffff"; ctx.fillRect(-2,-118,4,7); ctx.fillRect(-4,-116,9,3); }
-  if(g.woundSpot&&!g.collapsed){ ctx.fillStyle="rgba(176,48,48,.85)";
-    ctx.beginPath(); ctx.ellipse(4,torsoY+24,6.4,4.6,0.3,0,7); ctx.fill(); }
+  if(g.woundSpot&&!g.collapsed){ /* vérfolt a ruhán, csepegéssel */
+    ctx.fillStyle="rgba(190,24,34,.95)";
+    ctx.beginPath(); ctx.ellipse(4,torsoY+24,11,8,0.3,0,7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-7,torsoY+34,7,5,-0.2,0,7); ctx.fill();
+    ctx.strokeStyle="rgba(165,18,28,.92)"; ctx.lineWidth=3.4; ctx.lineCap="round";
+    ctx.beginPath(); ctx.moveTo(5,torsoY+30); ctx.lineTo(7,torsoY+52); ctx.stroke(); }
   if(g.specialRole==="ellenor"){ ctx.fillStyle="#4a4a52"; rr(-16,torsoY,32,50,11); ctx.fill();
     ctx.fillStyle="#f5efdd"; rr(14,-66,17,23,2); ctx.fill(); /* jegyzettömb */
     ctx.strokeStyle="#8a7a5e"; ctx.lineWidth=1.4; rr(14,-66,17,23,2); ctx.stroke();
@@ -6108,7 +6424,7 @@ function drawBartender(t){
     type:{skin:"#f0c297",hair:"#2e2118",shirt:"#ffffff",pants:"#2b2b33",id:"csapos"},
     mood:80,drink:bartender.pouring?DRINKS[0]:null,drinkLevel:0.9,arguing:0,singing:false,hat:false,glasses:false,id:0};
   drawCharacter(fake,t);
-  if(bartender.cleaning&&!bartender.hiding){ /* seprű takarításkor */
+  if((bartender.cleaning||bartender.moppingBlood)&&!bartender.hiding){ /* seprű/felmosó takarításkor */
     ctx.strokeStyle="#8a5a2b"; ctx.lineWidth=5; ctx.lineCap="round";
     ctx.beginPath(); ctx.moveTo(bartender.x+22,BAR.y-58);
     ctx.lineTo(bartender.x+44,BAR.y+8); ctx.stroke();
@@ -6335,6 +6651,7 @@ function render(t){
   drawBartender(t);
   drawBarFront(); /* pult a csapos előtt: csak a felsőteste látszik */
   drawTables();
+  drawBloodStains(t); /* vérfoltok/tócsák a padlón */
   var sorted=state.guests.slice().sort(function(a,b){return a.y-b.y;});
   state.animals.slice().sort(function(a,b){return a.y-b.y;}).forEach(function(a){ drawAnimal(a,t); });
   sorted.forEach(function(g){ drawCharacter(g,t); });
@@ -6465,7 +6782,7 @@ function toggleBubbles(){
 function toggleHorrorMode(){
   settings.horrorMode=!settings.horrorMode; saveSettings(); updateModeUI();
   if(settings.horrorMode){ horrorTimer=rand(3,7); horrorSoundTimer=rand(2,6);
-    toast("👻 Horror mód be – sötét, köd, szellemek..."); }
+    toast("👻 Horror mód be – világos kocsma, de emberek és állatok egymásra támadnak, folyik a vér!"); }
   else { if(state.horrorAttack) endHorrorAttack();
     if(!state.brawl) bartender.hiding=false;
     toast("🌅 Horror mód ki – visszatér a békés kocsma."); }

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.1 – 2026-12-21
+
+- **Horror mód világosban:** kikerült a sötét fény, a vörös lámpa és a köd – a kocsma ugyanúgy néz ki, mint általában (napszak szerinti fény, karácsonyfa stb.). A szellemek fehér, körvonalas alakban világosban is jól látszanak. A csapos csak támadáskor bújik el, egyébként dolgozik és felmos.
+- **Változatos gyilkolás emberek és állatok között:** 14-féle támadásmód saját animációval és szöveggel – késelés, korsó fejbe, székkel ütés, biliárddákó, üveggel ütés, fojtogatás, harapás (kutya/farkas/róka/majom stb.), öklelés (kecske/szarvas/őz), rúgás (ló/szamár/tehén/zsiráf), csőrözés (tyúk/kakas/pingvin/liba), zsiráf fejjel üt, karmolás (macska/róka), majomütés, taposás. Párosítás: vendég-vendég, vendég-állat, állat-vendég, állat-állat; horror módban állatok is gyakrabban érkeznek (kutya, macska, tyúk, kecske, ló, pingvin, zsiráf, kakas, liba, majom).
+- **Folyik a vér:** vérfröccsenés minden csapáskor, vérfolt a ruhán és az állat testén csepegéssel, vérfolt/tócsa a padlón fröccsenési cseppekkel, ami megmarad egy ideig, majd a csapos felmossa (felmosóval, gyorsabban tűnik el). Elpusztult állat/vendég vérfolttal fekszik a padlón, szelleme felszáll.
+- **Súlyos események kapcsoló:** továbbra is érvényes – kikapcsolva a horror sem öl és vér sem folyik, csak ijesztgetés és szellemek vannak (20 000-es mintán 0 ölés, 0 vér). Horror mód alapból ki, kapcsolható.
+- **Natív mód:** ugyanez egyszerűsítve – világos kocsma, 7 állatfaj, változatos támadások ikonnal és szöveggel, vérfröccsenés, padlófoltok felmosással, súlyos események kapcsoló a menüben (mentődik).
+- Teszt: `tests/horror-bright-blood-test.js` (világos overlay, 14 támadásmód minden irányban nagy mintán, vérterv/folt/felmosás, súlyos kapcsoló, natív bekötés); összesen 18 JS teszt zöld, JS szintaxis OK, assets szinkron, DOM-stub füstteszt (támadások állatokkal is, vérfoltok, szellemek), előnézet (elonezet-vilagos-horror.png, valódi rajzolási logika nappal, nem képernyőkép).
+- Verzió: 1.3.1, versionCode 15.
+
 ## 1.3.0 – 2026-12-21
 
 - **Szövegbuborékok kapcsolható és számuk állítható:** Beállítások → Beszéd kapcsoló + csúszka (0–12, alap 6), gyorsmenü-gomb; kikapcsolva/0-nál eseménybeszéd sem jelenik meg, a kocsma élete megy tovább; mentődik; képernyővédőben továbbra sincs buborék. Natív módban menüpont kapcsolja és lépteti a számot.

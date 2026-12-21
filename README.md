@@ -5,7 +5,7 @@
 Vektorgrafikus magyar kocsmaszimulátor: végtelenített, önálló életet élő interaktív rajzfilm procedurálisan generált vendégekkel, beszélgetésekkel, valódi internetes rádióval, abszurd eseményekkel, állatokkal, napszakkal és időjárással. Böngészőben, Android telefonon/tableten, Android TV-n és projektoron is fut.
 
 - **Élő webes változat (GitHub Pages):** https://zsirafmix.github.io/giraffe-pub-simulator/
-- **Verzió:** 1.3.0 (a felületen is látszik: HUD-ban a cím mellett és a gyorsmenüben, „v1.3.0” formában)
+- **Verzió:** 1.3.1 (a felületen is látszik: HUD-ban a cím mellett és a gyorsmenüben, „v1.3.1” formában)
 - **Android package:** `hu.giraffeland.pubsimulator`
 
 ## Natív mód Androidon (1.2.0-tól) – projektorra/TV-re
@@ -19,11 +19,11 @@ A HY320 Pro projektoron a WebView képe sötét/fekete maradt (1.1.1-ben már ha
 - **Vezérlés:** D-pad/OK/Menü/Vissza és Magic Remote egérkattintás; képernyőn látható menü (Rádió, Hang ki/be, Háttérzaj, WebView mód, Kilépés).
 - **Őszinte korlát:** a natív mód egyszerűsített változat – a 624 rádióállomás, játékok, évszakok/ünnepek, törzsvendég-emlékek, súlyos eseménylánc, valós hírek/focieredmények és a többi finomság a WebView motorban van meg. HY320 Pro készüléken nem tudtuk tesztelni; a natív rajzolás a WebView-út minden ismert hibaokát kikerüli.
 
-## Új módok (1.3.0)
+## Új módok (1.3.0, horror 1.3.1-től világosban)
 
-- **👻 Horror mód** (Beállítások → Módok, gyorsmenü; alapból ki): sötét fény, vörös lámpák, köd, ijesztő drone-hang és sikolyok. A vendégek időnként egymásra támadnak, összeesnek, szellem emelkedik fel belőlük, a csapos rémülten a pult mögé bújik. Stilizált karikatúra-horror, részletes vér/gore nélkül. A súlyos események kapcsolójától független, de ha az ki van kapcsolva, a horror mód sem öl – akkor csak ijesztgetés és szellemek vannak.
+- **👻 Horror mód** (Beállítások → Módok, gyorsmenü; alapból ki; 1.3.1-től világosban): a kocsma ugyanúgy néz ki, mint általában – napszak szerinti fény, karácsonyfa és minden megszokott részlet marad, nincs sötét fény, vörös lámpa és köd. Csak az emberek és az állatok gyilkolják egymást változatos módokon: késelés, korsó fejbe, székkel ütés, biliárddákó, üveggel ütés, fojtogatás, harapás, öklelés, rúgás, csőrözés, zsiráf fejjel üt, karmolás, majomütés és taposás (14-féle, saját animációval és szöveggel; vendég-vendég, vendég-állat, állat-vendég és állat-állat párosításban is). Folyik a vér: fröccsenés a csapáskor, vérfolt a ruhán/állaton, vérfolt és tócsa a padlón, amit a csapos felmos. Szellemek világosban is jól láthatóan emelkednek fel, a csapos támadáskor a pult mögé bújik. A súlyos események kapcsolójától független, de ha az ki van kapcsolva, a horror mód sem öl és vér sem folyik – akkor csak ijesztgetés és szellemek vannak.
 - **🥴 Részeg mód** (Beállítások → Módok, gyorsmenü; alapból ki): mindenki részeg – dülöngélés, esés-kelés, felborított asztalok, törött poharak/korsók, hangos éneklés, ölelkezés, alvás az asztalon; a csapos alig győzi takarítani. A horror móddal kombinálható (akkor sűrűbbek a támadások és a részeg balesetek is).
-- **Natív módban is:** a menüben kapcsolható a szövegbuborék (és a száma 0–12 között léptethető), a horror mód (sötét fény, vörös lámpa, köd, szellemek, támadás) és a részeg mód (dülöngélés, esés, asztalborítás, éneklés, ölelkezés, alvás) egyszerűsítve; a natív mondatkészlet is bővült, ismétlés-csökkentéssel. A beállítások mentődnek.
+- **Natív módban is:** a menüben kapcsolható a szövegbuborék (és a száma 0–12 között léptethető), a horror mód (világos kocsma, változatos ember/állat támadások, vérfoltok, szellemek; súlyos események kapcsolóval) és a részeg mód (dülöngélés, esés, asztalborítás, éneklés, ölelkezés, alvás) egyszerűsítve; a natív mondatkészlet is bővült, ismétlés-csökkentéssel. A beállítások mentődnek.
 
 ## Mit tud?
 

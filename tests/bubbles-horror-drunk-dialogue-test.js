@@ -1,5 +1,5 @@
 'use strict';
-/* v1.3.0 teszt: buborék-kapcsoló és -szám (0-12), horror mód, részeg mód,
+/* v1.3.1 teszt: buborék-kapcsoló és -szám (0-12), horror mód, részeg mód,
    nagyságrenddel több szöveg ismétlés-csökkentéssel (web + natív bekötés). */
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
@@ -16,12 +16,12 @@ function extract(a, b) {
 }
 
 // --- verzió ---
-ok(html.includes('APP_VERSION = "1.3.0"') && html.includes('APP_VERSION_CODE = 14'),
-  'verzió nem 1.3.0 / code 14');
-ok(html.includes('>v1.3.0</span>'), 'HUD verzióbadge nem 1.3.0');
-ok(gradle.includes('versionCode = 14') && gradle.includes('versionName = "1.3.0"'),
-  'Gradle verzió nem 1.3.0 / code 14');
-ok(native.includes('v1.3.0 · NATÍV MÓD'), 'natív verziókijelzés nem 1.3.0');
+ok(html.includes('APP_VERSION = "1.3.1"') && html.includes('APP_VERSION_CODE = 15'),
+  'verzió nem 1.3.1 / code 15');
+ok(html.includes('>v1.3.1</span>'), 'HUD verzióbadge nem 1.3.1');
+ok(gradle.includes('versionCode = 15') && gradle.includes('versionName = "1.3.1"'),
+  'Gradle verzió nem 1.3.1 / code 15');
+ok(native.includes('v1.3.1 · NATÍV MÓD'), 'natív verziókijelzés nem 1.3.1');
 
 // --- 1) buborék-kapcsoló és szám ---
 ['id="setBubbles"', 'id="setMaxBubbles"', 'min="0" max="12"', 'id="maxBubblesVal"',

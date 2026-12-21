@@ -78,8 +78,8 @@ ok(html.includes('settings.severeEvents!==false'), 'kapcsoló nem kapuzza az ind
  'jegyzőkönyv', 'A csapos takarít', 'letakarja a testet', 'Gyertya ég',
  'a kocsma ma bezár', 'Hívom a mentőt', 'tanúvallomás'].forEach(txt =>
   ok(html.toLowerCase().includes(txt.toLowerCase()), 'hiányzó szöveg: ' + txt));
-// karikatúra, nem gore: csak kis piros folt, letakart test
-ok(html.includes('woundSpot') && html.includes('kis piros folt'), 'minimális sebjelzés hiányzik');
+// karikatúra vérfolt a ruhán, letakart test
+ok(html.includes('woundSpot') && html.includes('vérfolt a ruhán'), 'sebjelzés hiányzik');
 ok(html.includes('g.covered') && html.includes('fehér lepedő'), 'letakart test hiányzik');
 ok(html.includes('bartender.hiding=true'), 'csapos bújása hiányzik');
 ok(html.includes('handcuffed=true'), 'bilincselés hiányzik');
@@ -101,9 +101,9 @@ ok(html.includes('body.screensaver #toast'), 'toast képernyővédőben látszik
 ok(!/data-action="(brawl|severe|knife|ambulance)"/.test(html), 'kézi eseménygomb van');
 
 // Verzió
-ok(html.includes('APP_VERSION = "1.3.0"') && html.includes('APP_VERSION_CODE = 14'),
-   'verzió nem 1.3.0 / code 14');
-ok(html.includes('>v1.3.0</span>'), 'HUD verzióbadge nem 1.3.0');
+ok(html.includes('APP_VERSION = "1.3.1"') && html.includes('APP_VERSION_CODE = 15'),
+   'verzió nem 1.3.1 / code 15');
+ok(html.includes('>v1.3.1</span>'), 'HUD verzióbadge nem 1.3.1');
 
 if (fail) { console.error(fail + ' hiba'); process.exit(1); }
 console.log('BRAWL_SEVERE_EVENTS_OK káosz hulla-arány=' +
