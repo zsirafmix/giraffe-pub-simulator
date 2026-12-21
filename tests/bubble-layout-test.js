@@ -17,7 +17,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const WORLD = { w: 1280, h: 720 };
 const cam = { x: 0, y: 0, zoom: 1 };
 const view = { w: 1280, h: 720, scale: 1 };
-const settings = { profile: 'medium', bigCaptions: false };
+const settings = { profile: 'medium', bigCaptions: false, bubbles: true, maxBubbles: 6 };
 const state = { guests: [], projector: false, birthdayGuest: null, musician: null,
                 eventFocus: null, eventFocusUntil: 0, followGuest: null };
 let fakeNow = 100000;
@@ -128,14 +128,17 @@ const BOUNDS = { x: 0, y: 0, w: 1280, h: 720 };
 /* 6. Várósor: cap, prioritás, előléptetés */
 {
   settings.profile = 'medium'; state.projector = false; settings.bigCaptions = false;
-  check('Medium profil cap = 6', maxVisibleBubbles() === 6, String(maxVisibleBubbles()));
-  settings.profile = 'ultraLow';
-  check('Ultra Low cap = 4', maxVisibleBubbles() === 4, String(maxVisibleBubbles()));
-  settings.profile = 'ultra';
-  check('Ultra cap = 8', maxVisibleBubbles() === 8, String(maxVisibleBubbles()));
-  state.projector = true;
-  check('Projektor cap legfeljebb 6', maxVisibleBubbles() === 6, String(maxVisibleBubbles()));
-  state.projector = false; settings.profile = 'medium';
+  settings.bubbles = true; settings.maxBubbles = 6;
+  check('alap buborékkorlát = 6', maxVisibleBubbles() === 6, String(maxVisibleBubbles()));
+  settings.maxBubbles = 0;
+  check('0 buborék beállítás = egy sem', maxVisibleBubbles() === 0, String(maxVisibleBubbles()));
+  settings.maxBubbles = 12;
+  check('12 buborék beállítás = 12', maxVisibleBubbles() === 12, String(maxVisibleBubbles()));
+  settings.maxBubbles = 99;
+  check('buborékkorlát legfeljebb 12', maxVisibleBubbles() === 12, String(maxVisibleBubbles()));
+  settings.bubbles = false; settings.maxBubbles = 6;
+  check('kikapcsolt buborék = 0', maxVisibleBubbles() === 0, String(maxVisibleBubbles()));
+  settings.bubbles = true; settings.maxBubbles = 6;
 
   state.guests = [];
   getBubbleQueue().length = 0;

@@ -1,11 +1,20 @@
 package hu.giraffeland.pubsimulator
 
 import android.app.Activity
+import android.app.ActivityManager
+import android.app.UiModeManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Color
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.Gravity
 import android.view.View
+import android.widget.Button
+import android.widget.FrameLayout
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.GeolocationPermissions
@@ -34,6 +43,8 @@ import kotlin.concurrent.thread
  */
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private var nativeView: NativePubView? = null
+    private var nativeMode = false
     private var player: ExoPlayer? = null
     private var radioUrl: String = ""
     private var radioName: String = ""
@@ -47,14 +58,84 @@ class MainActivity : Activity() {
     private var geoOrigin: String? = null
     private var geoCallback: GeolocationPermissions.Callback? = null
 
+    // --- Biztonságos grafika (1.1.1): HY320 Pro projektoron sötét volt a kép,
+    // csak a hang szólt. Ok: kényszerített hardveres WebView-réteg gyenge
+    // GPU-n + túl nagy canvas + átlátszó háttér. Gyenge/TV/projektor
+    // eszközön szoftveres réteg, nem átlátszó háttér, JS oldalon korlátozott
+    // canvas és kikapcsolt effektek (Biztonságos grafika). ---
+    private var deviceLayer: String = "hardware"
+    private var deviceWeak: Boolean = false
+    private var deviceTv: Boolean = false
+    private var deviceLeanback: Boolean = false
+    private var deviceLowRam: Boolean = false
+    private var deviceProjector: Boolean = false
+    private var deviceMemoryClass: Int = 0
+    private var webViewPackage: String = ""
+    private var webViewVersion: String = ""
+    private var webViewMajor: Int = 0
+
+    private fun detectDevice() {
+        val uiMode = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+        deviceTv = uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+        deviceLeanback = packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        deviceLowRam = am?.isLowRamDevice == true
+        deviceMemoryClass = am?.memoryClass ?: 0
+        val modelText = listOf(Build.MODEL, Build.MANUFACTURER, Build.BRAND,
+            Build.DEVICE, Build.PRODUCT).joinToString(" ").lowercase()
+        deviceProjector = Regex("hy320|projector|projektor").containsMatchIn(modelText)
+        if (Build.VERSION.SDK_INT >= 26) {
+            try {
+                val pkg = WebView.getCurrentWebViewPackage()
+                webViewPackage = pkg?.packageName ?: ""
+                webViewVersion = pkg?.versionName ?: ""
+                webViewMajor = webViewVersion.substringBefore(".").toIntOrNull() ?: 0
+            } catch (e: Exception) { /* diagnosztika nélkül is megy */ }
+        }
+        deviceWeak = deviceTv || deviceLeanback || deviceLowRam || deviceProjector ||
+            (deviceMemoryClass in 1..128) || (webViewMajor in 1..89)
+        deviceLayer = if (deviceWeak) "software" else "hardware"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Takarítás induláskor: korábbi letöltött frissítő APK nem maradhat.
         UpdateCleanupReceiver.deleteDownloadedApks(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         immersive()
+        detectDevice()
+        // Natív mód (v1.2.0): a HY320 Pro projektoron a WebView képe sötét
+        // maradt és a hang is elment, ezért TV/projektor/gyenge eszközön
+        // alapból a natív Kotlin Canvas felület indul (WebView nélkül).
+        // Erős eszközön marad a WebView motor. A választás mentődik:
+        // "auto" (alap) / "native" / "web" – natív menüből, WebView
+        // módban a látható „Natív mód” gombbal és a Beállításokból is
+        // átkapcsolható.
+        val prefs = getSharedPreferences("pubsimulator", Context.MODE_PRIVATE)
+        val modePref = prefs.getString("native_mode", "auto") ?: "auto"
+        nativeMode = modePref == "native" || (modePref == "auto" && deviceWeak)
+        if (nativeMode) {
+            window.decorView.setBackgroundColor(Color.rgb(58, 36, 20))
+            val nv = NativePubView(this,
+                onExit = { finish() },
+                onSwitchToWeb = {
+                    prefs.edit().putString("native_mode", "web").apply()
+                    recreate()
+                })
+            nativeView = nv
+            setContentView(nv)
+            nv.start()
+            return
+        }
+        // Nem átlátszó, meleg háttér minden rétegen: ha a canvas egy frame-et
+        // késik, akkor se fekete/átlátszó kép látszódjon projektoron.
+        window.decorView.setBackgroundColor(Color.rgb(42, 26, 14))
         web = WebView(this)
-        web.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        web.setBackgroundColor(Color.rgb(42, 26, 14))
+        // Gyenge/TV/projektor GPU-n a hardveres réteg fekete canvast adhat;
+        // ilyenkor szoftveres rajzolás (a canvas úgyis max 1280x720).
+        web.setLayerType(
+            if (deviceWeak) View.LAYER_TYPE_SOFTWARE else View.LAYER_TYPE_HARDWARE, null)
         with(web.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -64,7 +145,9 @@ class MainActivity : Activity() {
             cacheMode = WebSettings.LOAD_DEFAULT
             setGeolocationEnabled(true)
             useWideViewPort = true
-            loadWithOverviewMode = true
+            loadWithOverviewMode = false
+            textZoom = 100
+            setSupportZoom(false)
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onGeolocationPermissionsShowPrompt(
@@ -82,9 +165,31 @@ class MainActivity : Activity() {
             }
         }
         web.webViewClient = WebViewClient()
+        web.addJavascriptInterface(DeviceBridge(), "AndroidDevice")
         web.addJavascriptInterface(RadioBridge(), "AndroidRadio")
         web.addJavascriptInterface(UpdateBridge(), "AndroidUpdate")
-        setContentView(web)
+        val frame = FrameLayout(this)
+        frame.addView(web, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        // Látható natív mód gomb: ha a WebView képe fekete, egy kattintással
+        // át lehet kapcsolni a garantáltan megjelenő natív felületre.
+        val nativeBtn = Button(this).apply {
+            text = "🖥 Natív mód"
+            textSize = 15f
+            setTextColor(Color.rgb(255, 240, 210))
+            setBackgroundColor(Color.argb(170, 60, 36, 18))
+            setOnClickListener {
+                getSharedPreferences("pubsimulator", Context.MODE_PRIVATE)
+                    .edit().putString("native_mode", "native").apply()
+                recreate()
+            }
+        }
+        val btnParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT)
+        btnParams.gravity = Gravity.BOTTOM or Gravity.END
+        btnParams.setMargins(0, 0, 18, 64)
+        frame.addView(nativeBtn, btnParams)
+        setContentView(frame)
         web.loadUrl("file:///android_asset/web/index.html")
     }
 
@@ -119,6 +224,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        nativeView?.start()
         // Visszatérés a telepítési engedély beállításaiból
         if (updateAwaitingPermission) {
             updateAwaitingPermission = false
@@ -164,6 +270,7 @@ class MainActivity : Activity() {
 
     private fun toastJs(msg: String) {
         val safe = msg.replace("\\", "\\\\").replace("'", "\\'")
+        if (!::web.isInitialized) return
         runOnUiThread {
             web.evaluateJavascript("window.toast ? toast('$safe',5) : alert('$safe')", null)
         }
@@ -172,6 +279,7 @@ class MainActivity : Activity() {
     private fun updateResultJs(status: String, message: String) {
         val obj = JSONObject().put("status", status).put("message", message).toString()
             .replace("\\", "\\\\").replace("'", "\\'")
+        if (!::web.isInitialized) return
         runOnUiThread {
             web.evaluateJavascript("window.onNativeUpdateResult && window.onNativeUpdateResult('$obj')", null)
         }
@@ -179,6 +287,11 @@ class MainActivity : Activity() {
 
     /** Távirányító: a webes motor kezeli a gombokat, natív oldalon csak továbbítunk. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val nv = nativeView
+        if (nv != null) {
+            if (event.action == KeyEvent.ACTION_DOWN) return nv.onKeyDown(event.keyCode, event)
+            return true
+        }
         val handled = setOf(
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
@@ -265,6 +378,43 @@ class MainActivity : Activity() {
         // Háttérlejátszás foreground service-szel
         val intent = Intent(this, RadioService::class.java).putExtra("name", name)
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+    }
+
+    /** Eszközinfo a JS biztonságos-grafika döntéséhez és diagnosztikához. */
+    inner class DeviceBridge {
+        /** Natív mód kapcsoló a Beállításokból: mentés + újraindítás. */
+        @JavascriptInterface fun setNativeMode(enabled: Boolean) {
+            getSharedPreferences("pubsimulator", Context.MODE_PRIVATE)
+                .edit().putString("native_mode", if (enabled) "native" else "web").apply()
+            runOnUiThread { recreate() }
+        }
+        @JavascriptInterface fun getNativeMode(): String =
+            getSharedPreferences("pubsimulator", Context.MODE_PRIVATE)
+                .getString("native_mode", "auto") ?: "auto"
+
+        @JavascriptInterface fun getInfo(): String {
+            val dm = resources.displayMetrics
+            return JSONObject()
+                .put("model", Build.MODEL ?: "")
+                .put("manufacturer", Build.MANUFACTURER ?: "")
+                .put("device", Build.DEVICE ?: "")
+                .put("androidRelease", Build.VERSION.RELEASE ?: "")
+                .put("sdk", Build.VERSION.SDK_INT)
+                .put("webviewPackage", webViewPackage)
+                .put("webviewVersion", webViewVersion)
+                .put("webviewMajor", webViewMajor)
+                .put("layer", deviceLayer)
+                .put("weak", deviceWeak)
+                .put("tv", deviceTv)
+                .put("leanback", deviceLeanback)
+                .put("lowRam", deviceLowRam)
+                .put("projector", deviceProjector)
+                .put("memoryClass", deviceMemoryClass)
+                .put("displayWidth", dm.widthPixels)
+                .put("displayHeight", dm.heightPixels)
+                .put("density", dm.density.toDouble())
+                .toString()
+        }
     }
 
     inner class RadioBridge {
@@ -460,7 +610,13 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onPause() {
+        nativeView?.stop()
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        nativeView?.stop(); nativeView = null
         player?.release(); player = null
         super.onDestroy()
     }

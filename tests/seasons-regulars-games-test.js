@@ -103,7 +103,7 @@ for (let i = 0; i < 500; i++) {
 ['drawSeasonDecor', 'karácsonyfa égőkkel', 'BÚÉK', 'celebrateNewYear', 'nyeCountdown',
  'farsangi jelmez', 'COSTUMES', 'santaHat', 'TERASZ', 'szőlőfürtök', 'festett tojások',
  'forralt bor', 'seasonLine()', 'isClosingTime()', 'weatherForSeason(currentSeason().id)',
- 'registerRegular', 'adjustRelation', 'addRumor', 'distortRumor(rumor.text',
+ 'registerRegular', 'adjustRelation', 'addRumor', 'rumorLine(rumor,g)',
  'returning', 'kibékültünk egy kör felett', 'Emlékszel, ',
  'startPubGame', 'updatePubGame', 'drawPubGame', 'snobli', 'kartya', 'szkander', 'darts',
  'ponttábla', 'gameIntervalForMode(mode)', 'cancelPubGame',
@@ -121,8 +121,8 @@ ok(html.includes('if(state.game) return {x:state.game.x'), 'kamera nem fókuszá
 // nincs kézi játékindító gomb (automatikus élet)
 ok(!/btnGame|játék indítása gomb/i.test(html), 'kézi játékindító gomb került be');
 // verzió
-ok(html.includes('APP_VERSION = "1.1.0"'), 'verzió nem 1.1.0 / code 11');
-ok(html.includes('APP_VERSION_CODE = 11'), 'versionCode nem 11');
+ok(html.includes('APP_VERSION = "1.3.0"'), 'verzió nem 1.3.0 / code 14');
+ok(html.includes('APP_VERSION_CODE = 14'), 'versionCode nem 14');
 
 if (fail) { console.error(fail + ' hiba'); process.exit(1); }
 console.log('SEASONS_REGULARS_GAMES_OK ünnepek, kapcsolatok, pletyka, snóbli/kártya/szkander/darts');

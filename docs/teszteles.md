@@ -1,7 +1,11 @@
-# Tesztelés – GIRAFFE PUB SIMULATOR 1.1.0
+# Tesztelés – GIRAFFE PUB SIMULATOR 1.3.0
 
 - Valós adat teszt (tests/real-data-test.js, 1.0.9): WMO időjárási kód leképezése a kocsma időjárás-fajtáira, Open-Meteo válasz parse és hibás válasz eldobása, rss2json és közvetlen RSS cím-parse deduplikálással és forrásmegjelöléssel, tartalék (szimulált időjárás / kitalált hírek), beállítások alapból be és kikapcsolhatók, geolocation csak gombnyomásra, koordináta nem mentődik. REAL_DATA_OK.
 ## Elvégzett
+- Buborék/horror/részeg/szöveg teszt (tests/bubbles-horror-drunk-dialogue-test.js, 1.3.0): buborék-kapcsoló és 0–12 korlát (kikapcsolva/0-nál eseménybeszéd sem), horror ölés csak súlyos eseményekkel (20 000-es mintán súlyos kikapcsolva 0 ölés), horror+részeg sűrűbb támadás, 7 részeg eseményfajta, szövegkombináció 9 245 342 (generált 9 244 800, kézi 386, válasz 120), ismétlés 20 000 generált mondaton: 19 677 egyedi, utolsó 90-en belül 0 ismétlés, vendégenként utolsó 24-ben 0 ismétlés, natív bekötések. BUBBLES_HORROR_DRUNK_DIALOGUE_OK.
+- Futásidős füstteszt (Node, DOM-stub, 1.3.0): 90 mp horror+részeg mód és 90 mp kikapcsolt buborékkal, hiba nélkül. SMOKE_OK.
+- Előnézet (elonezet-horror-reszeg.png, 1600×900): valódi rajzolási logika Node-ban, Canvas-műveletek PIL-lel renderelve; sötét horror fény, vörös lámpák, köd, elesett és asztalon alvó vendég. Nem képernyőkép, emoji hiányozhat.
+- Biztonságos grafika teszt (tests/safe-graphics-test.js, 1.1.1): HY320 Pro sötét kép – döntési logika (kézi be/ki, önellenőrzés felülír, TV/leanback/low-RAM/HY320 modell/régi WebView/kevés memória és CPU-mag észlelése, erős telefon nem kapcsol), canvas-méretkorlát (biztonságos max 1280×720 és DPR 1, normál max 1920×1080), pixel-ürességvizsgálat, motor-bekötések (filter/glow/vignetta/shadowBlur ki, nem fekete háttér, diagnosztika) és Android-bekötések (szoftveres réteg gyenge eszközön, nem átlátszó háttér, AndroidDevice híd). SAFE_GRAPHICS_OK. HY320 Pro valódi készüléken nem tesztelt.
 - Súlyos eseménylánc teszt (tests/brawl-severe-events-test.js, 1.1.0): módonkénti ritka gyakoriságok, „Súlyos események” kapcsoló kikapcsolva sosem indul, hulla csak Káosz módban és késelés után (40 000-es minta módonként), fázissorrend minden változathoz (tömegverekedés → korsódobálás → késelés → sokk → mentő → rendőr → takarítás/gyász), bekötés (mentősök, bilincs, sziréna, bújó csapos, következmények, trágár-némítás, kamera, képernyővédő). BRAWL_SEVERE_EVENTS_OK.
 - Futásidős füstteszt (Node, DOM-stub, 1.1.0): a motor indul, a késelés+mentő+rendőr+takarítás, a hulla+gyász+zárás és a csak-tömegverekedés változat is végigjátszódik és tisztán lezárul, kikapcsolt kapcsolóval nem indul, hosszú futás stabil. SMOKE_OK.
 - Előnézet (elonezet-tomegverekedes.png, 1600×900): a valódi rajzolási logika Node-ban futtatva, Canvas-műveletek rögzítve és PIL-lel kirenderelve; vizuálisan ellenőrizve (korsódobálás repülő korsóval, felborult asztal/székek, törött korsó, pult mögé bújó csapos). Nem képernyőkép: az emoji-k a renderelő betűtípusa miatt hiányozhatnak.
@@ -19,6 +23,6 @@
 - Előnézeti képek (nappali/esti/karácsonyi, 1600×900): a valódi rajzolási logika Node-ban futtatva, Canvas-műveletek rögzítve és PIL-lel kirenderelve; vizuálisan ellenőrizve (karácsonyfa, girland, mikulás-sapkák, szőlőfürtök, hó). Nem képernyőkép.
 
 ## Nem tesztelt valódi készüléken
-- Telefon, tablet, Android TV, projektor (Wanbo Dali 1 és hasonlók): kompatibilitás nem igazolt.
+- Telefon, tablet, Android TV, projektor (HY320 Pro, Wanbo Dali 1 és hasonlók): kompatibilitás nem igazolt; az 1.1.1 biztonságos grafika a HY320 Pro sötét képének valószínű okait javítja, de készülékes visszaigazolás még nincs.
 - Rádió stream URL-ek éles elérhetősége: ellenőrizni kell, változhatnak.
 - Többnapos folyamatos futás és memóriaszivárgás: hosszú távú teszt szükséges.

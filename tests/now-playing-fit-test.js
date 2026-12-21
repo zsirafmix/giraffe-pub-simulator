@@ -87,7 +87,7 @@ ok(html.includes('capEl.style.fontSize="calc("+captionFontPx(cap.length)'),
 ok(html.includes('$("nowPlaying").title=nowPlayingText'), 'teljes cím nem érhető el title-ben');
 
 // Verzió
-ok(html.includes('APP_VERSION = "1.1.0"') && html.includes('APP_VERSION_CODE = 11'), 'verzió nem 1.1.0 / code 11');
+ok(html.includes('APP_VERSION = "1.3.0"') && html.includes('APP_VERSION_CODE = 14'), 'verzió nem 1.3.0 / code 14');
 
 if (fail) { console.error(fail + ' hiba'); process.exit(1); }
 console.log('NOW_PLAYING_FIT_OK');

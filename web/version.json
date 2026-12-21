@@ -1,9 +1,11 @@
 {
   "app": "GIRAFFE PUB SIMULATOR",
-  "version": "1.1.0",
-  "versionCode": 11,
-  "apkUrl": "https://github.com/zsirafmix/giraffe-pub-simulator/releases/download/v1.1.0/GIRAFFE-PUB-SIMULATOR-v1.1.0.apk",
-  "apkSize": 4486266,
-  "apkSha256": "7c0941c6b927d92f397f68a85c8a844fb457b212299a6fe94def729d864fe21c",
-  "notes": "v1.1.0: súlyos eseménylánc – tömegverekedés, korsódobálás, késelés, mentő, rendőr, takarítás; hulla-változat csak Káosz módban, gyertyával és zárással. Beállításban kikapcsolható (Súlyos események)."
+  "version": "1.3.0",
+  "versionCode": 14,
+  "apkUrl": "https://github.com/zsirafmix/giraffe-pub-simulator/releases/download/v1.3.0/GIRAFFE-PUB-SIMULATOR-v1.3.0.apk",
+  "apkSize": 4538186,
+  "sha256": "480758dd831b7e1bdc31e35f878d8f9b91f23847b4d8dc16b3e8f9f2f11a9a54",
+  "apkSha256": "480758dd831b7e1bdc31e35f878d8f9b91f23847b4d8dc16b3e8f9f2f11a9a54",
+  "changelog": "v1.3.0: Szövegbuborékok kapcsolható és számuk állítható (0–12, kikapcsolva eseménybeszéd sem). Horror mód: sötét fény, vörös lámpák, köd, szellemek, vendégek egymásra támadnak, csapos bújik; súlyos események kikapcsolva nem öl. Sokkal több szöveg: 9 245 342 kombináció ismétlés-csökkentéssel. Részeg mód: dülöngélés, esés-kelés, asztalborítás, pohártörés, éneklés, ölelkezés, asztalon alvás. Natív módban is kapcsolható a buborék, a horror és a részeg mód.",
+  "notes": "v1.3.0: Szövegbuborékok kapcsolható és számuk állítható (0–12, kikapcsolva eseménybeszéd sem). Horror mód: sötét fény, vörös lámpák, köd, szellemek, vendégek egymásra támadnak, csapos bújik; súlyos események kikapcsolva nem öl. Sokkal több szöveg: 9 245 342 kombináció ismétlés-csökkentéssel. Részeg mód: dülöngélés, esés-kelés, asztalborítás, pohártörés, éneklés, ölelkezés, asztalon alvás. Natív módban is kapcsolható a buborék, a horror és a részeg mód."
 }

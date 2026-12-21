@@ -20,11 +20,16 @@
   --panel-border:#8a5a2b; --text:#fff6e6; --muted:#d8c3a5; --focus:#ffd76a;
 }
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000;color:var(--text);
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2a1a0e;color:var(--text);
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 #app{position:fixed;inset:var(--overscan);overflow:hidden;background:#1a0f08}
-#stage{position:absolute;inset:0}
-canvas#scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#stage{position:absolute;inset:0;background:#4a2e16}
+/* Biztonságos grafika (1.1.1, HY320 Pro): CSS-filter a canvas fölött gyenge
+   projektor-GPU-n fekete képet adhat – ilyenkor minden filter tiltva. */
+body.safe-graphics #stage{filter:none!important;background:#6b4423}
+body.safe-graphics canvas#scene{background:#6b4423}
+#diagInfo{white-space:pre-wrap;word-break:break-word;background:#1d1108;border:2px solid var(--panel-border);border-radius:.6em;padding:.6em;font-size:.92em;line-height:1.5;color:#ffe9c4}
+canvas#scene{position:absolute;inset:0;width:100%;height:100%;display:block;background:#4a2e16;touch-action:none;cursor:grab}
 canvas#scene:active{cursor:grabbing}
 body.profile-normal #stage{filter:none}
 body.profile-proj-light #stage{filter:brightness(1.25) contrast(1.15) saturate(1.1)}
@@ -117,7 +122,7 @@ body.paused #pausedBadge{display:block}
 
   <div id="hud">
     <span class="brand">🦒 GIRAFFE PUB</span>
-    <span class="versionBadge" id="versionBadge" title="Alkalmazás verziója">v1.1.0</span>
+    <span class="versionBadge" id="versionBadge" title="Alkalmazás verziója">v1.3.0</span>
     <span class="pill" id="hudClock">🕐 17:00 · 1. nap</span>
     <span class="pill" id="hudPhase">Este</span>
     <span class="pill" id="hudMoney">💰 0 Ft</span>
@@ -160,12 +165,15 @@ body.paused #pausedBadge{display:block}
         <button data-action="tv" id="quickTv">📺 TV: be</button>
         <button data-action="screensaver">🖼 Képernyővédő indítása</button>
         <button data-action="profanity" id="quickProfanity">🤬 Trágár mód: ki</button>
+        <button data-action="bubbles" id="quickBubbles">💬 Szövegbuborékok: be</button>
+        <button data-action="horror" id="quickHorror">👻 Horror mód: ki</button>
+        <button data-action="drunk" id="quickDrunk">🥴 Részeg mód: ki</button>
         <button data-action="settings">⚙ Beállítások</button>
         <button data-action="save">💾 Mentés most</button>
         <button data-action="close">✕ Bezárás (Esc)</button>
       </div>
       <p class="hint">Navigáció: ↑/↓ vagy D-pad, OK/Enter választ, Esc/Vissza bezár.<br>
-      GIRAFFE PUB SIMULATOR <span id="quickVersion">v1.1.0</span></p>
+      GIRAFFE PUB SIMULATOR <span id="quickVersion">v1.3.0</span></p>
     </div>
   </div>
 
@@ -196,6 +204,15 @@ body.paused #pausedBadge{display:block}
         </select></div>
       <div class="row"><label><input type="checkbox" id="setBigCaptions"> Nagy feliratok</label></div>
       <div class="row"><label><input type="checkbox" id="setProjectorCaption"> Rádió/dalcím felirat Projector Mode-ban</label></div>
+      <div class="row"><label for="setSafeGraphics">🛟 Biztonságos grafika (sötét/fekete kép ellen, gyenge projektorra)</label>
+        <select id="setSafeGraphics">
+          <option value="auto">Automatikus (projektor/TV/gyenge eszköz észlelésekor be)</option>
+          <option value="on">Mindig bekapcsolva</option>
+          <option value="off">Kikapcsolva (teljes grafika)</option>
+        </select></div>
+      <div class="row"><label><input type="checkbox" id="setNativeMode"> 🖥 Natív mód (WebView nélkül, natív rajzolás – projektorra/TV-re, ha sötét a kép)</label></div>
+      <p class="hint">Natív módban az Android app WebView nélkül, natív Canvas-szal rajzolja a kocsmát, így projektoron is garantáltan van kép és hang. TV/projektor/gyenge eszközön ez az alapértelmezett; a teljes motorhoz kapcsold ki. Átkapcsoláskor az app újraindul.</p>
+      <p class="hint">Biztonságos módban nincs CSS-filter, fényfolt, vignetta és árnyék-blur, a canvas legfeljebb 1280×720, a kép világosabb. Ha a kép így is sötét, fotózd le az alábbi diagnosztikát.</p>
       <div class="row"><label><input type="checkbox" id="setAutoCamera"> 🎥 Automatikus kamera (lassan ráközelít vendégekre és eseményekre; kézi beavatkozásra visszaadja az irányítást)</label></div>
       <div class="row"><label><input type="checkbox" id="setTvOn"> 📺 TV bekapcsolva (folyamatos adás: foci, híradó, időjárás, reklám, film)</label></div>
       <h3>Képernyővédő</h3>
@@ -240,7 +257,13 @@ body.paused #pausedBadge{display:block}
         <input id="setSfxVol" type="range" min="0" max="100" value="60"></div>
       <div class="row"><label for="setStation">Rádióállomás</label><select id="setStation"></select></div>
       <h3>Beszéd</h3>
+      <div class="row"><label><input type="checkbox" id="setBubbles"> 💬 Szövegbuborékok (kikapcsolva egy buborék sem jelenik meg, eseménybeszéd sem)</label></div>
+      <div class="row"><label for="setMaxBubbles">Egyszerre látható buborékok száma</label>
+        <input id="setMaxBubbles" type="range" min="0" max="12" step="1" value="6"><span id="maxBubblesVal">6</span></div>
       <div class="row"><label><input type="checkbox" id="setProfanity"> 🤬 Trágár mód (kocsmai káromkodások a vendégek beszédében; alapból ki, családbarát)</label></div>
+      <h3>Módok</h3>
+      <div class="row"><label><input type="checkbox" id="setHorrorMode"> 👻 Horror mód (sötét fény, vörös lámpa, köd, támadások, szellemek, sikoly; stilizált, gore nélkül; alapból ki. Ha a Súlyos események ki van kapcsolva, nem öl: csak ijesztgetés és szellemek)</label></div>
+      <div class="row"><label><input type="checkbox" id="setDrunkMode"> 🥴 Részeg mód (mindenki dülöngél, esik-kel, asztal borul, pohár törik, nótázás, ölelkezés, alvás az asztalon; alapból ki, a horror móddal kombinálható)</label></div>
       <h3>Események</h3>
       <div class="row"><label><input type="checkbox" id="setSevereEvents"> 🚨 Súlyos események (ritka tömegverekedés korsódobálással, késeléssel, mentővel és rendőrrel; a legsúlyosabb változat csak Káosz módban; alapból be)</label></div>
       <h3>Frissítés</h3>
@@ -252,6 +275,9 @@ body.paused #pausedBadge{display:block}
       <div class="row"><button id="btnCheckUpdate">🔄 Frissítés ellenőrzése</button>
         <span class="hint" id="updateResult">Jelenlegi verzió: <b id="curVersion"></b></span></div>
       <p class="hint">A frissítés forrása a Google Drive-on lévő version.json (tartalék: GitHub Pages). Androidon az app induláskor ellenőriz, jóváhagyással letölti és telepíti az új APK-t, majd törli a letöltött fájlt. Weben csak jelzi az új verziót.</p>
+      <h3>Diagnosztika (fotózható)</h3>
+      <pre id="diagInfo">Diagnosztika betöltése…</pre>
+      <div class="row"><button id="btnDiagRefresh" type="button">🔎 Diagnosztika frissítése</button></div>
       <h3>Adatok</h3>
       <div class="row"><button id="btnResetSave">🗑 Mentett állapot törlése</button>
         <button id="btnCloseSettings">✕ Bezárás (Esc)</button></div>
@@ -294,8 +320,8 @@ body.paused #pausedBadge{display:block}
 
 <script>
 "use strict";
-var APP_VERSION = "1.1.0";
-var APP_VERSION_CODE = 11;
+var APP_VERSION = "1.3.0";
+var APP_VERSION_CODE = 14;
 var $ = function(id){ return document.getElementById(id); };
 var clamp = function(v,a,b){ return Math.max(a, Math.min(b, v)); };
 var rand = function(a,b){ return a + Math.random()*(b-a); };
@@ -344,6 +370,158 @@ function detailLevelFor(profile,qualityLevel){
   var drop=qualityLevel>=3?2:(qualityLevel>=1?1:0);
   return clamp(base-drop,0,3);
 }
+
+/* ===== Biztonságos grafika (1.1.1) – HY320 Pro sötét kép javítása =====
+   Tünet: hang van (a motor fut), de a kép sötét/fekete gyenge projektoron.
+   Valószínű okok: kényszerített hardveres WebView-réteg gyenge GPU-n,
+   túl nagy canvas-textúra (1920x1080 x DPR 2 = 3840x2160), CSS-filter a
+   canvas fölött, átlátszó/fekete háttér, régi WebView. A biztonságos mód
+   ezeket kapcsolja ki/korlátozza; Androidon szoftveres réteg jár hozzá. */
+var gfxSafe=false, gfxReason="", gfxSelfTest="még nem futott", gfxSelfTestOk=null;
+function chromeMajorFromUA(ua){
+  var m=String(ua||"").match(/Chrome\/(\d+)/);
+  return m?parseInt(m[1],10):0;
+}
+function safeGraphicsDecision(input){
+  input=input||{};
+  var reasons=[], n=input.native||{};
+  if(input.selfTestOk===false) reasons.push("canvas önellenőrzés sikertelen");
+  if(input.setting==="on") reasons.push("kézzel bekapcsolva");
+  if(input.setting==="off"&&input.selfTestOk!==false)
+    return {safe:false,reasons:["kézzel kikapcsolva"]};
+  if(reasons.length) return {safe:true,reasons:reasons};
+  if(n.weak) reasons.push("natív oldal gyenge eszközt jelzett");
+  if(n.tv||n.leanback) reasons.push("TV/projektor (leanback)");
+  if(n.lowRam) reasons.push("kevés memória (low-RAM)");
+  if(n.projector) reasons.push("projektor modell: "+(n.model||""));
+  var modelText=((n.model||"")+" "+(n.manufacturer||"")+" "+(input.userAgent||"")).toLowerCase();
+  if(/hy320|projector|projektor/.test(modelText)) reasons.push("projektor a modellnév/UA alapján");
+  if(/android tv|googletv|chromecast|aft[a-z]*\b|smarttv|smart-tv/.test(modelText))
+    reasons.push("TV-s user-agent");
+  var wv=n.webviewMajor||chromeMajorFromUA(input.userAgent);
+  if(wv>0&&wv<90) reasons.push("régi WebView (Chrome "+wv+")");
+  if(input.deviceMemory&&input.deviceMemory<=2) reasons.push("deviceMemory "+input.deviceMemory+" GB");
+  if(input.hardwareConcurrency&&input.hardwareConcurrency<=2)
+    reasons.push("kevés CPU-mag ("+input.hardwareConcurrency+")");
+  return {safe:reasons.length>0,reasons:reasons};
+}
+function canvasBackingSize(cssW,cssH,dpr,renderScale,safe){
+  cssW=Math.max(320,cssW||0); cssH=Math.max(240,cssH||0);
+  var maxW=safe?1280:1920, maxH=safe?720:1080;
+  var scale=clamp(dpr||1,1,safe?1:2)*(renderScale||1);
+  scale=Math.min(scale,maxW/cssW,maxH/cssH);
+  if(!(scale>0)) scale=0.5;
+  return {w:Math.max(320,Math.round(cssW*scale)),
+          h:Math.max(240,Math.round(cssH*scale)),scale:scale};
+}
+function canvasPixelsBlank(data){
+  if(!data||!data.length) return true;
+  var lit=0,total=0;
+  for(var i=0;i+3<data.length;i+=16){
+    total++;
+    if(data[i]+data[i+1]+data[i+2]>24&&data[i+3]>0) lit++;
+  }
+  return total===0||lit/total<0.02;
+}
+function nativeDeviceInfo(){
+  try{
+    if(window.AndroidDevice&&window.AndroidDevice.getInfo)
+      return JSON.parse(window.AndroidDevice.getInfo());
+  }catch(e){}
+  return null;
+}
+function updateSafeGraphics(announce){
+  var d=safeGraphicsDecision({
+    setting:settings.safeGraphics, selfTestOk:gfxSelfTestOk,
+    userAgent:navigator.userAgent,
+    deviceMemory:navigator.deviceMemory||0,
+    hardwareConcurrency:navigator.hardwareConcurrency||0,
+    native:nativeDeviceInfo()});
+  var changed=d.safe!==gfxSafe;
+  gfxSafe=d.safe; gfxReason=d.reasons.join(", ")||"normál grafika";
+  if(document.body) document.body.classList.toggle("safe-graphics",gfxSafe);
+  if(changed){
+    glowSprite=null; vignetteSprite=null;
+    if(typeof canvas!=="undefined"&&canvas&&typeof resize==="function") resize();
+    if(announce&&typeof toast==="function")
+      toast(gfxSafe?"🛟 Biztonságos grafika bekapcsolva ("+gfxReason+") – világosabb, egyszerűbb kép.":
+        "🎨 Teljes grafika bekapcsolva.",5);
+  }
+  refreshDiagnostics();
+  return gfxSafe;
+}
+function canvasSelfTest(){
+  try{
+    var c=document.createElement("canvas"); c.width=64; c.height=64;
+    var g=c.getContext("2d");
+    g.fillStyle="#ff8800"; g.fillRect(0,0,64,64);
+    var gr=g.createLinearGradient(0,0,64,64);
+    gr.addColorStop(0,"rgba(255,255,255,.8)"); gr.addColorStop(1,"rgba(0,0,255,.8)");
+    g.fillStyle=gr; g.fillRect(8,8,48,48);
+    g.shadowColor="rgba(0,0,0,.8)"; g.shadowBlur=8;
+    g.fillStyle="#ffee88"; g.beginPath(); g.arc(32,32,12,0,7); g.fill();
+    var img=g.getImageData(0,0,64,64);
+    gfxSelfTestOk=!canvasPixelsBlank(img.data);
+    gfxSelfTest=gfxSelfTestOk?"OK (tesztminta visszaolvasva)":"SIKERTELEN (fekete/üres pixel)";
+  }catch(e){
+    gfxSelfTestOk=false; gfxSelfTest="SIKERTELEN ("+(e&&e.message?e.message:e)+")";
+  }
+  return gfxSelfTestOk;
+}
+var gfxMainChecked=false;
+function checkMainCanvasPixels(){
+  if(gfxMainChecked||typeof canvas==="undefined"||!canvas||!canvas.width) return;
+  gfxMainChecked=true;
+  try{
+    var pts=[],nx=8,ny=6;
+    for(var ix=0;ix<nx;ix++) for(var iy=0;iy<ny;iy++){
+      var px=Math.floor((ix+0.5)*canvas.width/nx), py=Math.floor((iy+0.5)*canvas.height/ny);
+      var d=ctx.getImageData(px,py,1,1).data;
+      pts.push(d[0],d[1],d[2],d[3]);
+    }
+    if(canvasPixelsBlank(pts)){
+      gfxSelfTestOk=false;
+      gfxSelfTest="SIKERTELEN (a fő canvas fekete/üres a visszaolvasáskor)";
+      updateSafeGraphics(true);
+    }else if(gfxSelfTestOk===null){
+      gfxSelfTestOk=true; gfxSelfTest="OK (fő canvas visszaolvasva)";
+      refreshDiagnostics();
+    }
+  }catch(e){ /* visszaolvasás tiltva: a natív szoftveres réteg véd */ }
+}
+function refreshDiagnostics(){
+  var el=typeof document!=="undefined"&&document.getElementById("diagInfo");
+  if(!el) return;
+  var n=nativeDeviceInfo(), lines=[];
+  lines.push("GIRAFFE PUB SIMULATOR v"+APP_VERSION+" (code "+APP_VERSION_CODE+")");
+  lines.push("Grafikai mód: "+(gfxSafe?"BIZTONSÁGOS":"normál")+" · beállítás: "+settings.safeGraphics);
+  lines.push("Ok: "+gfxReason);
+  lines.push("Canvas önellenőrzés: "+gfxSelfTest);
+  if(typeof canvas!=="undefined"&&canvas)
+    lines.push("Canvas: "+canvas.width+"x"+canvas.height+" px (CSS "+
+      Math.round(view.w)+"x"+Math.round(view.h)+", DPR "+
+      (window.devicePixelRatio||1)+", renderScale "+quality.renderScale+")");
+  lines.push("Képernyő: "+(window.screen?window.screen.width+"x"+window.screen.height:"?")+
+    " · ablak: "+window.innerWidth+"x"+window.innerHeight);
+  lines.push("Memória (deviceMemory): "+(navigator.deviceMemory||"ismeretlen")+
+    " GB · CPU-mag: "+(navigator.hardwareConcurrency||"ismeretlen"));
+  if(n){
+    lines.push("Eszköz: "+(n.manufacturer||"")+" "+(n.model||"")+" ("+(n.device||"")+")");
+    lines.push("Android: "+(n.androidRelease||"")+" (SDK "+(n.sdk||"")+")");
+    lines.push("WebView: "+(n.webviewPackage||"")+" "+(n.webviewVersion||""));
+    lines.push("WebView réteg: "+(n.layer||"")+" · TV/leanback: "+(n.tv||n.leanback?"igen":"nem")+
+      " · low-RAM: "+(n.lowRam?"igen":"nem")+" · memoryClass: "+(n.memoryClass||"?")+" MB");
+    lines.push("Kijelző natív: "+(n.displayWidth||"?")+"x"+(n.displayHeight||"?")+
+      " @ "+(n.density||"?")+" density");
+  }else lines.push("Natív eszközinfo: nincs (böngésző)");
+  lines.push("User-Agent: "+navigator.userAgent);
+  el.textContent=lines.join("\n");
+}
+if(typeof window!=="undefined") window.GiraffePubSafeGraphics={
+  decision:safeGraphicsDecision,canvasBackingSize:canvasBackingSize,
+  canvasPixelsBlank:canvasPixelsBlank,chromeMajorFromUA:chromeMajorFromUA,
+  isSafe:function(){return gfxSafe;},update:updateSafeGraphics,
+  selfTest:canvasSelfTest,diagnostics:refreshDiagnostics};
 
 /* Rádióállomások – Radio Browser UUID-kkel (élőben ellenőrizve 2026-12-19).
    A uuid a Tuneping tartalék dalcím-lekérdezéshez és a Radio Browser
@@ -589,6 +767,185 @@ var LINES = {
              "A zenegép megint a kedvencemet játssza.","Itt mindenki ismer mindenkit."]
 };
 
+
+
+/* ================= Beszélgetés-generátor 2.0 (1.3.0) =================
+   Nagyságrenddel több szöveg: bővített kézi mondatkészlet minden
+   kategóriában, 20 témakör alanyai, nyitások, állítmányok és részletek
+   kombinációja, válasz-/reakciókészletek, esemény-, emlék- és
+   pletykaváltozatok. Ismétlés-csökkentés: globálisan az utolsó 90,
+   vendégenként az utolsó 24 mondatot nem ismétli a választó, és a
+   ritkábban használt változatok nagyobb súlyt kapnak. */
+/*DIALOGUE_LOGIC_START*/
+var DIALOGUE_EXTRA_LINES={
+ foci:["A védőnk ma olyan volt, mint a fal.","Ezt a szögletet én is berúgtam volna.","A kapus kesztyűje ma aranyból volt.","Ha így játszunk, jövőre bajnokok leszünk.","A bíró sípja ma hamisan szólt.","A cserejátékos hozta a fordulatot.","Ilyen fejest ritkán látni falusi pályán.","A szurkolók hangja átjött a tévén is.","A második félidőben mindenki felébredt.","Ez a gól bekerül a falu krónikájába.","A labda ma nem akart bemenni.","A kapufa is velünk volt ma este.","Ilyen iramban nem lehet végig bírni.","A fiatal csatárnak nagy jövője van.","A rangadó előtt mindenki ideges.","A gólörömnél leesett a kalapom.","A tizenhatoson belül nem szabad hibázni.","Ma a csapat szívvel játszott."],
+ munka:["A műszakvezető ma is mindent tudott.","A gép végre nem állt le egész nap.","A túlóra pénzét félreteszem a tetőre.","A kollégám hozta a házi kolbászt.","Hétfőn megint hajnalban csörög az óra.","A raktárban ma rendet raktunk végre.","Az új főnök még szokja a tempót.","A fizetésnap mindig túl messze van.","A munkahelyi büfé árai az egekben vannak.","Ma mindenki egyszerre akart szabadságot.","A csavarhúzóm megint eltűnt a fiókból.","A szerelő azt mondta, holnap kész lesz.","A szünetben jobban esik a kávé, mint otthon.","A határidő megint a nyakunkon van.","A régi csapat még tudta a rendet.","A próbanap után mindenki fáradt volt.","A műhelyben ma is égett a lámpa sokáig.","A szabadságig még három hét van hátra."],
+ ido:["A szél ma minden kalapot elvitt volna.","A reggeli ködben alig láttam az utat.","A nap ma végre kisütött a felhők mögül.","Ilyen párában még a korsó is izzad.","A fagy megcsípte a szőlő levelét.","Holnapra megint esőt mond a rádió.","A zivatar után tisztább lett a levegő.","A hőségben árnyékban is meleg van.","A Balaton vize ilyenkor a legjobb.","A téli kabátot még nem teszem el.","A tavaszi szél hozza a virágillatot.","A jégeső szerencsére elkerülte a falut.","Az esti égbolt ma különösen szép.","A sárban elakadt a biciklim kereke.","A napsütés mindenkinek jót tesz.","A hidegfront után jobban alszom.","A ködben a templomtorony is eltűnt.","A szivárványt mindenki fotózta ma."],
+ vicc:["A csapos poénja ma is ütött.","Ezt a viccet a nagyapám is mesélte.","A poén végén mindenki az asztalt csapkodta.","A szomszéd vicce olyan rossz volt, hogy jó lett.","Ma a nevetéstől fáj az oldalam.","A viccmesélő ma formában van.","Ezt még a zenegép is megjegyezte.","A csattanót senki nem találta ki előre.","A régi viccek a legjobbak, mondom.","A nevetés ragadós, nézzétek csak.","A poén után koccintani kell.","A viccben szereplő kecske ismerős volt.","Ma minden mondatból poén lesz.","A humor itt ingyen van, mint a jó kedv.","A viccmesélés nálunk családi hagyomány.","A nevetés a legjobb orvosság, tartják.","A poéngyáros ma túlórázik.","Ezt a történetet holnap is elmesélem."],
+ vita:["Ebben azért nem értünk egyet, komám.","A számok mást mutatnak, nézd meg.","Én a saját szememmel láttam, hidd el.","A vita végén úgyis koccintunk egyet.","Ne keverjük össze a szezont a fazonnal.","A tapasztalat mást mond nekem.","Hallgassuk meg a másik oldalt is.","Ebben a kérdésben makacs vagyok.","A faluban mindenki mást gondol erről.","A vita jó, ha barátság marad utána.","Érvelj, ne csak hangosan beszélj.","A régi módszer eddig bevált nálunk.","Ebben félig igazad van, elismerem.","A részletekben van a lényeg, figyelj.","Ne döntsünk elhamarkodottan semmit.","A vita után jöhet egy békítő kör.","Én másképp emlékszem arra a napra.","A vélemény szabad, a barátság fontosabb."],
+ enek:["♪ Hej, Dunáról fúj a szél... ♪","♪ Kossuth Lajos azt üzente... ♪","♪ A csitári hegyek alatt... ♪","♪ Erdő, erdő, de magos a teteje... ♪","♪ Szél viszi messze a felhőket... ♪","♪ Megyen már a hajnalcsillag lefelé... ♪","♪ Hull a szilva a fáról... ♪","♪ Este van már, csillag van az égen... ♪","♪ Réten, réten, sej a falu szélén... ♪","♪ Boci, boci tarka... ♪","♪ Tavaszi szél vizet áraszt... ♪","♪ A jó lovas katonának... ♪","♪ Szegény legény vagyok én... ♪","♪ Piros alma csüng a fán... ♪","♪ Hej, halászok, halászok... ♪","♪ Az a szép, akinek a szeme kék... ♪","Énekeljünk még egyet, csapos!","A nóta végén mindenki tapsol."],
+ rendeles:["Csapos, egy korsóval kérnék szépen!","Egy kisfröccsöt, ahogy szoktam!","A szokásosat kérem, barátom!","Egy pohár bort a vacsorához!","Kávét kérek, hosszú volt a nap.","Egy üdítőt, ma én vezetek haza.","Még egy kört a társaságnak!","Egy pálinkát az egészségünkre!","Hideg sört kérek, habbal a tetején!","Egy nagyfröccsöt, szódával bőven!","Teát kérek mézzel, ha lehet.","Egy ásványvizet is hozz mellé!","A barátomnak is ugyanazt kérem!","Egy korsót a zenésznek is!","Csapos, ma te ajánlj valamit!","Egy pohár újbort kóstolnék!","Még egy rundót, aztán indulok!","A számlát is kérem majd a végén!"],
+ koszones:["Szép estét mindenkinek!","Na, megjött a törzsvendég!","Üdvözlöm a társaságot!","Jó napot, csapos, jó napot, fiúk!","Szervusztok, hiányoztatok már!","Megérkeztem, indulhat az este!","Köszöntelek benneteket, barátaim!","Na, ki van itt a régi csapatból?","Jó estét, van még szabad hely?","Sziasztok, hoztam a jókedvet!","Üdv újra a törzshelyen!","Megjöttem, ahogy ígértem!"],
+ bucsu:["Na, én elindulok hazafelé.","Köszönöm az estét, barátaim!","Holnap ugyanitt találkozunk!","Jó éjszakát mindenkinek!","A számlát rendeztem, megyek.","Vigyázzatok magatokra hazafelé!","Még egy utolsó korty, aztán indulok.","Sziasztok, kellemes estét!","A feleségem már vár otthon.","Reggel korán kelek, mennem kell.","Köszönöm a kiszolgálást, csapos!","Viszontlátásra holnap este!"],
+ altalanos:["Itt mindig jó a társaság.","A csapos ismeri mindenki szokását.","Ez a hely olyan, mint egy második otthon.","A régi asztalunk még mindig megvan.","Itt a történetek sosem fogynak el.","A falu hírei itt érnek össze.","A zenegép ma jó számokat játszik.","A sör hideg, a hangulat meleg.","Itt mindenki köszön mindenkinek.","A kocsma a falu nappalija, mondják.","A régi fényképek a falon mesélnek.","Itt még az idő is lassabban jár.","A társaság ma különösen jó.","A pultnál mindig történik valami.","Ez a hely túlélte az összes vihart.","Itt a barátságok évtizedekig tartanak.","A csapos emlékszik minden rendelésre.","Ilyen helyből kevés maradt már."],
+ karacsony:["A bejgli mákos vagy diós legyen?","A fa alatt már gyűlnek az ajándékok.","A forralt bor fahéjjal az igazi.","A gyerekek levelet írtak a Jézuskának.","Karácsonykor mindenki hazalátogat.","A hóesés teszi teljessé az ünnepet.","A templomi ének ma különösen szép volt.","Az ünnepi asztalnál mindenki együtt van."],
+ szilveszter:["A pezsgő már hűl a pult alatt.","Jövőre kevesebbet dolgozom, fogadom.","A lencse szerencsét hoz, tartják.","Éjfélkor mindenki csókolózik.","A tűzijátékot a térről nézzük.","Az új év új történeteket hoz."],
+ farsang:["A jelmezemet magam varrtam otthon.","A fánk lekvárral a legfinomabb.","A busók idén is elűzik a telet.","Ki nyeri a jelmezversenyt ma?","A maszk mögött mindenki bátor.","Farsangkor a csapos is táncol."],
+ husvet:["A locsolóverset még tanulom.","A sonka mellé torma is jár.","A tojásfestésben a lányom a legjobb.","Húsvét hétfőn mindenkit meglocsolok.","A nyuszi idén csokit hozott.","A kalács frissen a legjobb."],
+ tavasz:["A kertben már zöldell minden.","A fecskék visszatértek a fészekbe.","Tavaszi nagytakarítás a pincében is.","A virágzó fák illata betölti a falut.","A biciklit elővettem a sufniból.","A nap egyre korábban kel."],
+ nyar:["A teraszon este a legjobb ülni.","A dinnye idén különösen édes.","A Balatonra hétvégén lemegyünk.","A nyári zápor felfrissíti a levegőt.","A legyek ellen söralátét a fegyver.","A hosszú esték a legjobbak."],
+ szuret:["A szőlő cukorfoka idén magas.","A must már édesen forr a hordóban.","Szüretkor mindenki segít a hegyen.","Az újbor első kóstolója ma van.","A puttony nehéz, de megéri.","A szüreti bálon mindenki táncol."],
+ osz:["A köd reggelente betakarja a falut.","A dió idén bőségesen termett.","Az őszi levelek aranyba borítják az utcát.","A pince már tele van musttal.","A vadlibák délre vonulnak.","Az őszi esték korábban sötétednek."],
+ tel:["A hó ropog a csizma alatt.","A kályha mellett a legjobb hely.","A forralt bor átmelegít mindenkit.","A jégvirág az ablakon gyönyörű.","Télen a kocsma a meleg sziget.","A hóembert a gyerekek építették."],
+ horror:["Hallottátok azt a sikolyt az előbb? 😱","A lámpa megint villog, ez nem jó jel...","Valaki áll a sarokban, vagy csak árnyék?","A ködben mozgást láttam az ajtónál!","Csapos, zárd be az ajtót, gyorsan!","Ez a hely ma éjjel nem biztonságos...","A szellem megint itt jár közöttünk!","Ne menj ki egyedül a sötétbe!","A falon árnyék mozog, pedig senki sincs ott!","Hallom a láncok csörgését a pincéből...","A gyertya magától aludt el, láttátok?","Valami hideg érintette meg a nyakamat!","A tükörben nem magamat láttam az előbb...","Ez a nóta túl ijesztő ehhez az estéhez.","A hold ma vörösen kel fel, rossz jel.","Ki kopog az ablakon ilyenkor?","A padló nyikorog, pedig mindenki ül.","Azt hittem, csak mese a kísértet...","Fussunk, amíg még lehet!","A csapos is rémülten bújik a pult mögé!","A köd egyre sűrűbb lesz odabent is.","A régi fényképen valaki ránk néz...","Hallottátok? Megint az a sikoly!","Ma éjjel senki nem megy haza egyedül.","A sötétben valaki a nevemet suttogta.","Ez már nem játék, komolyan mondom!","A szellem a zenegépnél áll, nézzétek!","A lámpák sorban alszanak ki...","Isten óvjon minket ezen az éjszakán!","A horror a kocsmába költözött ma este!"],
+ reszeg:["Hoppá, a padló megmozdult alattam! 🥴","A korsóm magától esett le, esküszöm!","Szeretlek benneteket, mindannyiótokat!","Énekeljünk még egy nótát, hangosan!","Az asztal közelebb jött, mint gondoltam.","A csapos a legjobb barátom a világon!","Még egy kör, aztán tényleg haza!","A szék megint elszaladt alólam!","Ölelj meg, komám, olyan jó itt!","A világ forog, de a sör stabil.","Ezt a poharat a gravitáció törte el.","Aludtam egy kicsit az asztalon, friss vagyok!","A dülöngélés is egyfajta tánc, nem?","Koccintsunk az egészségre, sokadszor!","A kabátomat megint nem találom.","Hazaúton a kerítés lesz a támaszom.","A nóta szövegét mindenki másképp tudja.","Ma este mindenki a barátom!","A korsó üres, ez tragédia, csapos!","A padlóval barátságot kötöttem az előbb.","Vigyázz, az asztal mindjárt felborul!","A poharak ma különösen törékenyek.","Énekeljünk, amíg a csapos engedi!","A fejem holnap fájni fog, érzem.","Még egy fröccs, a biztonság kedvéért!","A táncparkett az egész kocsma ma!","Ölelés mindenkinek, sorban álljatok!","A székkel együtt estem el, csapatmunka!","A világ szép, főleg innen nézve.","Csapos, te vagy a falu lelke!","A nóta végén mindenki sírva fakad.","Holnap ugyanitt, ha fel tudok kelni!","A korsóm tartalma a padlón landolt.","Ez az este bekerül a krónikába!","A dülöngélő vendég is vendég, nem?","Még egy kör a társaság egészségére!"]
+};
+Object.keys(DIALOGUE_EXTRA_LINES).forEach(function(k){
+  LINES[k]=(LINES[k]||[]).concat(DIALOGUE_EXTRA_LINES[k]);
+});
+var DIALOGUE_TOPICS={
+ idojaras:["az időjárás","a holnapi eső","ez a szél","a hajnali köd","a kánikula","az első hó","a zivatar","a szárazság","a jégeső","a szivárvány","a fagy","a napsütés"],
+ autok:["a régi Ladám","a Trabant","a dízelmotor","a kuplung","a téli gumi","a karburátor","az akkumulátor","a műszaki vizsga","a kipufogó","a fékbetét","a szélvédő","az olajcsere"],
+ pletyka:["a szomszéd új kerítése","a polgármester macskája","a boltos fia","a postás biciklije","a tanító néni kertje","a kocsmáros titka","a harangozó kutyája","a pékség új ára","a szomszédasszony vendége","a templomtorony órája","a falu legöregebb fája","a titkos recept"],
+ regi:["a régi téesz","a katonaság","az első munkahely","a régi lakodalmak","a gyerekkor","a nyári aratás","a régi mozi","a falusi bálok","a régi iskola","a gőzmozdony","a kézi kasza","a petróleumlámpa"],
+ zene:["ez a dal","a régi zenekar","a harmonika","a gitárszóló","a népdalok","a rockzene","a diszkó","a rezesbanda","a zenegép","a nótázás","a hegedűszó","a kórus"],
+ horgaszat:["a harcsa","a ponty","a csali","a Tisza","a hajnali horgászat","a kapás","a horgászbot","a csónak","a nádas","a halászlé","a vízpart","a horgászengedély"],
+ filozofia:["az élet értelme","az idő múlása","a szerencse","a sors","az emberi természet","a boldogság","a barátság","a türelem","a becsület","a remény","a szabadság","a bölcsesség"],
+ szomszed:["a szomszéd","a kerítés","a kutyaugatás","a fűnyírás vasárnap","a közös kút","a gyümölcsfa","a sövény","a kapu","a macska a tetőn","a zajos kakas","a kölcsönkért létra","a közös udvar"],
+ traktor:["a traktorom","az MTZ","a szántás","a dízel ára","a pótkocsi","a vetés","az aratás","a kombájn","a földút","a gumiabroncs","a hidraulika","a szomszéd földje"],
+ osszeeskuves:["a holdraszállás","az UFO-k","a titkos alagutak","a falu alatti kincs","az időutazók","a beszélő macska","a kísértet a pincében","a titkos térkép","az eltűnt harang","a föld alatti folyó","a rejtélyes fények","a régi átok"],
+ humor:["a kecske és a létra","a postás és a kutya","a tyúk, aki átment az úton","a beszélő korsó","a táncoló seprű","a részeg kerítés","az elveszett kalap","a makacs szamár","a zenélő kakas","a táncoló csapos","a beszélő papagáj","a fürdőző liba"],
+ csalad:["a feleségem főztje","a gyerekek iskolája","a nagymama receptje","az unokák látogatása","a családi ebéd","a testvérem esküvője","a szülők kertje","a családi fényképalbum","a vasárnapi húsleves","a gyerekkori ház","a családi hagyomány","a nagypapa története"],
+ penz:["a fizetésnap","a rezsi","a lottószelvény","a megtakarítás","a hitel","az árak emelkedése","a nyugdíj","a mellékkereset","a piac árai","a borravaló","a szerencsejáték","a pénztárca"],
+ egeszseg:["a derékfájás","az orvos tanácsa","a gyógyszer","a vérnyomás","a séta a friss levegőn","a gyógytea","a fogorvos","a pihenés fontossága","a hátfájás","a szemüveg","a gyógyfürdő","a jó alvás"],
+ kozlekedes:["a vonatkésés","a buszjárat","az útépítés","a kerékpárút","a vasútállomás","a forgalom a főúton","a téli útviszonyok","a híd felújítása","a menetrend","a pótlóbusz","a sorompó","a falusi út"],
+ kert:["a paradicsom","a szőlő","a gyümölcsfák","a veteményes","a komposzt","a locsolás","a metszés","a palánták","a kerítés melletti rózsák","a fűnyírás","a termés","a kertkapu"],
+ allatok:["a kutya","a macska","a kecske","a tyúkok","a ló","a méhek","a fecskék","a gólya","a nyúl","a malac","a tehén","a bagoly"],
+ technika:["az okostelefon","az internet","a számítógép","a televízió","a rádió","a fényképezőgép","a mosógép","a hűtőszekrény","a villanykörte","a telefon töltője","a régi magnó","a videó"],
+ falu:["a falunap","a kultúrház","a templom","a főtér","a bolt","a posta","az iskola","a könyvtár","a tűzoltók","a sportpálya","a játszótér","a temető"],
+ etel:["a gulyásleves","a pörkölt","a lángos","a palacsinta","a töltött káposzta","a halászlé","a rétes","a kolbász","a szalonna","a pogácsa","a bejgli","a kürtőskalács"]
+};
+var DIALOGUE_OPENERS=["Figyelj csak,","Na, azt hallottad, hogy","Szerintem","Őszintén szólva","Tudod, mi jut eszembe?","Emlékszel még, amikor","Azt mondják,","Ha engem kérdezel,","Komolyan mondom,","Hát, barátom,","Képzeld el,","Mondok én neked valamit:","Azt beszélik a faluban,","Ne nevess, de","Bizony, bizony,","Hallod-e,","Na figyelj, ez jó:","Azt tudtad, hogy","Én már csak tudom,","A nagyapám mindig mondta:","Csak csendben mondom,","A múltkor is az volt, hogy","Ha jól emlékszem,","A csapos is megmondhatja,","Tegnap este is arról volt szó, hogy","A szomszédom szerint","Én azt tapasztaltam, hogy","Hát bizony,","Na, ez érdekes:","Figyeljetek ide mindannyian,","A régi időkben","Mostanában egyre inkább","Azt hiszem,","Megmondom őszintén,","A faluban mindenki tudja,","Kérdezd csak meg a többieket,","Én a saját szememmel láttam,","A történet úgy kezdődött, hogy","Hát, tudod,","Azt suttogják, hogy"];
+var DIALOGUE_PREDICATES=["megint szóba került","körül forog minden mostanában","mindenkit foglalkoztat a faluban","újra előkerült a beszélgetésben","sokakat megmozgatott errefelé","megint a középpontba került","sok fejtörést okoz mindenkinek","minden asztalnál téma ma este","újra és újra visszatér hozzánk","sok emléket idéz fel bennem","mindig mosolyt csal az arcomra","sok vitát vált ki közöttünk","mindenkit kíváncsivá tesz","újra megosztja a társaságot","sok történetet hoz elő","mindig jó beszédtéma itt","sokakat meglepett a faluban","újra bizonyította a fontosságát","minden generációt érdekel","sok tanulsággal szolgál nekünk","mindig előkerül egy kör mellett","sokakat elgondolkodtatott","újra a figyelem középpontjába került","mindenkit megérint valahogy","sok közös emléket őriz","mindig tartogat meglepetést","sok kérdést vet fel bennünk","újra összeköti a társaságot","minden este előkerül valahogy","sokakat büszkévé tesz errefelé"];
+var DIALOGUE_DETAILS=["és mindenki csak nézett.","aztán jött a csattanó.","de a vége mégis jó lett.","és azóta is emlegetjük.","pedig senki nem hitte el.","és a kutya is bólintott.","aztán csend lett a kocsmában.","és még a csapos is nevetett.","de ezt csak neked mondom.","és holnap újra kezdődik.","pedig egyszerű volt az egész.","és a végén mindenki fizetett egy kört.","aztán koccintottunk egyet.","és a történet ma is él.","pedig először mindenki kételkedett.","és azóta is ezen vitatkozunk.","aztán jött a zenész és mindenki énekelt.","és a falu krónikájába is bekerült.","pedig a vége meglepő lett.","és mindenki egyetértett végül.","aztán a csapos hozott még egy kört.","és a nevetés átterjedt az egész kocsmára.","pedig nem indult jól az este.","és az emlék ma is melegít.","aztán mindenki hazament elégedetten.","és a történetet holnap is elmeséljük.","pedig sokan mást gondoltak először.","és a társaság összeforrt tőle.","aztán csendben ittunk az emlékére.","és mindenki bólogatott egyetértően.","pedig a megoldás kézenfekvő volt.","és azóta is hálásak vagyunk érte."];
+var DIALOGUE_QUESTION_OPENERS=["Hallottad már, hogy","Tudod-e, hogy","Észrevetted, hogy","Gondoltad volna, hogy","Emlékszel még arra, hogy","Azt tudtad, hogy","Kíváncsi vagyok, vajon","Szerinted igaz az, hogy","Megfigyelted már, hogy","Azt beszélik, igaz-e, hogy"];
+var DIALOGUE_QUESTION_TAILS=["mindenkit érdekel a faluban?","újra szóba került ma este?","sokakat meglepett errefelé?","minden asztalnál téma lett?","újra előkerült a beszélgetésben?","sok emléket idéz fel mindenkiben?","mindig vitát vált ki közöttünk?","újra a középpontba került?","minden generációt foglalkoztat?","sok történetet hoz elő belőlünk?","mindig mosolyt csal az arcunkra?","újra összeköti a társaságot?"];
+var DIALOGUE_REPLIES={
+ agree:["Így van, komám, egyetértek!","Pontosan így gondolom én is.","Igazad van, ezt aláírom.","Na látod, ebben egyetértünk.","Úgy bizony, ahogy mondod.","Ez így van, tapasztalatból tudom.","Bólintok, mert igaz.","Ebben nem vitatkozom veled.","Jól mondod, barátom.","Így igaz, minden szavad arany.","Egyetértek, koccintsunk rá!","Ez a beszéd, komám!","Igaz, igaz, magam is láttam.","Na, ebben végre egyetértünk.","Úgy van, ahogy a nagy könyvben írva van.","Aláírom minden szavadat.","Pontosan, én is ezt mondtam tegnap.","Igazad van, nincs vita.","Ez így kerek, ahogy mondod.","Bólintok, és rendelek egy kört.","Így van, a falu is így tudja.","Egyetértünk, mint mindig.","Jól látod a dolgokat, komám.","Ez bizony így igaz."],
+ disagree:["Ebben azért nem értünk egyet.","Én ezt máshogy látom, komám.","Na, ez nem egészen így van.","Vitatkoznék ezzel, ha megengeded.","A tapasztalatom mást mutat.","Ebben makacs vagyok, bocsáss meg.","Hallgass meg egy másik nézőpontot is.","Szerintem túlozol egy kicsit.","A számok mást mondanak nekem.","Én másképp emlékszem erre.","Ebben félig igazad van csak.","Ne döntsünk ilyen gyorsan.","A részletek mást mutatnak.","Én a régi módszer híve vagyok.","Ebben sosem fogunk egyetérteni.","De azért barátok maradunk, ugye?","A vita végén koccintunk egyet.","Érvelek, de tisztelem a véleményed.","Ez bonyolultabb, mint gondolod.","Én más forrásból mást hallottam.","A faluban is megoszlanak a vélemények.","Ebben kételkedem, komám.","Majd az idő eldönti, kinek van igaza.","Na jó, ebben te nyertél talán."],
+ laugh:["😂 Hahaha, ez jó volt!","Ez a poén aranyat ér!","A nevetéstől fáj az oldalam!","Ezt meséld el még egyszer!","A csapos is nevet rajta!","Komolyan, sírtam a nevetéstől.","Ez bekerül a krónikába!","Hahaha, ilyen csak itt történhet!","A viccmesélő ma formában van!","Ezért érdemes ide járni!","A nevetés ragadós, nézzétek!","Ezt a történetet holnap is hallani akarom!","Poénból ötös, komám!","A társaság dől a nevetéstől!","Ez volt az este fénypontja!","Hahaha, a kecske is nevetne!","Ezt a csattanót nem vártam!","A humor itt ingyen van!","Nevessünk, amíg lehet!","Ez a történet örök klasszikus!","A poén után koccintani kell!","Hahaha, ezt jegyezd fel, csapos!","Ilyen viccet ritkán hallani!","A nevetés a legjobb orvosság!"],
+ question:["És aztán mi történt?","Komolyan mondod? Mesélj még!","És a csapos mit szólt hozzá?","Ezt ki mondta neked?","És a vége hogy lett?","Biztos vagy benne, komám?","És a szomszéd mit csinált?","Hogy volt ez pontosan?","És mindenki látta?","Meséld el részletesen!","És azóta mi változott?","Ezt honnan tudod?","És a feleséged mit szólt?","Komolyan? Ezt nem hiszem!","És a történet folytatása?","Ki volt ott még rajtad kívül?","És mikor történt ez pontosan?","Aztán hogyan alakult tovább?","És a falu mit szólt hozzá?","Ezt tényleg így volt?","Mesélj még róla, kérlek!","És a kutya mit csinált közben?","Hogy végződött az egész?","És ma is így van?"],
+ toast:["Egészségünkre, barátaim! 🍻","Koccintsunk a barátságra!","A jó társaságra!","Egészségedre, komám!","A régi időkre koccintunk!","A mai estére, hogy ilyen jó!","A csapos egészségére is!","Koccintsunk a szerencsére!","A falu egészségére!","Egészségünkre, mindannyiunkra!","A barátság örök, koccintunk!","A jó nótára és jó sörre!","Egészségedre, és még sok ilyet!","Koccintsunk a holnapra is!","A társaság a legjobb, egészség!","A régi barátokra koccintunk!","Egészségünkre, fiúk!","A kocsma egészségére!","Koccintsunk, amíg van mit!","A jó kedvre koccintunk!","Egészségedre, és a családodra!","A zenész egészségére is!","Koccintsunk az emlékekre!","Egészségünkre, ma és holnap is!"]
+};
+var DIALOGUE_EVENT_LINES=["Hát ezt nézzétek, ilyet még nem láttam!","Na, ez bekerül a falu krónikájába!","Ezért érdemes ide járni minden este!","Csapos, ezt fotózd le gyorsan!","Ilyen csak a mi kocsmánkban történik!","A szomszéd asztal is tátott szájjal néz!","Ezt holnap senki nem fogja elhinni!","Na, erre iszunk egyet mindannyian!","A kutya is felébredt a csodára!","Ilyet a tévében sem látni!","A történetet már most mesélem tovább!","Ez az este emlékezetes marad!","Hát ez meg mi volt, komám?","A csapos is csak áll és néz!","Na, ez volt a nap fénypontja!","Ilyen meglepetés ritkán ér minket!","A falu holnap erről fog beszélni!","Ezt a pillanatot meg kell ünnepelni!","Hát ezt a jelenetet nem felejtem el!","Na, erre a zenész is rázendít!","Ilyet még a nagyapám sem látott!","A társaság tapsol, megérdemli!","Ez a kocsma varázslatos hely!","Na, ezt meséld el otthon is!","Ilyen esemény után jár egy kör!","A krónikás már jegyzi is!","Hát ez aztán a fordulat!","Ezt a csodát meg kell örökíteni!","Na, ma sem unatkoztunk!","Ilyen este után jól alszik az ember!","A meglepetés mindenkit felrázott!","Ez bekerül a kocsma történetébe!","Hát ezt nézzétek, barátaim!","Na, erre koccintunk egyet!","Ilyen csak velünk történhet!","Ez volt az este csattanója!"];
+var DIALOGUE_MEMORY_TEMPLATES=["Emlékszel, {m}? Azóta is emlegetjük!","A múltkor is az jutott eszembe, {m}.","Sosem felejtem el, {m}.","A társaság ma is emlegeti, {m}.","Képzeld, megint eszembe jutott, {m}.","Az volt ám az este, {m}!","Ha visszagondolok, {m}, mosolygok.","A krónikában is benne van, {m}.","Te is emlékszel, {m}?","Azóta is nevetünk rajta, {m}.","A régi szép idők, {m}...","Mindenki emlékszik rá, {m}.","Az a nap különleges volt, {m}.","Ma is beszélünk róla, {m}.","Hát igen, {m}, az volt valami!","A történet úgy él bennem, {m}.","Sosem felejtjük, {m}.","Az emlék ma is melegít, {m}.","Képzeld el újra, {m}!","A falu is emlékszik, {m}.","Az volt az igazi kocsmaélet, {m}.","Ma is büszkék vagyunk rá, {m}.","Az emlék összeköt minket, {m}.","Ha mesélnék róla, {m}, mindenki figyelne."];
+var DIALOGUE_RUMOR_TEMPLATES=["Azt beszélik a faluban, hogy {r}.","Hallottad már? Állítólag {r}.","A szomszéd szerint {r}, de ki tudja.","Csendben mondom: azt suttogják, {r}.","A boltban hallottam, hogy {r}.","A postás szerint {r}, képzeld!","Azt mondják a téren, hogy {r}.","Titokban súgom: {r}.","A fél falu arról beszél, hogy {r}.","Állítólag {r}, és mindenki látta.","A csapos is hallotta, hogy {r}.","Ne add tovább, de {r}.","A pletyka szerint {r}, hihetetlen!","Azt rebesgetik, hogy {r}.","A szomszédasszony szerint {r}.","Hallottad a legújabbat? {r}!","A falu krónikája szerint {r}.","Csendesebben: azt beszélik, {r}.","Azt mondják a kocsmában, hogy {r}.","Állítólag igaz, hogy {r}.","A pletykagép szerint {r}.","Ne nevess, de azt hallottam, {r}.","A téren azt beszélik, {r}.","Titok, de neked elmondom: {r}."];
+var dialogueRecent=[], dialogueUsage={}, dialogueRecentMax=90, dialogueGuestRecentMax=24;
+function dialogueRng(rng){ return (typeof rng==="function")?rng:Math.random; }
+function recordDialogueLine(text,g){
+  if(!text) return;
+  dialogueRecent.push(text);
+  if(dialogueRecent.length>dialogueRecentMax)
+    dialogueRecent=dialogueRecent.slice(dialogueRecent.length-dialogueRecentMax);
+  dialogueUsage[text]=(dialogueUsage[text]||0)+1;
+  if(g){
+    g.recentLines=g.recentLines||[];
+    g.recentLines.push(text);
+    if(g.recentLines.length>dialogueGuestRecentMax)
+      g.recentLines=g.recentLines.slice(g.recentLines.length-dialogueGuestRecentMax);
+  }
+}
+function dialogueWeight(text){
+  return 1/Math.sqrt(1+(dialogueUsage[text]||0)); /* ritkább változat nagyobb súllyal */
+}
+function pickFreshFrom(arr,g,rng){
+  if(!arr||!arr.length) return "";
+  var r=dialogueRng(rng);
+  var guestRecent=(g&&g.recentLines)||[];
+  var tiers=[
+    arr.filter(function(x){ return dialogueRecent.indexOf(x)<0&&guestRecent.indexOf(x)<0; }),
+    arr.filter(function(x){ return guestRecent.indexOf(x)<0; }),
+    arr.filter(function(x){ return dialogueRecent.slice(-30).indexOf(x)<0; }),
+    arr.slice()
+  ];
+  var pool=tiers[tiers.length-1];
+  for(var i=0;i<tiers.length;i++){ if(tiers[i].length){ pool=tiers[i]; break; } }
+  var total=0, weights=pool.map(function(x){ var w=dialogueWeight(x); total+=w; return w; });
+  var roll=r()*total, idx=0;
+  while(idx<pool.length-1&&roll>weights[idx]){ roll-=weights[idx]; idx++; }
+  var chosen=pool[idx];
+  recordDialogueLine(chosen,g);
+  return chosen;
+}
+function pickLine(cat,g,rng){
+  var arr=LINES[cat]||LINES.altalanos||[];
+  return pickFreshFrom(arr,g,rng);
+}
+function pickReply(kind,g,rng){
+  return pickFreshFrom(DIALOGUE_REPLIES[kind]||DIALOGUE_REPLIES.agree,g,rng);
+}
+function dialogueSubjectCount(){
+  var n=0; Object.keys(DIALOGUE_TOPICS).forEach(function(k){ n+=DIALOGUE_TOPICS[k].length; });
+  return n;
+}
+function dialogueCombos(){
+  var statement=DIALOGUE_OPENERS.length*dialogueSubjectCount()*
+    DIALOGUE_PREDICATES.length*DIALOGUE_DETAILS.length;
+  var question=DIALOGUE_QUESTION_OPENERS.length*dialogueSubjectCount()*
+    DIALOGUE_QUESTION_TAILS.length;
+  var hand=0; Object.keys(LINES).forEach(function(k){ hand+=LINES[k].length; });
+  var replies=0; Object.keys(DIALOGUE_REPLIES).forEach(function(k){ replies+=DIALOGUE_REPLIES[k].length; });
+  return {statement:statement,question:question,generated:statement+question,
+    hand:hand,replies:replies,event:DIALOGUE_EVENT_LINES.length,
+    memory:DIALOGUE_MEMORY_TEMPLATES.length,rumor:DIALOGUE_RUMOR_TEMPLATES.length,
+    subjects:dialogueSubjectCount(),topics:Object.keys(DIALOGUE_TOPICS).length,
+    total:statement+question+hand+replies+DIALOGUE_EVENT_LINES.length};
+}
+function generatedSentence(g,rng,topicKey){
+  var r=dialogueRng(rng);
+  var keys=Object.keys(DIALOGUE_TOPICS);
+  var key=(topicKey&&DIALOGUE_TOPICS[topicKey])?topicKey:keys[Math.floor(r()*keys.length)];
+  var subjects=DIALOGUE_TOPICS[key];
+  var guestRecent=(g&&g.recentLines)||[];
+  var best="";
+  for(var attempt=0;attempt<14;attempt++){
+    var subj=subjects[Math.floor(r()*subjects.length)];
+    var text;
+    if(r()<0.22){
+      text=DIALOGUE_QUESTION_OPENERS[Math.floor(r()*DIALOGUE_QUESTION_OPENERS.length)]+" "+
+        subj+" "+DIALOGUE_QUESTION_TAILS[Math.floor(r()*DIALOGUE_QUESTION_TAILS.length)];
+    }else{
+      text=DIALOGUE_OPENERS[Math.floor(r()*DIALOGUE_OPENERS.length)]+" "+
+        subj+" "+DIALOGUE_PREDICATES[Math.floor(r()*DIALOGUE_PREDICATES.length)]+", "+
+        DIALOGUE_DETAILS[Math.floor(r()*DIALOGUE_DETAILS.length)];
+    }
+    best=text;
+    if(dialogueRecent.indexOf(text)<0&&guestRecent.indexOf(text)<0) break;
+  }
+  recordDialogueLine(best,g);
+  return best;
+}
+function memoryLine(mem,g,rng){
+  var tpl=pickFreshFrom(DIALOGUE_MEMORY_TEMPLATES,g,rng);
+  return tpl.replace("{m}",(mem&&mem.text)||"amikor együtt voltunk itt");
+}
+function rumorLine(rumor,g,rng){
+  var text=(rumor&&rumor.text)||String(rumor||"");
+  var level=(rumor&&rumor.level)||0;
+  var distorted=(typeof distortRumor==="function")?distortRumor(text,level):text;
+  var tpl=pickFreshFrom(DIALOGUE_RUMOR_TEMPLATES,g,rng);
+  var core=distorted.replace(/^Azt beszélik( a faluban)?, hogy /i,"")
+    .replace(/[.!]+$/,"");
+  return tpl.replace("{r}",core.charAt(0).toLowerCase()+core.slice(1));
+}
+function resetDialogueMemory(){ dialogueRecent=[]; dialogueUsage={}; }
+if(typeof window!=="undefined") window.GiraffePubDialogue={
+  pickLine:pickLine,pickReply:pickReply,generatedSentence:generatedSentence,
+  pickFreshFrom:pickFreshFrom,recordDialogueLine:recordDialogueLine,
+  memoryLine:memoryLine,rumorLine:rumorLine,combos:dialogueCombos,
+  resetDialogueMemory:resetDialogueMemory,
+  recent:function(){ return dialogueRecent.slice(); }};
+/*DIALOGUE_LOGIC_END*/
 
 /* ================= Évszakok és ünnepek (1.0.6) =================
    A szimulált dátum a valós dátumból indul, és a gyorsított idővel
@@ -979,7 +1336,8 @@ var settings = {
   autoCamera:true, tvOn:true,
   realWeather:true, weatherCity:"auto", realNews:true,
   realFootball:true, realTransport:true, realExchange:true, realLotto:true, nameday:true,
-  screensaverAuto:false, screensaverIdle:5, severeEvents:true,
+  screensaverAuto:false, screensaverIdle:5, severeEvents:true, safeGraphics:"auto",
+  bubbles:true, maxBubbles:6, horrorMode:false, drunkMode:false,
   versionUrl:"", driveVersionFileId:"", checkOnStart:true
 };
 var favorites = [];
@@ -992,6 +1350,11 @@ function saveJSON(key, val){ try{ localStorage.setItem(key, JSON.stringify(val))
   favorites=loadJSON(LS_FAV,[]);
   favorites.forEach(function(f){ if(f&&typeof f==="object"&&f.url&&f.url.indexOf("92.61.114.159")>=0) f.url="https://slagerfm.netregator.hu:7813/slagerfm256.mp3"; });
   if(!(settings.station>=0&&settings.station<100)) settings.station=0;
+  settings.bubbles=settings.bubbles!==false;
+  settings.maxBubbles=Math.max(0,Math.min(12,parseInt(settings.maxBubbles,10)||0));
+  if(settings.maxBubbles===0&&settings.bubbles) settings.maxBubbles=6;
+  settings.horrorMode=!!settings.horrorMode;
+  settings.drunkMode=!!settings.drunkMode;
   favorites.forEach(function(f){ if(f&&typeof f==="object"&&f.url&&
     !STATIONS.some(function(x){return f.uuid&&x.uuid===f.uuid;})) STATIONS.push(f); });
 })();
@@ -1015,6 +1378,7 @@ var state = {
   tvProgram:"foci", tvProgramTimer:45, tvStatic:0, tvHeadline:0, weather:"napsütés",
   birthdayGuest:null, musician:null,
   inspector:null, villageDay:null, wedding:null, blackout:null, screensaver:false, brawl:null,
+  horrorAttack:null, ghosts:[], tippedTables:{},
   followGuest:null, eventFocus:null, eventFocusUntil:0
 };
 state.weather=weatherForSeason(seasonForDate(state.simDate.getFullYear(),
@@ -1037,7 +1401,7 @@ function seasonDrink(){
 function seasonLine(){
   var s=currentSeason();
   var lines=LINES[s.id]||LINES[s.season]||LINES.altalanos;
-  return pick(lines);
+  return pickFreshFrom(lines,null);
 }
 function isClosingTime(){
   if(currentSeason().id==="szilveszter") return false; /* szilveszterkor nem zárunk */
@@ -1047,7 +1411,8 @@ if(typeof window!=="undefined") window.GiraffePubSeason={
   seasonForDate:seasonForDate,easterSunday:easterSunday,currentSeason:currentSeason,
   weatherForSeason:weatherForSeason};
 var quality = {level:0, shadows:true, particles:true, bgAnim:true, renderScale:1, animStep:1, detail:2};
-function detailLevel(){ return detailLevelFor(settings.profile,quality.level); }
+function detailLevel(){ var dl=detailLevelFor(settings.profile,quality.level);
+  return gfxSafe?Math.min(dl,1):dl; }
 var cam = {x:0,y:0,zoom:1, tx:0,ty:0,tzoom:1};
 var WORLD = {w:1280,h:720};
 var nextGuestId=1, spawnTimer=2, saveTimer=20, eventTimer=45, animalTimer=rand(14,30), nextAnimalId=1, musicianTimer=rand(60,140);
@@ -1128,7 +1493,11 @@ var SFX={
   crash:function(){ noiseBurst(0.28,1800,0.5); noiseBurst(0.16,3200,0.35); },
   shatter:function(){ noiseBurst(0.12,4200,0.4); tone(rand(2800,3800),0.14,"sine",0.16); },
   siren:function(){ for(var i=0;i<6;i++){ (function(k){ setTimeout(function(){
-    tone(k%2?660:880,0.34,"triangle",0.20); },k*360); })(i); } }
+    tone(k%2?660:880,0.34,"triangle",0.20); },k*360); })(i); } },
+  horrorDrone:function(){ tone(82,2.6,"sawtooth",0.10,55); tone(110,2.2,"triangle",0.08,73);
+    noiseBurst(0.7,240,0.10); },
+  horrorScream:function(){ tone(rand(1150,1450),0.75,"sawtooth",0.16,420);
+    setTimeout(function(){ tone(rand(900,1200),0.5,"sawtooth",0.12,360); },180); }
 };
 
 /* ================= Netrádió: Radio Browser + ICY + Tuneping ================= */
@@ -1465,7 +1834,8 @@ function makeGuest(forceType){
     scale:rand(0.92,1.08), hat:Math.random()<0.25, glasses:Math.random()<0.2,
     singing:false, arguing:0, laughUntil:0, danceUntil:0, arrivedAt:state.minutes,
     costume:costume, santaHat:santaHat, visits:1, returning:false,
-    relations:{}, memories:[], gameAnim:null, straining:false
+    relations:{}, memories:[], gameAnim:null, straining:false, recentLines:[],
+    drunkFallUntil:0, drunkStumbleUntil:0, hugUntil:0, hugWith:null
   };
 }
 /* ===== Szövegbuborék-kezelés: prioritás + várósor =====
@@ -1475,12 +1845,16 @@ function makeGuest(forceType){
    oszlopos rendezés) a layoutBubbles() függvényben történik minden frame-ben. */
 var bubbleQueue=[], bubbleSeqCounter=0;
 function maxVisibleBubbles(){
-  var byProfile={ultraLow:4,low:5,medium:6,high:7,ultra:8};
-  var cap=byProfile[settings.profile]||6;
-  if(state.projector) cap=Math.min(cap,6);          /* nagy buborékok projektoron */
-  else if(settings.bigCaptions) cap=Math.min(cap,5);
-  if(typeof view!=="undefined"&&view.w&&view.w<640) cap=Math.min(cap,4);
-  return clamp(cap,4,8);
+  /* 1.3.0: a felhasználó állítja 0-12 között; kikapcsolva egy sem látszik.
+     Az elrendezés ütközésmentes marad: ami nem fér ki, nem rajzolódik. */
+  if(settings.bubbles===false) return 0;
+  var cap=parseInt(settings.maxBubbles,10);
+  if(isNaN(cap)) cap=6;
+  return clamp(cap,0,12);
+}
+function clearAllBubbles(){
+  bubbleQueue=[];
+  state.guests.forEach(function(g){ g.bubble=""; g.bubbleUntil=0; });
 }
 function bubblePriorityOf(g,text,explicit){
   if(explicit) return explicit;
@@ -1685,7 +2059,10 @@ if(typeof window!=="undefined") window.GiraffePubFight={startFight:startFight,fi
 
 function say(g,text,secs,priority){
   if(!g||!text) return;
+  if(settings.bubbles===false||maxVisibleBubbles()<=0) return; /* buborékok ki: eseménybeszéd sem */
   text=maybeProfane(text,g);
+  if(typeof recordDialogueLine==="function"&&
+     dialogueRecent[dialogueRecent.length-1]!==text) recordDialogueLine(text,g);
   var now=performance.now();
   priority=bubblePriorityOf(g,text,priority);
   /* Ugyanaz a karakter: az új mondat felülírja a régit, nem foglal új helyet. */
@@ -1710,6 +2087,7 @@ function say(g,text,secs,priority){
 }
 function updateBubbleQueue(now){
   now=now||performance.now();
+  if(maxVisibleBubbles()<=0){ bubbleQueue=[]; return; }
   /* Lejárt / eltávozott vendégek beszéde kikerül a sorból (max ~9 mp várakozás). */
   bubbleQueue=bubbleQueue.filter(function(q){
     return state.guests.indexOf(q.guest)>=0&&q.guest.state!=="gone"&&now-q.queuedAt<9000;
@@ -1822,7 +2200,7 @@ function spawnGuest(forceType){
   if(g.costume) say(g,"Farsang van! Ma "+g.costume.label+" vagyok! 🎭",4,2);
   else if(g.returning&&Math.random()<0.8)
     say(g,pick(["Megint itt vagyok, sziasztok!","Szervusztok, törzshelyem!","Na, ki hiányzott már?","Ugyanaz a hely, ugyanaz a kör!"]),3.6,2);
-  else if(Math.random()<0.6) say(g,pick(LINES.koszones));
+  else if(Math.random()<0.6) say(g,pickLine("koszones",g));
   if(g.returning){
     var greeted=0;
     state.guests.forEach(function(o){
@@ -1843,7 +2221,7 @@ function guestOrder(g){
   if(sd&&Math.random()<0.38) drink=sd; /* forralt bor / pezsgő / újbor szezonban */
   else if(Math.random()<0.3) drink=pick(DRINKS.filter(function(d){return !d.seasonal;}));
   g.pendingDrink=drink; g.state="waiting";
-  say(g,pick(LINES.rendeles),3);
+  say(g,pickLine("rendeles",g),3);
   orderQueue.push(g);
 }
 function updateBartender(dt){
@@ -1907,6 +2285,12 @@ function neighborsOf(g){
   });
 }
 function socialize(g){
+  if(settings.horrorMode&&!state.horrorAttack&&Math.random()<0.55){
+    say(g,pickLine("horror",g),3.8,2); g.mood=clamp(g.mood-4,0,100); return;
+  }
+  if(settings.drunkMode&&Math.random()<0.45){
+    say(g,pickLine("reszeg",g),3.8,2); g.mood=clamp(g.mood+5,0,100); return;
+  }
   if(state.brawl){
     var bp=state.brawl.phase;
     if(bp==="mourning"||bp==="shock"||bp==="knife"){
@@ -1962,14 +2346,14 @@ function socialize(g){
     }
     if(g.memories&&g.memories.length&&Math.random()<0.55){
       var mem=pick(g.memories);
-      say(g,"Emlékszel, "+mem.text+"? Azóta is emlegetjük!",4,1);
+      say(g,memoryLine(mem,g),4,1);
       if(mem.other===o0.name) adjustRelation(g,o0,2,"emlék");
       return;
     }
     if(state.rumors.length&&Math.random()<0.5){
       var rumor=pick(state.rumors);
       rumor.level=Math.min(3,(rumor.level||0)+1);
-      say(g,distortRumor(rumor.text,rumor.level),4.4,1);
+      say(g,rumorLine(rumor,g),4.4,1);
       return;
     }
   }
@@ -1981,31 +2365,38 @@ function socialize(g){
     }
     g.mood=clamp(g.mood+3,0,100); return;
   }
-  if(settings.tvOn&&state.tvProgram==="foci" && Math.random()<0.35){ say(g,pick(LINES.foci)); g.mood=clamp(g.mood+3,0,100); return; }
+  if(settings.tvOn&&state.tvProgram==="foci" && Math.random()<0.35){ say(g,pickLine("foci",g)); g.mood=clamp(g.mood+3,0,100); return; }
   if(g.singing || (state.musician && Math.random()<0.3)){
-    say(g,pick(LINES.enek),4,2); g.mood=clamp(g.mood+6,0,100);
+    say(g,pickLine("enek",g),4,2); g.mood=clamp(g.mood+6,0,100);
     if(state.musician&&g!==state.musician) g.danceUntil=performance.now()+rand(4000,9000);
     return;
   }
   if(roll<0.16){
-    say(g,pick(LINES.vita)); g.arguing=3;
-    if(near.length){ var o=pick(near); say(o,pick(LINES.vita)); o.arguing=3; o.mood=clamp(o.mood-4,0,100);
+    say(g,pickLine("vita",g)); g.arguing=3;
+    if(near.length){ var o=pick(near); say(o,pickLine("vita",g)); o.arguing=3; o.mood=clamp(o.mood-4,0,100);
       adjustRelation(g,o,-6,"vita");
       if(fightCooldown<=0&&Math.random()<fightRateForMode(window.GiraffePubMode||"Megfigyelő"))
         setTimeout(function(){ startFight(g,o); },900); }
     g.mood=clamp(g.mood-3,0,100); return;
   }
-  if(roll<0.34){ say(g,pick(LINES.vicc)); SFX.laugh(); g.laughUntil=performance.now()+2600;
+  if(roll<0.34){ say(g,pickLine("vicc",g)); SFX.laugh(); g.laughUntil=performance.now()+2600;
     near.forEach(function(o){ o.mood=clamp(o.mood+5,0,100); o.laughUntil=performance.now()+rand(1800,3400);
       adjustRelation(g,o,3,"nevetés");
       if(Math.random()<0.5) say(o,"😂 Hahaha!"); });
     g.mood=clamp(g.mood+6,0,100); return;
   }
-  var topic=pick(["foci","munka","ido","altalanos","altalanos"]);
-  say(g,pick(LINES[topic]));
-  if(near.length && Math.random()<0.55){
+  var topic=pick(["foci","munka","ido","altalanos","altalanos",
+    "idojaras","autok","pletyka","regi","zene","horgaszat","filozofia",
+    "szomszed","traktor","osszeeskuves","humor","csalad","penz","egeszseg",
+    "kozlekedes","kert","allatok","technika","falu","etel"]);
+  if(Math.random()<0.5) say(g,generatedSentence(g,Math.random,topic));
+  else say(g,pickLine(topic,g));
+  if(near.length && Math.random()<0.65){
     var o2=pick(near);
-    setTimeout(function(){ if(state.guests.indexOf(o2)>=0) say(o2,pick(LINES[topic])); }, rand(1400,2400));
+    var replyKind=pick(["agree","agree","question","toast","disagree","laugh"]);
+    setTimeout(function(){ if(state.guests.indexOf(o2)>=0)
+      say(o2,Math.random()<0.6?pickReply(replyKind,o2):generatedSentence(o2,Math.random,topic)); },
+      rand(1400,2400));
   }
   g.mood=clamp(g.mood+2,0,100);
 }
@@ -2013,13 +2404,13 @@ function leaveGuest(g,quiet){
   if(state.game&&state.game.parts.indexOf(g)>=0) cancelPubGame("távozás");
   if(g.seat){ g.seat.takenBy=null; g.seat=null; }
   g.state="leaving"; g.tx=DOOR.x; g.ty=DOOR.y; g.drink=null;
-  if(!quiet){ say(g,pick(LINES.bucsu)); SFX.cash(); }
+  if(!quiet){ say(g,pickLine("bucsu",g)); SFX.cash(); }
   if(state.followGuest===g) state.followGuest=null;
   if(state.birthdayGuest===g) state.birthdayGuest=null;
   if(state.musician===g) state.musician=null;
 }
 function updateGuest(g,dt){
-  if(g.state==="fighting"||g.state==="brawl") return; /* tömegverekedést az updateBrawl mozgatja */
+  if(g.state==="fighting"||g.state==="brawl"||g.state==="horror") return; /* ezeket külön frissítő mozgatja */
   if(g.state==="special") return; /* különleges esemény szereplője: updateSpecialEvents mozgatja */
   var speed=95;
   if(g.state==="toSeat"||g.state==="leaving"||g.state==="entering"||g.state==="toGame"){
@@ -2030,8 +2421,9 @@ function updateGuest(g,dt){
       else { g.state="ordering"; g.timer=rand(0.6,2.2); if(g.seat) g.face=g.seat.face; }
     }else{
       g.face=dx>=0?1:-1;
-      g.x+=dx/dist*speed*dt; g.y+=dy/dist*speed*dt;
-      g.walkPhase+=dt*10;
+      var wobble=(settings.drunkMode&&!reducedMotion)?Math.sin(performance.now()*0.006+g.id*2.3)*26*dt:0;
+      g.x+=dx/dist*speed*dt+wobble; g.y+=dy/dist*speed*dt+Math.abs(wobble)*0.35;
+      g.walkPhase+=dt*(settings.drunkMode?13:10);
     }
     return;
   }
@@ -2681,12 +3073,15 @@ function endBlackout(){
 }
 function drawBlackout(t){
   var dl=detailLevel();
-  ctx.fillStyle="rgba(4,3,10,.78)"; ctx.fillRect(0,0,WORLD.w,WORLD.h);
+  ctx.fillStyle=gfxSafe?"rgba(20,12,6,.52)":"rgba(4,3,10,.78)";
+  ctx.fillRect(0,0,WORLD.w,WORLD.h); /* biztonságos módban minimum fényerő */
   var spots=TABLES.map(function(tb){return [tb.x,tb.y-16];});
   spots.push([420,BAR.y-24],[700,BAR.y-24]);
   spots.forEach(function(sp,i){
     var flick=reducedMotion?1:(0.82+0.18*Math.sin(t*0.011+i*2.7)+0.08*Math.sin(t*0.037+i));
-    drawGlow(sp[0],sp[1]-14,(dl>=2?150:105)*flick,0.85*flick);
+    if(gfxSafe){ ctx.fillStyle="rgba(255,190,90,.20)";
+      ctx.beginPath(); ctx.arc(sp[0],sp[1]-14,64*flick,0,7); ctx.fill(); }
+    else drawGlow(sp[0],sp[1]-14,(dl>=2?150:105)*flick,0.85*flick);
     /* gyertya: viasztest + pislákoló láng */
     ctx.fillStyle="#f3e6c8"; rr(sp[0]-4,sp[1]-12,8,15,2); ctx.fill();
     ctx.fillStyle="#ffb340";
@@ -3423,6 +3818,312 @@ if(typeof window!=="undefined") window.GiraffePubBrawl={
   drawBrawlScene:drawBrawlScene};
 
 
+
+/* ================= Horror mód és részeg mód (1.3.0) =================
+   Horror: sötét fény, vörös lámpa, köd, ijesztő hangok, vendégek
+   egymásra támadnak, összeesnek, szellemek emelkednek fel, a csapos
+   rémülten bújik, néha sikoly. Stilizált, gore nélkül. Alapból ki.
+   Ha a „Súlyos események” ki van kapcsolva, a horror mód nem öl:
+   csak ijesztgetés és szellemek vannak.
+   Részeg: mindenki dülöngél, esik-kel, asztal borul, pohár törik,
+   hangos éneklés, ölelkezés, alvás az asztalon, a csapos takarít.
+   Alapból ki, a horror móddal kombinálható. */
+/*HORROR_DRUNK_LOGIC_START*/
+function horrorKillAllowed(horrorOn,severeOn){
+  return !!(horrorOn&&severeOn!==false);
+}
+function horrorAttackInterval(drunkOn){
+  return drunkOn?[5,11]:[7,15];
+}
+function drunkEventInterval(horrorOn){
+  return horrorOn?[4,8]:[5,10];
+}
+function horrorPlan(rng,severeOn){
+  var r=(typeof rng==="function")?rng:Math.random;
+  var kill=horrorKillAllowed(true,severeOn)&&r()<0.5;
+  return {kill:kill,ghost:true,scream:r()<0.75,dur:5+r()*3};
+}
+function drunkEventKind(rng){
+  var kinds=["fall","table","glass","sing","hug","sleep","stumble"];
+  var r=(typeof rng==="function")?rng:Math.random;
+  return kinds[Math.min(kinds.length-1,Math.floor(r()*kinds.length))];
+}
+/*HORROR_DRUNK_LOGIC_END*/
+var horrorTimer=rand(6,12), horrorSoundTimer=rand(8,16);
+var drunkTimer=rand(4,8);
+function horrorGuests(){
+  return state.guests.filter(function(g){
+    return (g.state==="drinking"||g.state==="ordering"||g.state==="waiting")&&
+      !g.collapsed&&g!==state.musician&&g!==state.birthdayGuest;
+  });
+}
+function startHorrorAttack(){
+  if(state.horrorAttack||state.brawl||state.fight||state.inspector) return false;
+  var cand=horrorGuests();
+  if(cand.length<2) return false;
+  var a=pick(cand), others=cand.filter(function(g){return g!==a;});
+  var b=pick(others);
+  var plan=horrorPlan(Math.random,settings.severeEvents!==false);
+  [a,b].forEach(function(g){
+    if(g.seat){ g.seat.takenBy=null; }
+    g.horrorSeat=g.seat; g.seat=null;
+    g.horrorFrom={x:g.x,y:g.y,state:g.state};
+    g.state="horror"; g.arguing=6; g.drink=null; g.drinkLevel=0;
+  });
+  var mx=(a.x+b.x)/2, my=Math.max(a.y,b.y);
+  state.horrorAttack={a:a,b:b,t:0,dur:plan.dur,kill:plan.kill,
+    ghost:plan.ghost,scream:plan.scream,mx:mx,my:my,struck:false};
+  bartender.hiding=true;
+  say(a,pickLine("horror",a),3.6,3);
+  say(b,"Segítség! Valaki segítsen! 😱",3.4,3);
+  if(plan.scream&&typeof SFX!=="undefined"&&SFX.horrorScream) SFX.horrorScream();
+  toast(plan.kill?"👻 Horror: támadás a sötét kocsmában!":"👻 Horror: ijesztő támadás, de senki nem hal meg!");
+  focusEvent(mx,my-60);
+  state.guests.forEach(function(o){
+    if(o!==a&&o!==b&&Math.random()<0.45) say(o,pickLine("horror",o),3.4,2);
+  });
+  logEvent("Horror mód: "+a.name+" rátámadt "+b.name+"-ra a sötétben.");
+  return true;
+}
+function endHorrorAttack(){
+  var h=state.horrorAttack; if(!h) return;
+  state.horrorAttack=null;
+  var a=h.a,b=h.b;
+  adjustRelation(a,b,-45,"horror támadás",
+    "amikor "+b.name+"-ra támadtam a horror éjszakán",
+    "amikor "+a.name+" rám támadt a horror éjszakán");
+  addRumor(a.name,a.name+" horror éjszakán rátámadt "+b.name+"-ra a kocsmában");
+  /* szellem emelkedik fel */
+  state.ghosts=state.ghosts||[];
+  state.ghosts.push({x:b.x,y:b.y-70,t:0,life:rand(7,11),seed:rand(0,6)});
+  if(h.kill){
+    b.collapsed=true; b.covered=false; b.woundSpot=false; b.bubbleUntil=0;
+    say(a,"Mit tettem...? 👻",3.6,3);
+    toast("👻 "+b.name+" szelleme felszállt a kocsma fölé...");
+    logEvent("Horror mód: "+b.name+" összeesett, szelleme felszállt.");
+    setTimeout(function(){
+      var idx=state.guests.indexOf(b);
+      if(idx>=0) state.guests.splice(idx,1);
+      if(b.horrorSeat) b.horrorSeat.takenBy=null;
+    },5200);
+  }else{
+    b.collapsed=false; b.dizzy=true;
+    say(b,"Élek... de azt a szellemet láttam! 👻",3.8,3);
+    toast("👻 Szellem jelent meg, de "+b.name+" életben maradt.");
+    logEvent("Horror mód: szellem ijesztette meg "+b.name+"-t, haláleset nélkül.");
+    setTimeout(function(){ b.dizzy=false; },3500);
+  }
+  /* támadó visszaül vagy távozik rémülten */
+  if(Math.random()<0.45){
+    a.state="leaving"; a.tx=DOOR.x; a.ty=DOOR.y;
+    if(a.horrorSeat) a.horrorSeat.takenBy=null;
+    say(a,"Én... én megyek innen! 😱",3.4,2);
+  }else{
+    a.state="ordering"; a.timer=rand(2,5);
+    if(a.horrorSeat){ a.seat=a.horrorSeat; a.seat.takenBy=a.id; a.x=a.seat.x; a.y=a.seat.y; }
+  }
+  if(!h.kill){
+    b.state="ordering"; b.timer=rand(2,5);
+    if(b.horrorSeat){ b.seat=b.horrorSeat; b.seat.takenBy=b.id; b.x=b.seat.x; b.y=b.seat.y; }
+  }
+  state.mood=clamp(state.mood-(h.kill?16:8),0,100);
+  saveState();
+}
+function updateHorror(dt){
+  state.ghosts=state.ghosts||[];
+  for(var i=state.ghosts.length-1;i>=0;i--){
+    var gh=state.ghosts[i]; gh.t+=dt; gh.y-=dt*13;
+    gh.x+=Math.sin(gh.t*1.7+gh.seed)*dt*16;
+    if(gh.t>gh.life) state.ghosts.splice(i,1);
+  }
+  if(!settings.horrorMode){
+    if(state.horrorAttack) endHorrorAttack();
+    if(!state.brawl) bartender.hiding=false;
+    return;
+  }
+  bartender.hiding=true; /* a csapos rémülten bújik a pult mögé */
+  horrorSoundTimer-=dt;
+  if(horrorSoundTimer<=0){
+    horrorSoundTimer=rand(9,19);
+    if(typeof SFX!=="undefined"){
+      if(Math.random()<0.4&&SFX.horrorScream) SFX.horrorScream();
+      else if(SFX.horrorDrone) SFX.horrorDrone();
+    }
+    var cand0=horrorGuests();
+    if(cand0.length&&Math.random()<0.6){
+      var scared=pick(cand0);
+      say(scared,pickLine("horror",scared),3.6,2);
+      scared.nervousUntil=performance.now()+4200;
+    }
+    /* kóbor szellem ijesztgetésként is megjelenhet */
+    if(Math.random()<0.35)
+      state.ghosts.push({x:rand(180,1100),y:rand(300,520),t:0,life:rand(6,10),seed:rand(0,6)});
+  }
+  if(state.horrorAttack){
+    var h=state.horrorAttack; h.t+=dt;
+    var a=h.a,b=h.b;
+    a.x=h.mx-36+Math.sin(h.t*8)*9; a.y=h.my+Math.sin(h.t*11)*3;
+    b.x=h.mx+36+Math.cos(h.t*7)*7; b.y=h.my;
+    a.face=1; b.face=-1; a.walkPhase+=dt*15; b.walkPhase+=dt*12;
+    if(Math.random()<dt*5) burst(h.mx+rand(-34,34),h.my-rand(10,70),"#8a2432",3);
+    if(!h.struck&&h.t>h.dur*0.55){
+      h.struck=true;
+      if(h.scream&&typeof SFX!=="undefined"&&SFX.horrorScream) SFX.horrorScream();
+      say(b,"Áááá! 😱",2.6,3);
+      b.dizzy=true;
+      if(h.kill){ b.collapsed=true; }
+    }
+    if(h.t>=h.dur) endHorrorAttack();
+    return;
+  }
+  horrorTimer-=dt;
+  if(horrorTimer<=0){
+    var iv=horrorAttackInterval(settings.drunkMode);
+    horrorTimer=rand(iv[0],iv[1]);
+    if(!isClosingTime()) startHorrorAttack();
+  }
+}
+function drawHorrorOverlay(t){
+  if(!settings.horrorMode&&!(state.ghosts&&state.ghosts.length)) return;
+  var flick=reducedMotion?1:(0.88+0.12*Math.sin(t*0.013)+
+    (Math.sin(t*0.0017)>0.965?-0.35:0));
+  if(settings.horrorMode){
+    ctx.fillStyle=gfxSafe?"rgba(8,6,24,.30)":"rgba(5,4,20,.46)";
+    ctx.fillRect(0,0,WORLD.w,WORLD.h);
+    /* vörös lámpafény */
+    [300,640,980].forEach(function(lx){
+      /* vörös fényfolt koncentrikus körökkel, frame-enkénti gradiens nélkül */
+      for(var rr2=250;rr2>=50;rr2-=50){
+        ctx.fillStyle="rgba(255,52,52,"+(0.055*flick)+")";
+        ctx.beginPath(); ctx.arc(lx,96,rr2,0,7); ctx.fill();
+      }
+      ctx.fillStyle="rgba(255,90,90,.9)";
+      ctx.beginPath(); ctx.arc(lx,92,9,0,7); ctx.fill();
+    });
+    /* köd a padló felett */
+    if(!reducedMotion){
+      for(var fi=0;fi<9;fi++){
+        var fx=((fi*173+t*0.018*(fi%2?1:-1))%(WORLD.w+320))-160;
+        var fy=560+(fi%3)*52+Math.sin(t*0.001+fi)*9;
+        ctx.fillStyle="rgba(205,215,232,"+(0.10+0.05*Math.sin(t*0.002+fi))+")";
+        ctx.beginPath(); ctx.ellipse(fx,fy,150,30,0,0,7); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(fx+70,fy+14,110,22,0,0,7); ctx.fill();
+      }
+    }else{
+      ctx.fillStyle="rgba(205,215,232,.14)";
+      ctx.beginPath(); ctx.ellipse(640,620,520,54,0,0,7); ctx.fill();
+    }
+  }
+  /* szellemek */
+  (state.ghosts||[]).forEach(function(gh){
+    var alpha=clamp(0.72*(1-gh.t/gh.life),0,0.72);
+    var bob=reducedMotion?0:Math.sin(t*0.004+gh.seed)*7;
+    ctx.save(); ctx.translate(gh.x,gh.y+bob);
+    ctx.fillStyle="rgba(238,246,255,"+alpha+")";
+    ctx.beginPath();
+    ctx.arc(0,-34,27,Math.PI,0);
+    ctx.lineTo(27,34);
+    for(var wi=0;wi<4;wi++)
+      ctx.quadraticCurveTo(20-wi*14,22,13-wi*14,34);
+    ctx.lineTo(-27,-34);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle="rgba(20,24,44,"+(alpha+0.18)+")";
+    ctx.beginPath(); ctx.ellipse(-10,-38,5.4,8,0,0,7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(10,-38,5.4,8,0,0,7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0,-16,6.4,9.5,0,0,7); ctx.fill();
+    ctx.restore();
+  });
+}
+function drunkGuests(){
+  return state.guests.filter(function(g){
+    return (g.state==="drinking"||g.state==="ordering"||g.state==="waiting"||
+      g.state==="toSeat"||g.state==="leaving")&&!g.collapsed;
+  });
+}
+function startDrunkEvent(){
+  var cand=drunkGuests();
+  if(!cand.length) return false;
+  var kind=drunkEventKind(Math.random);
+  var g=pick(cand), now=performance.now();
+  if(kind==="fall"){
+    g.drunkFallUntil=now+rand(2600,4600); g.dizzy=true;
+    say(g,pickLine("reszeg",g),3.6,2);
+    burst(g.x,g.y-12,"#c9a876",12);
+    if(typeof SFX!=="undefined"&&SFX.crash) SFX.crash();
+    toast("🥴 "+g.name+" elesett, de már kel is fel!");
+    setTimeout(function(){ g.dizzy=false; },4200);
+  }else if(kind==="table"){
+    var ti=randi(0,TABLES.length-1);
+    state.tippedTables=state.tippedTables||{};
+    state.tippedTables[ti]=now+rand(7000,12000);
+    var tb=TABLES[ti];
+    burst(tb.x,tb.y-18,"#d8b078",18);
+    if(typeof SFX!=="undefined"&&SFX.shatter) SFX.shatter();
+    bartender.cleaning=true;
+    say(g,"Hoppá, az asztal felborult! 🥴",3.6,2);
+    toast("🍺 Felborult egy asztal – a csapos takarít!");
+    logEvent("Részeg mód: felborult egy asztal, a csapos takarított.");
+    setTimeout(function(){ if(!state.brawl) bartender.cleaning=false; },9000);
+  }else if(kind==="glass"){
+    burst(g.x+rand(-24,24),g.y-rand(4,30),"#cfe8f2",14);
+    if(typeof SFX!=="undefined"&&SFX.shatter) SFX.shatter();
+    g.drink=null; g.drinkLevel=0;
+    say(g,pickLine("reszeg",g),3.6,2);
+    bartender.cleaning=true;
+    setTimeout(function(){ if(!state.brawl) bartender.cleaning=false; },6500);
+  }else if(kind==="sing"){
+    g.singing=true; g.danceUntil=now+rand(6000,11000);
+    say(g,pickLine("enek",g),4.4,2);
+    cand.forEach(function(o){
+      if(o!==g&&Math.random()<0.5){
+        o.danceUntil=now+rand(5000,9000);
+        if(Math.random()<0.55) say(o,pickLine("enek",o),4.2,2);
+      }
+    });
+    toast("🎵 Részeg nótázás indult a kocsmában!");
+  }else if(kind==="hug"){
+    var others=cand.filter(function(o){return o!==g;});
+    if(others.length){
+      var o2=pick(others);
+      g.hugUntil=now+4200; o2.hugUntil=now+4200; g.hugWith=o2; o2.hugWith=g;
+      say(g,"Ölelj meg, komám! 🥴",3.6,2);
+      say(o2,"Szeretlek, barátom!",3.6,2);
+      adjustRelation(g,o2,6,"részeg ölelés");
+      burst((g.x+o2.x)/2,Math.min(g.y,o2.y)-96,"#ff9eb5",10);
+    }
+  }else if(kind==="sleep"){
+    g.pretendSleepUntil=now+rand(7000,13000);
+    say(g,"Csak pihenek egy kicsit az asztalon... 😴",3.8,1);
+    toast("😴 "+g.name+" elaludt az asztalon.");
+  }else{ /* stumble */
+    g.drunkStumbleUntil=now+rand(3000,5600);
+    say(g,pickLine("reszeg",g),3.6,1);
+  }
+  state.mood=clamp(state.mood+rand(1,4),0,100);
+  return true;
+}
+function updateDrunk(dt){
+  if(!settings.drunkMode) return;
+  /* mindenki többet iszik és hangosabb */
+  state.guests.forEach(function(g){
+    if(g.state==="drinking"){
+      g.mood=clamp(g.mood+dt*1.6,0,100);
+      if(g.maxRounds<7) g.maxRounds=7;
+    }
+  });
+  drunkTimer-=dt;
+  if(drunkTimer<=0){
+    var iv=drunkEventInterval(settings.horrorMode);
+    drunkTimer=rand(iv[0],iv[1]);
+    if(!isClosingTime()&&!state.inspector) startDrunkEvent();
+  }
+}
+if(typeof window!=="undefined") window.GiraffePubHorrorDrunk={
+  horrorKillAllowed:horrorKillAllowed,horrorPlan:horrorPlan,
+  horrorAttackInterval:horrorAttackInterval,drunkEventInterval:drunkEventInterval,
+  drunkEventKind:drunkEventKind,startHorrorAttack:startHorrorAttack,
+  startDrunkEvent:startDrunkEvent,updateHorror:updateHorror,updateDrunk:updateDrunk};
+
 function celebrateNewYear(){
   state.confettiUntil=performance.now()+9000;
   toast("🎆 BÚÉK! Boldog új évet mindenkinek!",7);
@@ -3496,6 +4197,8 @@ function updateSim(dt){
     else musicianTimer=Math.min(musicianTimer,30);
   }
   updateBartender(dt);
+  updateHorror(dt);
+  updateDrunk(dt);
   updateSpecialEvents(dt);
   updateBrawl(dt);
   updateFight(dt);
@@ -3508,7 +4211,7 @@ function updateSim(dt){
   }
   if(state.guests.length){
     var sum=0; state.guests.forEach(function(g){sum+=g.mood;});
-    var target=sum/state.guests.length + (settings.tvOn&&!state.blackout&&state.tvProgram==="foci"?4:0) + (state.musician?5:0) + (state.birthdayGuest?5:0) + (state.villageDay?7:0) + (state.wedding?9:0) - (state.inspector?8:0) - (state.brawl?(state.brawl.fatal?38:20):0);
+    var target=sum/state.guests.length + (settings.tvOn&&!state.blackout&&state.tvProgram==="foci"?4:0) + (state.musician?5:0) + (state.birthdayGuest?5:0) + (state.villageDay?7:0) + (state.wedding?9:0) - (state.inspector?8:0) - (state.brawl?(state.brawl.fatal?38:20):0) - (settings.horrorMode?14:0) + (settings.drunkMode?8:0);
     state.mood+=(clamp(target,0,100)-state.mood)*Math.min(1,dt*0.4);
   }else state.mood+=(50-state.mood)*Math.min(1,dt*0.2);
   if(murmurGain) murmurGain.gain.value=settings.sfx?clamp(state.guests.length/40,0,1)*0.16*(settings.sfxVol/100):0;
@@ -3614,7 +4317,7 @@ function updateTV(dt){
                :pick(["Hallottátok a híreket?","Ez aztán a hír!","A falu megint bekerült a híradóba!"]),3.4,1);
       }
       else if(state.tvProgram==="idojaras")
-        say(g,(settings.realWeather&&realData.weather)?weatherReaction(realData.weather):pick(LINES.ido),3.4,1);
+        say(g,(settings.realWeather&&realData.weather)?weatherReaction(realData.weather):pickLine("ido",g),3.4,1);
       else if(state.tvProgram==="reklam") say(g,pick(["Ez a reklám már megint...","Na, erre iszunk egyet!","Ezt a dalt kívülről tudom!"]),3.4,1);
       else if(state.tvProgram==="film") say(g,pick(["Ez a jelenet a kedvencem!","Pszt, most jön a jó rész!","Ezt a filmet már láttam, de jó!"]),3.4,1);
     }
@@ -4017,7 +4720,7 @@ function startMusician(){
   state.guests.slice(0,8).forEach(function(o){
     if(o!==g) adjustRelation(g,o,2,"zenész",null,
       "amikor "+g.name+" zenélt és mulattunk"); });
-  setTimeout(function(){ if(state.guests.indexOf(g)>=0) say(g,pick(LINES.enek),5,3); },3500);
+  setTimeout(function(){ if(state.guests.indexOf(g)>=0) say(g,pickLine("enek",g),5,3); },3500);
 }
 function saveState(){
   saveJSON(LS_STATE,{
@@ -4036,9 +4739,12 @@ var canvas=$("scene"), ctx=canvas.getContext("2d");
 var view={w:0,h:0,dpr:1,scale:1,ox:0,oy:0};
 function resize(){
   var app=$("app"), r=app.getBoundingClientRect();
-  view.dpr=clamp(window.devicePixelRatio||1,1,2)*quality.renderScale;
-  view.w=Math.max(320,r.width); view.h=Math.max(240,r.height);
-  canvas.width=Math.round(view.w*view.dpr); canvas.height=Math.round(view.h*view.dpr);
+  view.w=Math.max(320,r.width||window.innerWidth||1280);
+  view.h=Math.max(240,r.height||window.innerHeight||720);
+  var backing=canvasBackingSize(view.w,view.h,window.devicePixelRatio||1,
+    quality.renderScale,gfxSafe);
+  view.dpr=backing.scale;
+  canvas.width=backing.w; canvas.height=backing.h;
   view.scale=Math.min(view.w/WORLD.w, view.h/WORLD.h);
   view.ox=(view.w-WORLD.w*view.scale)/2; view.oy=(view.h-WORLD.h*view.scale)/2;
 }
@@ -4085,11 +4791,13 @@ function makeGlowSprite(){
   return glowSprite;
 }
 function drawGlow(x,y,r,alpha){
+  if(gfxSafe) return; /* biztonságos módban nincs fényfolt-sprite */
   var sp=makeGlowSprite(); if(!sp||alpha<=0) return;
   ctx.save(); ctx.globalAlpha=clamp(alpha,0,1);
   ctx.drawImage(sp,x-r,y-r,r*2,r*2); ctx.restore();
 }
 function drawVignette(alpha){
+  if(gfxSafe) return; /* biztonságos módban nincs vignetta */
   if(!vignetteSprite){
     try{
       var c=document.createElement("canvas"); c.width=640; c.height=360;
@@ -4437,9 +5145,13 @@ function drawFittedText(text,cx,y,maxWidth,baseSize,minSize,weight,color,t){
 }
 function drawPub(t){
   var sky=skyColors(), evening=state.minutes>=17*60, dl=detailLevel();
-  var wall=ctx.createLinearGradient(0,0,0,470);
-  wall.addColorStop(0,evening?"#5a3a22":"#7a5230"); wall.addColorStop(1,evening?"#3d2716":"#5f3f24");
-  ctx.fillStyle=wall; ctx.fillRect(0,0,WORLD.w,470);
+  if(gfxSafe){ /* egyenes, világosabb fal – gradiens nélkül, minimum fényerő */
+    ctx.fillStyle=evening?"#7a5230":"#8a6238"; ctx.fillRect(0,0,WORLD.w,470);
+  }else{
+    var wall=ctx.createLinearGradient(0,0,0,470);
+    wall.addColorStop(0,evening?"#5a3a22":"#7a5230"); wall.addColorStop(1,evening?"#3d2716":"#5f3f24");
+    ctx.fillStyle=wall; ctx.fillRect(0,0,WORLD.w,470);
+  }
   if(dl>=2){ /* tapétaminta: halvány rombuszpontok */
     ctx.fillStyle="rgba(255,224,170,.055)";
     for(var wy=34;wy<344;wy+=52) for(var wx=((wy/52)%2?40:0)+22;wx<WORLD.w;wx+=80){
@@ -4469,9 +5181,12 @@ function drawPub(t){
     ctx.fillStyle="rgba(255,230,180,.16)"; ctx.fillRect(0,348,WORLD.w,3);
   }
   ctx.fillStyle="rgba(0,0,0,.18)"; ctx.fillRect(0,430,WORLD.w,40);
-  var floor=ctx.createLinearGradient(0,470,0,WORLD.h);
-  floor.addColorStop(0,"#8a5f36"); floor.addColorStop(1,"#5f3d20");
-  ctx.fillStyle=floor; ctx.fillRect(0,470,WORLD.w,WORLD.h-470);
+  if(gfxSafe){ ctx.fillStyle="#8a5f36"; ctx.fillRect(0,470,WORLD.w,WORLD.h-470); }
+  else{
+    var floor=ctx.createLinearGradient(0,470,0,WORLD.h);
+    floor.addColorStop(0,"#8a5f36"); floor.addColorStop(1,"#5f3d20");
+    ctx.fillStyle=floor; ctx.fillRect(0,470,WORLD.w,WORLD.h-470);
+  }
   if(dl>=1){ /* padlódeszkák váltakozó tónussal + erezet */
     for(var pb=0;pb<6;pb++){
       if(pb%2) { ctx.fillStyle="rgba(0,0,0,.10)"; ctx.fillRect(0,470+pb*42,WORLD.w,42); }
@@ -4516,8 +5231,10 @@ function drawPub(t){
   }
   /* Ablak */
   ctx.fillStyle="#3a2412"; rr(1030,80,190,190,8); ctx.fill();
-  var sg=ctx.createLinearGradient(0,90,0,260); sg.addColorStop(0,sky[0]); sg.addColorStop(1,sky[1]);
-  ctx.fillStyle=sg; rr(1042,92,166,166,5); ctx.fill();
+  if(gfxSafe){ ctx.fillStyle=sky[1]; }
+  else{ var sg=ctx.createLinearGradient(0,90,0,260);
+    sg.addColorStop(0,sky[0]); sg.addColorStop(1,sky[1]); ctx.fillStyle=sg; }
+  rr(1042,92,166,166,5); ctx.fill();
   var nightSky=(settings.realWeather&&realData.weather)?!realData.weather.isDay:(state.minutes>=20*60);
   if(nightSky){ ctx.fillStyle="#fff8d8"; ctx.beginPath(); ctx.arc(1170,125,17,0,7); ctx.fill();
     ctx.fillStyle=sky[0]; ctx.beginPath(); ctx.arc(1180,118,15,0,7); ctx.fill(); }
@@ -4906,11 +5623,11 @@ function drawPub(t){
       ctx.beginPath(); ctx.moveTo(384,32); ctx.lineTo(736,30);
       ctx.moveTo(384,50); ctx.lineTo(736,52); ctx.stroke(); }
     ctx.fillStyle="#ffd76a"; ctx.font="bold 31px system-ui"; ctx.textAlign="center";
-    ctx.shadowColor="rgba(0,0,0,.6)"; ctx.shadowBlur=5;
+    ctx.shadowColor="rgba(0,0,0,.6)"; ctx.shadowBlur=gfxSafe?0:5;
     ctx.fillText("🦒 GIRAFFE PUB",560,50); ctx.shadowBlur=0;
   }else{
     ctx.fillStyle="#ffd76a"; ctx.font="bold 34px system-ui"; ctx.textAlign="center";
-    ctx.shadowColor="rgba(0,0,0,.6)"; ctx.shadowBlur=6;
+    ctx.shadowColor="rgba(0,0,0,.6)"; ctx.shadowBlur=gfxSafe?0:6;
     ctx.fillText("🦒 GIRAFFE PUB",560,64); ctx.shadowBlur=0;
   }
   drawSeasonDecor(t); /* évszakos/ünnepi dekoráció */
@@ -4940,6 +5657,8 @@ function drawMug(x,y,s,drink,level){
 function drawTables(){
   var dl=detailLevel();
   TABLES.forEach(function(tb,ti){
+    var tippedUntil=(state.tippedTables&&state.tippedTables[ti])||0;
+    var tipped=performance.now()<tippedUntil;
     SEATS.filter(function(s){return s.table===ti;}).forEach(function(s){
       ctx.fillStyle="#5a3a1e"; rr(s.x-17,s.y-8,34,16,5); ctx.fill();
       ctx.fillStyle=ti%2?"#6e2434":"#6b4423"; rr(s.x-17,s.y-30,34,24,5); ctx.fill();
@@ -4954,6 +5673,19 @@ function drawTables(){
       ctx.beginPath(); ctx.ellipse(tb.x,tb.y+26,tb.r+8,16,0,0,7); ctx.fill();
       if(dl>=2){ ctx.fillStyle="rgba(0,0,0,.16)";
         ctx.beginPath(); ctx.ellipse(tb.x+8,tb.y+30,tb.r+18,19,0,0,7); ctx.fill(); }
+    }
+    if(tipped){ /* részeg mód: felborult asztal, törött poharak körülötte */
+      ctx.save(); ctx.translate(tb.x,tb.y+16); ctx.rotate(0.5);
+      ctx.fillStyle="#7a4a21"; ctx.beginPath(); ctx.ellipse(0,0,tb.r,tb.r*0.42,0,0,7); ctx.fill();
+      ctx.fillStyle="#96602e"; ctx.beginPath(); ctx.ellipse(0,-5,tb.r-4,(tb.r-4)*0.42,0,0,7); ctx.fill();
+      ctx.fillStyle="#4a2e16"; ctx.fillRect(-6,4,12,40);
+      ctx.restore();
+      ctx.fillStyle="rgba(207,232,242,.85)";
+      for(var sh=0;sh<7;sh++){ ctx.beginPath();
+        ctx.arc(tb.x-44+sh*15,tb.y+30+(sh%3)*7,2.6,0,7); ctx.fill(); }
+      ctx.fillStyle="rgba(232,180,80,.5)";
+      ctx.beginPath(); ctx.ellipse(tb.x+18,tb.y+38,42,9,0,0,7); ctx.fill();
+      return;
     }
     ctx.fillStyle="#7a4a21"; ctx.beginPath(); ctx.ellipse(tb.x,tb.y,tb.r,tb.r*0.42,0,0,7); ctx.fill();
     ctx.fillStyle="#96602e"; ctx.beginPath(); ctx.ellipse(tb.x,tb.y-5,tb.r-4,(tb.r-4)*0.42,0,0,7); ctx.fill();
@@ -5013,7 +5745,7 @@ function drawTables(){
 }
 function drawCharacter(g,t){
   var dl=detailLevel();
-  if(g.collapsed){ /* összeesett vendég a padlón, stilizáltan, gore nélkül */
+  if(g.collapsed||(g.drunkFallUntil&&performance.now()<g.drunkFallUntil)){ /* összeesett/elesett vendég a padlón, stilizáltan, gore nélkül */
     var cx0=g.x, cy0=g.y, sc0=g.scale||1, f0=g.face||1;
     ctx.save(); ctx.translate(cx0,cy0); ctx.scale(f0*sc0,sc0);
     if(quality.shadows){ ctx.fillStyle="rgba(0,0,0,.32)";
@@ -5064,6 +5796,10 @@ function drawCharacter(g,t){
   var dancing=!reducedMotion&&(now<(g.danceUntil||0)||g.singing);
   var bob=walking&&!reducedMotion?Math.abs(Math.sin(g.walkPhase))*4:0;
   var sway=sitting&&!reducedMotion?Math.sin(t*0.0016+g.id)*1.6:0;
+  if(settings.drunkMode&&!reducedMotion)
+    sway+=Math.sin(t*0.0045+g.id*2.1)*(sitting?7:11); /* részeg dülöngélés */
+  if(g.drunkStumbleUntil&&now<g.drunkStumbleUntil&&!reducedMotion)
+    sway+=Math.sin(t*0.02+g.id)*13;
   if(g.nervousUntil&&now<g.nervousUntil&&!reducedMotion) sway+=Math.sin(t*0.02+g.id*3)*2.2; /* feszengés */
   var pretendSleep=g.pretendSleepUntil&&now<g.pretendSleepUntil;
   var danceBounce=dancing?Math.abs(Math.sin(t*0.008+g.id*1.3))*(sitting?2.4:6):0;
@@ -5305,6 +6041,8 @@ function drawCharacter(g,t){
     for(var stI=0;stI<3;stI++){ var sa=t*0.006+stI*2.1;
       ctx.fillText("★",x+Math.cos(sa)*24*sc,y-138*sc+Math.sin(sa)*6*sc); } }
   if(g.hatOff){ ctx.fillStyle="#3a5a2e"; ctx.fillRect(x-16*sc,y-4*sc,32*sc,5*sc); }
+  if(g.hugUntil&&now<g.hugUntil){ ctx.font="24px system-ui"; ctx.textAlign="center";
+    ctx.fillText("💗",x,y-150*sc+(!reducedMotion?Math.sin(t*0.01+g.id)*4:0)); }
   if(g===state.birthdayGuest){ ctx.font="26px system-ui"; ctx.textAlign="center"; ctx.fillText("🎂",x,y-148*sc); }
   if(g===state.musician){ ctx.font="26px system-ui"; ctx.textAlign="center"; ctx.fillText("🎸",x+30*sc,y-70*sc); }
   if(pretendSleep){ ctx.font="bold 17px system-ui"; ctx.textAlign="center"; ctx.fillStyle="#cfe4ff";
@@ -5370,6 +6108,15 @@ function drawBartender(t){
     type:{skin:"#f0c297",hair:"#2e2118",shirt:"#ffffff",pants:"#2b2b33",id:"csapos"},
     mood:80,drink:bartender.pouring?DRINKS[0]:null,drinkLevel:0.9,arguing:0,singing:false,hat:false,glasses:false,id:0};
   drawCharacter(fake,t);
+  if(bartender.cleaning&&!bartender.hiding){ /* seprű takarításkor */
+    ctx.strokeStyle="#8a5a2b"; ctx.lineWidth=5; ctx.lineCap="round";
+    ctx.beginPath(); ctx.moveTo(bartender.x+22,BAR.y-58);
+    ctx.lineTo(bartender.x+44,BAR.y+8); ctx.stroke();
+    ctx.fillStyle="#d8b078";
+    ctx.beginPath(); ctx.moveTo(bartender.x+34,BAR.y+8);
+    ctx.lineTo(bartender.x+58,BAR.y+8); ctx.lineTo(bartender.x+46,BAR.y-14);
+    ctx.closePath(); ctx.fill();
+  }
   if(!bartender.hiding){
     ctx.fillStyle="#7a1f2b"; rr(bartender.x-15,BAR.y-38,30,34,5); ctx.fill();
     ctx.font="15px system-ui"; ctx.textAlign="center"; ctx.fillStyle="#fff6e6";
@@ -5497,7 +6244,7 @@ function drawBubbleItem(it){
   ctx.fillStyle="rgba(255,252,244,.97)";
   ctx.beginPath(); ctx.moveTo(base1[0],base1[1]); ctx.lineTo(base2[0],base2[1]);
   ctx.lineTo(it.ax,it.ay); ctx.closePath(); ctx.fill();
-  ctx.shadowColor="rgba(0,0,0,.35)"; ctx.shadowBlur=6; ctx.shadowOffsetY=2;
+  ctx.shadowColor="rgba(0,0,0,.35)"; ctx.shadowBlur=gfxSafe?0:6; ctx.shadowOffsetY=2;
   rr(x,y,w,h,12); ctx.fill();
   ctx.shadowBlur=0; ctx.shadowOffsetY=0;
   ctx.strokeStyle="rgba(90,58,28,.55)"; ctx.lineWidth=1.6; rr(x,y,w,h,12); ctx.stroke();
@@ -5506,6 +6253,7 @@ function drawBubbleItem(it){
   it.lines.forEach(function(l,i){ ctx.fillText(l,x+w/2,y+fs+6+i*(fs+5)); });
 }
 function drawBubbles(now){
+  if(maxVisibleBubbles()<=0) return;
   updateBubbleQueue(now);
   var big=state.projector||settings.bigCaptions;
   var bounds=visibleWorldRect();
@@ -5577,7 +6325,7 @@ function drawAtmosphere(t){
 }
 function render(t){
   ctx.setTransform(view.dpr,0,0,view.dpr,0,0);
-  ctx.fillStyle="#000000"; ctx.fillRect(0,0,view.w,view.h);
+  ctx.fillStyle=gfxSafe?"#4a2e16":"#20130a"; ctx.fillRect(0,0,view.w,view.h);
   var k=reducedMotion?1:0.035; /* lassú, sima kameramozgás */
   cam.x+=(cam.tx-cam.x)*k; cam.y+=(cam.ty-cam.y)*k; cam.zoom+=(cam.tzoom-cam.zoom)*k;
   ctx.translate(view.w/2,view.h/2);
@@ -5597,9 +6345,11 @@ function render(t){
     ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7); ctx.fill(); ctx.globalAlpha=1;
   });
   drawAtmosphere(t);
+  drawHorrorOverlay(t);
   if(state.blackout) drawBlackout(t);
   if(!state.screensaver) drawBubbles(t); /* képernyővédőben nincs buborék */
-  if(state.minutes>=20*60){ ctx.fillStyle="rgba(10,8,30,.22)"; ctx.fillRect(0,0,WORLD.w,WORLD.h); }
+  if(state.minutes>=20*60){ ctx.fillStyle=gfxSafe?"rgba(10,8,30,.06)":"rgba(10,8,30,.22)";
+    ctx.fillRect(0,0,WORLD.w,WORLD.h); }
 }
 
 /* ================= HUD / toast ================= */
@@ -5628,6 +6378,7 @@ function openPanel(id){
   closePanels();
   openPanelId=id;
   var el=$(id); el.classList.add("open");
+  if(id==="settingsPanel") refreshDiagnostics();
   var first=el.querySelector("button,select,input");
   if(first) setTimeout(function(){ first.focus(); },30);
 }
@@ -5651,6 +6402,9 @@ function quickAction(action){
   if(action==="resume"){ if(state.paused) togglePause(); }
   if(action==="radio") setStation(settings.station+1,true);
   else if(action==="profanity"){ toggleProfanity(); openPanel("quickMenu"); }
+  else if(action==="bubbles"){ toggleBubbles(); openPanel("quickMenu"); }
+  else if(action==="horror"){ toggleHorrorMode(); openPanel("quickMenu"); }
+  else if(action==="drunk"){ toggleDrunkMode(); openPanel("quickMenu"); }
   else if(action==="projector") toggleProjector();
   else if(action==="tv"){ toggleTv(); openPanel("quickMenu"); }
   else if(action==="settings") openPanel("settingsPanel");
@@ -5687,6 +6441,40 @@ function showCharInfo(g){
     })();
   $("btnFollow").onclick=function(){ state.followGuest=g; closePanels(); toast("🎥 Követés: "+g.name); };
   openPanel("charPanel");
+}
+
+function updateModeUI(){
+  var qb=$("quickBubbles"); if(qb) qb.textContent="💬 Szövegbuborékok: "+
+    (settings.bubbles&&settings.maxBubbles>0?"be ("+settings.maxBubbles+")":"ki");
+  var qh=$("quickHorror"); if(qh) qh.textContent="👻 Horror mód: "+(settings.horrorMode?"be":"ki");
+  var qd=$("quickDrunk"); if(qd) qd.textContent="🥴 Részeg mód: "+(settings.drunkMode?"be":"ki");
+  var cb=$("setBubbles"); if(cb) cb.checked=settings.bubbles!==false;
+  var mb=$("setMaxBubbles"); if(mb) mb.value=settings.maxBubbles;
+  var mv=$("maxBubblesVal"); if(mv) mv.textContent=settings.maxBubbles;
+  var ch=$("setHorrorMode"); if(ch) ch.checked=!!settings.horrorMode;
+  var cd=$("setDrunkMode"); if(cd) cd.checked=!!settings.drunkMode;
+}
+function toggleBubbles(){
+  settings.bubbles=!(settings.bubbles&&settings.maxBubbles>0);
+  if(settings.bubbles&&settings.maxBubbles<=0) settings.maxBubbles=6;
+  if(!settings.bubbles) clearAllBubbles();
+  saveSettings(); updateModeUI();
+  toast(settings.bubbles?"💬 Szövegbuborékok be ("+settings.maxBubbles+" egyszerre)":
+    "🤫 Szövegbuborékok ki – csendes kocsma, eseménybeszéd sincs.");
+}
+function toggleHorrorMode(){
+  settings.horrorMode=!settings.horrorMode; saveSettings(); updateModeUI();
+  if(settings.horrorMode){ horrorTimer=rand(3,7); horrorSoundTimer=rand(2,6);
+    toast("👻 Horror mód be – sötét, köd, szellemek..."); }
+  else { if(state.horrorAttack) endHorrorAttack();
+    if(!state.brawl) bartender.hiding=false;
+    toast("🌅 Horror mód ki – visszatér a békés kocsma."); }
+}
+function toggleDrunkMode(){
+  settings.drunkMode=!settings.drunkMode; saveSettings(); updateModeUI();
+  if(settings.drunkMode){ drunkTimer=rand(2,5);
+    toast("🥴 Részeg mód be – dülöngélés, nótázás, boruló asztalok!"); }
+  else toast("☕ Részeg mód ki – mindenki kijózanodik.");
 }
 function togglePause(){
   state.paused=!state.paused;
@@ -5733,6 +6521,9 @@ function applySettings(){
   $("setBigCaptions").checked=settings.bigCaptions;
   $("setProjectorCaption").checked=settings.projectorCaption;
   $("setAutoCamera").checked=settings.autoCamera!==false;
+  if(!/^(auto|on|off)$/.test(settings.safeGraphics||"")) settings.safeGraphics="auto";
+  $("setSafeGraphics").value=settings.safeGraphics;
+  updateSafeGraphics(false);
   $("setTvOn").checked=settings.tvOn!==false;
   $("setRealWeather").checked=settings.realWeather!==false;
   $("setWeatherCity").value=weatherCityById(settings.weatherCity).id;
@@ -5744,6 +6535,9 @@ function applySettings(){
   $("setNameday").checked=settings.nameday!==false;
   var rds=$("realDataStatus"); if(rds) rds.textContent=realDataStatusText();
   $("setSevereEvents").checked=settings.severeEvents!==false;
+  settings.maxBubbles=clamp(parseInt(settings.maxBubbles,10)||0,0,12);
+  if(settings.bubbles===false||settings.maxBubbles<=0) clearAllBubbles();
+  updateModeUI();
   $("setScreensaverAuto").checked=!!settings.screensaverAuto;
   $("setScreensaverIdle").value=String(settings.screensaverIdle||5);
   var qt=$("quickTv"); if(qt) qt.textContent="📺 TV: "+(settings.tvOn?"be":"ki");
@@ -5771,6 +6565,17 @@ function bindSettings(){
   $("setContrast").addEventListener("change",function(e){ settings.contrast=e.target.value; saveSettings(); applySettings(); });
   $("setBigCaptions").addEventListener("change",function(e){ settings.bigCaptions=e.target.checked; saveSettings(); applySettings(); });
   $("setProjectorCaption").addEventListener("change",function(e){ settings.projectorCaption=e.target.checked; saveSettings(); applySettings(); });
+  $("setNativeMode").addEventListener("change",function(e){
+    if(window.AndroidDevice&&window.AndroidDevice.setNativeMode){
+      toast(e.target.checked?"🖥 Natív mód bekapcsolása – újraindul az app…":"🌐 WebView mód – újraindul az app…");
+      window.AndroidDevice.setNativeMode(e.target.checked);
+    } else { e.target.checked=false; toast("🖥 A natív mód csak az Android appban érhető el."); } });
+  $("setSafeGraphics").addEventListener("change",function(e){
+    settings.safeGraphics=e.target.value; saveSettings();
+    gfxMainChecked=false; updateSafeGraphics(true); refreshDiagnostics(); });
+  $("btnDiagRefresh").addEventListener("click",function(){
+    canvasSelfTest(); updateSafeGraphics(false); refreshDiagnostics();
+    toast("🔎 Diagnosztika frissítve – fotózható a Beállításokban."); });
   $("setAutoCamera").addEventListener("change",function(e){ settings.autoCamera=e.target.checked; saveSettings();
     if(!settings.autoCamera){ cam.tx=0; cam.ty=0; cam.tzoom=1; }
     toast(settings.autoCamera?"🎥 Automatikus kamera be":"🎥 Automatikus kamera ki"); });
@@ -5811,6 +6616,21 @@ function bindSettings(){
   $("setProfanity").addEventListener("change",function(e){
     settings.profanity=e.target.checked; saveSettings(); updateProfanityUI();
     toast(settings.profanity?"🤬 Trágár mód be":"😇 Trágár mód ki"); });
+  $("setBubbles").addEventListener("change",function(e){
+    settings.bubbles=e.target.checked;
+    if(settings.bubbles&&settings.maxBubbles<=0) settings.maxBubbles=6;
+    if(!settings.bubbles) clearAllBubbles();
+    saveSettings(); updateModeUI();
+    toast(settings.bubbles?"💬 Szövegbuborékok be":"🤫 Szövegbuborékok ki"); });
+  $("setMaxBubbles").addEventListener("input",function(e){
+    settings.maxBubbles=clamp(parseInt(e.target.value,10)||0,0,12);
+    if(settings.maxBubbles>0) settings.bubbles=true;
+    if(settings.maxBubbles<=0) clearAllBubbles();
+    saveSettings(); updateModeUI(); });
+  $("setHorrorMode").addEventListener("change",function(e){
+    if(e.target.checked!==!!settings.horrorMode) toggleHorrorMode(); });
+  $("setDrunkMode").addEventListener("change",function(e){
+    if(e.target.checked!==!!settings.drunkMode) toggleDrunkMode(); });
   $("setVersionUrl").addEventListener("change",function(e){ settings.versionUrl=e.target.value.trim(); saveSettings(); });
   $("setDriveVersionId").addEventListener("change",function(e){ settings.driveVersionFileId=e.target.value.trim(); saveSettings(); });
   $("setCheckOnStart").addEventListener("change",function(e){ settings.checkOnStart=e.target.checked; saveSettings(); });
@@ -6089,9 +6909,9 @@ var fpsFrames=0, fpsTime=0, fpsValue=0, qualityTimer=0;
 function applyQualityLevel(level){
   quality.level=level;
   quality.detail=detailLevelFor(settings.profile,level); /* grafikai részlet is csökken */
-  quality.shadows=level<2;
-  quality.particles=level<1;
-  quality.bgAnim=level<2;
+  quality.shadows=level<2&&!gfxSafe;
+  quality.particles=level<1&&!gfxSafe;
+  quality.bgAnim=level<2&&!gfxSafe;
   quality.renderScale=level>=3?0.66:(level>=2?0.8:1);
   quality.animStep=level>=3?2:1;
   resize();
@@ -6227,12 +7047,17 @@ function loop(now){
      screensaverShouldStart(performance.now()-lastActivityAt,true,settings.screensaverIdle))
     startScreensaver();
   if(quality.animStep===1||frameCount%quality.animStep===0||state.paused) render(now);
+  if(frameCount===45) checkMainCanvasPixels(); /* fekete fő canvas -> biztonságos mód */
 }
 
 /* ================= Indulás ================= */
 bindSettings();
-applySettings();
+canvasSelfTest(); /* tesztminta rajzolása + pixel-visszaolvasás induláskor */
+applySettings(); /* benne a biztonságos grafika döntése eszköz alapján */
 resize();
+if(gfxSafe) setTimeout(function(){
+  toast("🛟 Biztonságos grafika aktív ("+gfxReason+") – világosabb kép projektorra.",5);
+},600);
 for(var gi=0;gi<7;gi++){
   var g0=spawnGuest();
   if(g0){ g0.x=g0.tx; g0.y=g0.ty; g0.state="ordering"; g0.timer=rand(0.3,3); }
@@ -6248,21 +7073,7 @@ requestAnimationFrame(loop);
  var extraTypes="nyugdíjas,traktoros,metálos,rocker,punk,polgármester,villanyszerelő,kőműves,falusi filozófus,turista,postás,zenész,focirajongó,horgász,vadász,motoros,informatikus,költő,örökké panaszkodó törzsvendég,melós,diák,sofőr,kertész,asztalos,festő,kovács,erdész,mezőőr,tanító,orvos,állatorvos,gyógyszerész,boltos,vasutas,buszvezető,tűzoltó,szakács,cukrász,pék,hentes,szabó,cipész,órás,autószerelő,hegesztő,lakatos,ács,bádogos,kéményseprő,harangozó,kántor,néptáncos,harmonikás,hegedűs,dobos,gitáros,énekes,színész,újságíró,fotós,festőművész,író,könyvtáros,régész,csillagász,meteorológus,mérnök,építész,ügyvéd,bankár,kereskedő,vállalkozó,gazda,méhész,szőlész,borász,pálinkafőző,sörfőző,vándor,kalandor,tengerész,kamionos,futár,raktáros,portás,éjjeliőr,gondnok,színikritikus,matematikus,fizikus,kémikus,biológus,geológus,levéltáros,muzeológus,fordító,szobrász,karmester,temetőőr,üveges,rádiószerelő,tv-szerelő,állattenyésztő,ingatlanos,biztosítási ügynök,közjegyző,bíró".split(",");
  var skins=["#f0c297","#e0a878","#f4cfa8","#d99e6b"],hairs=["#2e2118","#5a4632","#cfcfcf","#8a5a2b","#17130f"],shirts=["#7a4a21","#24507a","#2e6b3a","#8e1f2f","#c9a227","#5b3a7a","#1f6b6b","#a0522d"];
  extraTypes.forEach(function(label,i){ if(!TYPES.some(function(t){return t.label===label})) TYPES.push({id:"tipus"+i,label:label,skin:skins[i%skins.length],hair:hairs[i%hairs.length],shirt:shirts[i%shirts.length],pants:"#333344",fav:["sor","froccs"]}); });
- var topics={idojaras:["az időjárás","a holnapi eső","ez a szél","a hajnali köd","a kánikula","az első hó","a zivatar","a szárazság"],
-  autok:["a régi Ladám","a Trabant","a dízelmotor","a kuplung","a téli gumi","a karburátor","az akkumulátor","a műszaki vizsga"],
-  pletyka:["a szomszéd új kerítése","a polgármester macskája","a boltos fia","a postás biciklije","a tanító néni kertje","a kocsmáros titka"],
-  regi:["régen a téeszben","a katonaságnál","az első munkahelyemen","a régi lakodalmak","a gyerekkorom","a nyári aratás","a régi mozi"],
-  zene:["ez a dal","a régi zenekar","a harmonika","a gitárszóló","a népdalok","a rockzene","a diszkó","a rezesbanda"],
-  horgaszat:["a harcsa","a ponty","a csali","a Tisza","a hajnali horgászat","a kapás","a horgászbot"],
-  filozofia:["az élet értelme","az idő múlása","a szerencse","a sors","az emberi természet","a boldogság","a barátság"],
-  szomszed:["a szomszéd","a kerítés","a kutyaugatás","a fűnyírás vasárnap","a közös kút","a gyümölcsfa"],
-  traktor:["a traktorom","az MTZ","a szántás","a dízel ára","a pótkocsi","a vetés","az aratás"],
-  osszeeskuves:["a holdraszállás","az UFO-k","a titkos alagutak","a falu alatti kincs","az időutazók","a beszélő macska"],
-  humor:["a kecske és a létra","a postás és a kutya","a tyúk, aki átment az úton","a beszélő korsó","a táncoló seprű"]};
- var openers=["Figyelj csak,","Na, azt hallottad, hogy","Szerintem","Őszintén szólva","Tudod, mi jut eszembe?","Emlékszel még, amikor","Azt mondják,","Ha engem kérdezel,","Komolyan mondom,","Hát, barátom,","Képzeld el,","Mondok én neked valamit:","Azt beszélik a faluban,","Ne nevess, de","Bizony, bizony,","Hallod-e,","Na figyelj, ez jó:","Azt tudtad, hogy","Én már csak tudom,","A nagyapám mindig mondta:"];
- var details=["és mindenki csak nézett.","aztán jött a csattanó.","de a vége mégis jó lett.","és azóta is emlegetjük.","pedig senki nem hitte el.","és a kutya is bólintott.","aztán csend lett a kocsmában.","és még a csapos is nevetett.","de ezt csak neked mondom.","és holnap újra kezdődik.","pedig egyszerű volt az egész.","és a végén mindenki fizetett egy kört."];
- var combos=0;
- Object.keys(topics).forEach(function(k){ LINES[k]=LINES[k]||[]; topics[k].forEach(function(subj){ openers.forEach(function(op){ details.forEach(function(d){ combos++; if(LINES[k].length<420) LINES[k].push(op+" "+subj+" megint szóba került, "+d); }); }); }); });
+ var combos=(window.GiraffePubDialogue?window.GiraffePubDialogue.combos().generated:0);
  var eventBase=[["kecske besétál a kocsmába","szokatlan"],["vendég lóval érkezik","ritka"],["traktor áll meg a bejárat előtt","hétköznapi"],["pingvin ül a pulthoz","legendás"],["elromlik a sörcsap","szokatlan"],["áramszünet lesz","szokatlan"],["elalszik a kocsmáros","hétköznapi"],["rezesbanda vonul be","ritka"],["metálkoncert kezdődik a sarokban","ritka"],["táncverseny indul","szokatlan"],["macska ellopja a vacsorát","hétköznapi"],["robotporszívó üldöz egy vendéget","ritka"],["UFO száll le a parkolóban","rendkívül abszurd"],["Elvis-hasonmás lép be","legendás"],["lovag rendel egy korsóval","legendás"],["dinoszaurusz néz be az ablakon","rendkívül abszurd"],["a TV önálló életre kel","ritka"],["vendég szaltót ugrik","szokatlan"],["a polgármester beszédet mond","hétköznapi"],["lakodalom érkezik","ritka"],["cirkuszi társulat tér be","legendás"],["harmonikás vendég játszik","hétköznapi"],["szovjet teherautó parkol le","ritka"],["zsiráf néz be az ablakon","legendás"],["tyúk tojik a biliárdasztalra","szokatlan"],["a zenegép magától indul","szokatlan"],["vendég születésnapot ünnepel","hétköznapi"],["focimeccsen gól születik a TV-ben","hétköznapi"]];
  var actors=[""," a törzsvendégek nagy örömére"," és mindenki fotózik"," miközben a csapos a fejét fogja"," és a kutya is felébred"," a szomszéd asztal tapsol"," és valaki rendel egy kört"," a falu krónikájába is bekerül"," és a rádió is elhallgat egy pillanatra"];
  var animals="kutya,macska,tyúk,liba,kecske,malac,ló,egér,galamb,pingvin,majom,zsiráf,kacsa,nyúl,béka,teknős,szamár,tehén,bárány,pulyka,kakas,veréb,varjú,bagoly,róka,sün,mókus,patkány,menyét,gólya,fecske,denevér,csiga,lepke,méh,darázs,hangya,pók,hal,rák,polip,medve,farkas,szarvas,őz,vaddisznó,borz,hód,vidra,flamingó,papagáj,kanári".split(",");
@@ -6273,7 +7084,8 @@ requestAnimationFrame(loop);
  function fireEvent(){ var e=eventBase[Math.floor(Math.random()*eventBase.length)]; var txt="★ "+e[0].charAt(0).toUpperCase()+e[0].slice(1)+actors[Math.floor(Math.random()*actors.length)]+" ("+e[1]+")"; toast(txt,6);
    var evAnimal=["kecske","ló","pingvin","macska","zsiráf","tyúk"].filter(function(sp){return e[0].indexOf(sp)>=0;})[0];
    if(evAnimal&&window.GiraffePubAnimals) window.GiraffePubAnimals.spawnAnimal(evAnimal,true);
-   state.guests.slice(0,6).forEach(function(g){ if(Math.random()<.6) say(g,["Hát ezt nézzétek!","Ilyet még nem láttam!","Na, ez bekerül a krónikába!","Ezért érdemes ide járni!"][Math.floor(Math.random()*4)],4,3); });
+   state.guests.slice(0,6).forEach(function(g){ if(Math.random()<.6)
+     say(g,pickFreshFrom(DIALOGUE_EVENT_LINES,g),4,3); });
    if(Math.random()<.18) setTimeout(fireEvent,6000); }
  /* Esemény gomb nincs: az abszurd események automatikusak. */
  /* Állat gomb nincs: az állatok automatikusan érkeznek (updateAnimals). */
