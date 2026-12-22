@@ -66,8 +66,8 @@ ok(html.includes('function drawAtmosphere(t)'), 'nincs drawAtmosphere');
 ok(html.includes('reducedMotion'), 'reduced-motion kezelés hiányzik');
 
 // 6) Verzió
-ok(html.includes('APP_VERSION = "1.3.1"'), 'verzió nem 1.3.1 / code 15');
-ok(html.includes('APP_VERSION_CODE = 15'), 'versionCode nem 15');
+ok(html.includes('APP_VERSION = "1.3.2"'), 'verzió nem 1.3.2 / code 16');
+ok(html.includes('APP_VERSION_CODE = 16'), 'versionCode nem 16');
 
 if (fail) { console.error(fail + ' hiba'); process.exit(1); }
 console.log('GRAPHICS_DETAIL_OK részletszintek: ultraLow=0 low=1 medium=2 high/ultra=3');

@@ -76,7 +76,7 @@ ok((html.match(/stopScreensaver\(\); return;/g) || []).length >= 3,
   'kattintás/billentyű/görgetés kilépés hiányzik');
 
 // Verzió
-ok(html.includes('APP_VERSION = "1.3.1"') && html.includes('APP_VERSION_CODE = 15'), 'verzió nem 1.3.1 / code 15');
+ok(html.includes('APP_VERSION = "1.3.2"') && html.includes('APP_VERSION_CODE = 16'), 'verzió nem 1.3.2 / code 16');
 
 if (fail) { console.error(fail + ' hiba'); process.exit(1); }
 console.log('SPECIAL_EVENTS_SCREENSAVER_OK');

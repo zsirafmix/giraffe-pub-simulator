@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.2 – 2026-12-22
+
+- **Natív projektor módban is mind a 624 rádióállomás:** Oli jelzése alapján (projektoron nem látszott az összes csatorna, natív módban csak 7 magyar állomás volt) ugyanaz a beépített lista került az Android appba assetként (243 magyar + 381 népszerű nemzetközi), mint a web motorban – hálózat nélkül böngészhetően. A listát a `tools/generate-native-stations.js` generálja a `web/index.html` listájából (`android/app/src/main/assets/radio/stations.json`), így a két lista nem csúszik szét; ha az asset nem olvasható, a régi 7 állomás a tartalék.
+- **Rádióböngésző natív módban:** menü → „📻 Rádiók böngészése (624 állomás)”: kategóriák (🇭🇺 Magyar / ⭐ Népszerű / 🌍 Összes / ❤️ Kedvencek), műfajszűrő (pop, rock, dance, 80-as/90-es évek, oldies, jazz, komolyzene, népzene, hírek, beszélgetős, elektronikus, chillout, slágerek), görgethető lista görgetősávval és erős (fehér keretes) fókusszal. Vezérlés: ▲▼ választás, lapozás (PageUp/PageDown), ◀▶ kategória, Menü: műfaj, OK: lejátszás, F/⭐: kedvenc, Vissza: vissza a menübe; Magic Remote kattintással a fülek, a műfaj-chip, a sorok és a csillag is működik. A sorban látszik a sorszám/▶ jel, az állomásnév, ország, kodek/bitráta és címkék.
+- **Kedvencek és legutóbbi állomás:** kedvenc jelölhető a böngészőben és a menüben is, mentődik; a legutóbbi állomás is mentődik (uuid alapján), induláskor az szól.
+- **Hibás állomás kezelése:** ha egy állomás nem indul (kodek/HTTP/hálózat; 15 mp-es csatlakozási időkorlát), érthető jelzés után automatikusan a következőre ugrik, legfeljebb 8 próbálkozásig; a kép és a háttérhang közben megy tovább.
+- **Hosszú állomásnév:** a zenegép kijelzőjén, az alsó rádiósávban, a menüben és a böngészőben is betűzsugorítással, szükség esetén oda-vissza gördülve jelenik meg – semmi nem lóg le.
+- Web motor változatlanul működik (csak a verziószám lépett). Teszt: `tests/native-radio-browser-test.js` (asset teljessége és egyezése a web listával: 624 = 243 + 381, kategória/műfaj szűrés, görgetés, natív bekötések); összesen 19 JS teszt zöld, JS szintaxis OK, assets szinkron.
+- Verzió: 1.3.2, versionCode 16.
+
 ## 1.3.1 – 2026-12-21
 
 - **Horror mód világosban:** kikerült a sötét fény, a vörös lámpa és a köd – a kocsma ugyanúgy néz ki, mint általában (napszak szerinti fény, karácsonyfa stb.). A szellemek fehér, körvonalas alakban világosban is jól látszanak. A csapos csak támadáskor bújik el, egyébként dolgozik és felmos.

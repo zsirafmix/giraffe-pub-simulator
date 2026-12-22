@@ -14,6 +14,7 @@ import android.os.Looper
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -26,7 +27,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * GIRAFFE PUB SIMULATOR – natív mód (v1.3.1).
+ * GIRAFFE PUB SIMULATOR – natív mód (v1.3.2).
  *
  * WebView nélkül, natív Kotlin Canvas-szal rajzolja a kocsmát 1280x720
  * belső felbontásban. Azért készült, mert a HY320 Pro projektoron a
@@ -39,7 +40,12 @@ import kotlin.random.Random
  * és hírcsíkkal, zenegép, ablak valós időjárással (Open-Meteo, Berhida;
  * hiba esetén szimulált), állatok néha, verekedés néha, óra, verzió.
  * Hang: generált háttérzaj/pohárcsörgés (AudioTrack) + rádió
- * (MediaPlayer, magyar állomások). Ha a rádió nem indul, a kép és a
+ * (MediaPlayer). 1.3.2-től natív módban is mind a 624 beépített
+ * állomás elérhető (243 magyar + 381 népszerű nemzetközi, ugyanaz az
+ * adat, mint a web motorban; assets/radio/stations.json, a
+ * tools/generate-native-stations.js generálja a web/index.html-ből),
+ * kategóriás/műfajos böngészővel és kedvencekkel. Ha egy állomás nem
+ * indul, jelzés után automatikusan a következőre ugrik; a kép és a
  * háttérhang akkor is megy.
  */
 class NativePubView(
@@ -51,7 +57,9 @@ class NativePubView(
     companion object {
         const val W = 1280f
         const val H = 720f
-        val STATIONS = listOf(
+        // Tartalék, ha az assets/radio/stations.json valamiért nem olvasható:
+        // a korábbi 7 magyar állomás, hogy rádió akkor is legyen.
+        val FALLBACK_STATIONS = listOf(
             "Retro Rádió" to "https://icast.connectmedia.hu/5001/live.mp3",
             "Rádió 1" to "https://icast.connectmedia.hu/5201/live.mp3",
             "Sláger FM" to "https://slagerfm.netregator.hu:7813/slagerfm256.mp3",
@@ -60,6 +68,19 @@ class NativePubView(
             "Danubius Rádió" to "https://stream.danubiusradio.hu/danubius_192k",
             "Jazzy Rádió" to "https://radio.musorok.org/listen/jazzy/jazzy.mp3"
         )
+        // Rádióböngésző kategóriák és műfajok (mint a web motorban)
+        val RADIO_CATS = listOf(
+            "hu" to "🇭🇺 Magyar", "top" to "⭐ Népszerű",
+            "all" to "🌍 Összes", "fav" to "❤️ Kedvencek")
+        val RADIO_GENRES = listOf(
+            "" to "Minden műfaj", "pop" to "Pop", "rock" to "Rock",
+            "dance" to "Dance", "80s" to "80-as évek", "90s" to "90-es évek",
+            "oldies" to "Oldies", "jazz" to "Jazz", "classical" to "Komolyzene",
+            "folk" to "Népzene", "news" to "Hírek", "talk" to "Beszélgetős",
+            "electronic" to "Elektronikus", "chillout" to "Chillout",
+            "hits" to "Slágerek")
+        const val RADIO_ROWS = 11 // egyszerre látható sor a böngészőben
+        const val RADIO_MAX_SKIP = 8 // ennyi sikertelen állomás után megáll
         val NAMES = listOf("Pista", "Józsi", "Laci", "Feri", "Sanyi", "Géza", "Béla", "Karcsi",
             "Marika", "Erzsi", "Juli", "Piroska", "Zoli", "Tibi", "Imre", "Gyuri")
         val LINES = listOf(
@@ -211,11 +232,81 @@ class NativePubView(
     private var menuSel = 0
     private var soundOn = true
     private var ambienceOn = true
-    private var radioIdx = 0
-    private var radioState = "indul…"
     private var toastText = ""; private var toastUntil = 0f
     private var mediaPlayer: MediaPlayer? = null
     private var ambience: AmbienceSynth? = null
+
+    // --- Rádió: 624 beépített állomás (1.3.2) ---
+    private class Station(val name: String, val uuid: String, val url: String,
+                          val tags: String, val country: String, val codec: String,
+                          val bitrate: Int, val cat: String)
+    private val stations: List<Station> = loadStations()
+    private val favoriteUuids: MutableSet<String> =
+        (prefs.getStringSet("radio_favorites", emptySet()) ?: emptySet()).toMutableSet()
+    private var radioIdx = 0
+    private var radioState = "indul…"
+    private var radioGen = 0 // generáció: elavult callback/timeout kiszűrésére
+    private var radioSkipCount = 0
+    // böngésző állapota
+    private var radioBrowserOpen = false
+    private var rbCat = 0 // RADIO_CATS index
+    private var rbGenre = 0 // RADIO_GENRES index
+    private var rbSel = 0 // kijelölt sor a szűrt listában
+    private var rbScroll = 0 // első látható sor
+
+    private fun loadStations(): List<Station> {
+        try {
+            val body = context.assets.open("radio/stations.json")
+                .bufferedReader().use { it.readText() }
+            val arr = JSONArray(body)
+            val list = ArrayList<Station>(arr.length())
+            for (i in 0 until arr.length()) {
+                val r = arr.getJSONArray(i)
+                list.add(Station(r.optString(0), r.optString(1), r.optString(2),
+                    r.optString(3), r.optString(4), r.optString(5),
+                    r.optInt(6), r.optString(7)))
+            }
+            if (list.isNotEmpty()) return list
+        } catch (e: Exception) { /* tartalék lista alább */ }
+        return FALLBACK_STATIONS.map {
+            Station(it.first, "", it.second, "", "HU", "MP3", 0, "hu")
+        }
+    }
+
+    private fun currentStation(): Station = stations[radioIdx.coerceIn(0, stations.size - 1)]
+
+    /** Szűrt lista a böngészőhöz: kategória + műfaj (mint a web motorban). */
+    private fun filteredStations(): List<Int> {
+        val cat = RADIO_CATS[rbCat].first
+        val genre = RADIO_GENRES[rbGenre].first
+        return stations.indices.filter { i ->
+            val st = stations[i]
+            when (cat) {
+                "hu" -> st.cat == "hu"
+                "top" -> st.cat == "top"
+                "fav" -> st.uuid.isNotEmpty() && st.uuid in favoriteUuids
+                else -> true
+            } && (genre.isEmpty() || st.tags.lowercase().contains(genre))
+        }
+    }
+
+    private fun saveRadioPrefs() {
+        prefs.edit()
+            .putString("radio_last_uuid", currentStation().uuid)
+            .putStringSet("radio_favorites", favoriteUuids.toSet())
+            .apply()
+    }
+
+    private fun toggleFavorite(idx: Int) {
+        val st = stations[idx]
+        if (st.uuid.isEmpty()) { toast("⭐ Ez az állomás nem jelölhető kedvencnek."); return }
+        if (st.uuid in favoriteUuids) {
+            favoriteUuids.remove(st.uuid); toast("☆ Kedvenc eltávolítva: ${st.name}")
+        } else {
+            favoriteUuids.add(st.uuid); toast("⭐ Kedvenc: ${st.name}")
+        }
+        saveRadioPrefs()
+    }
 
     init {
         isFocusable = true
@@ -226,6 +317,10 @@ class NativePubView(
         }
         for (i in 0..3) seats.add(930f + i * 82f to 352f)
         repeat(7) { spawnGuest(instant = true) }
+        // legutóbbi állomás visszaállítása (uuid alapján)
+        val lastUuid = prefs.getString("radio_last_uuid", "") ?: ""
+        val lastIdx = stations.indexOfFirst { it.uuid.isNotEmpty() && it.uuid == lastUuid }
+        if (lastIdx >= 0) radioIdx = lastIdx
     }
 
     // ================= életciklus =================
@@ -575,7 +670,18 @@ class NativePubView(
     }
     private fun stopAmbience() { ambience?.stop(); ambience = null }
 
+    /** Állomás választása és indítása (böngészőből, menüből, ◀▶-val). */
+    private fun selectStation(idx: Int, announce: Boolean = true) {
+        radioIdx = ((idx % stations.size) + stations.size) % stations.size
+        radioSkipCount = 0
+        saveRadioPrefs()
+        if (announce) toast("📻 ${currentStation().name}")
+        if (soundOn) startRadio()
+    }
+
     private fun startRadio() {
+        val st = currentStation()
+        val gen = ++radioGen
         try {
             mediaPlayer?.release()
             radioState = "csatlakozik…"
@@ -583,19 +689,41 @@ class NativePubView(
                 setAudioAttributes(AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                setDataSource(STATIONS[radioIdx].second)
-                setOnPreparedListener { it.start(); radioState = "szól" }
+                setDataSource(st.url)
+                setOnPreparedListener {
+                    if (gen != radioGen) return@setOnPreparedListener
+                    it.start(); radioState = "szól"; radioSkipCount = 0
+                    saveRadioPrefs()
+                }
                 setOnErrorListener { _, _, _ ->
-                    radioState = "nem érhető el"
-                    toast("📻 A rádió nem indult el – a kép és a háttérhang megy tovább.")
+                    if (gen == radioGen) radioFailed(st)
                     true
                 }
                 prepareAsync()
             }
+            // ha 15 mp alatt nem indul (kodek/HTTP/hálózat), továbbugrunk
+            handler.postDelayed({
+                if (gen == radioGen && radioState == "csatlakozik…") radioFailed(st)
+            }, 15000)
         } catch (e: Exception) {
-            radioState = "nem érhető el"
-            toast("📻 A rádió nem indult el – a kép és a háttérhang megy tovább.")
+            if (gen == radioGen) radioFailed(st)
         }
+    }
+
+    /** Állomás nem indult: érthető jelzés + automatikus továbbugrás. */
+    private fun radioFailed(st: Station) {
+        radioSkipCount++
+        if (radioSkipCount >= RADIO_MAX_SKIP || stations.size < 2) {
+            radioState = "nem érhető el"
+            radioSkipCount = 0
+            toast("📻 Több állomás sem indult el – a kép és a háttérhang megy tovább. " +
+                "Válassz másikat a Rádiók böngészése menüben!")
+            return
+        }
+        val next = (radioIdx + 1) % stations.size
+        toast("📻 „${st.name}” nem indult el, ugrok a következőre: ${stations[next].name}")
+        radioIdx = next
+        if (soundOn) startRadio() else radioState = "nem érhető el"
     }
 
     /** Generált kocsmazaj: szűrt zaj (moraj) + pohárcsörgés. */
@@ -658,7 +786,10 @@ class NativePubView(
 
     // ================= vezérlés =================
     private fun menuItems(): List<String> = listOf(
-        "📻 Rádió: ${STATIONS[radioIdx].first} ($radioState) – OK: következő",
+        "📻 Rádiók böngészése (${stations.size} állomás)",
+        "📻 Rádió: ${currentStation().name} ($radioState) – OK: következő",
+        if (currentStation().uuid in favoriteUuids) "⭐ Kedvenc állomás – OK: eltávolítás"
+            else "☆ Kedvencnek jelölés: ${currentStation().name}",
         if (soundOn) "🔊 Hang: be – OK: némítás" else "🔇 Hang: ki – OK: bekapcsolás",
         if (ambienceOn) "🍺 Háttérzaj: be" else "🍺 Háttérzaj: ki",
         if (bubblesOn && maxBubbles > 0) "💬 Szövegbuborékok: be ($maxBubbles) – OK: ki"
@@ -678,36 +809,97 @@ class NativePubView(
 
     private fun activateMenu() {
         when (menuSel) {
-            0 -> { radioIdx = (radioIdx + 1) % STATIONS.size; if (soundOn) startRadio()
-                   toast("📻 ${STATIONS[radioIdx].first}") }
-            1 -> { soundOn = !soundOn
+            0 -> openRadioBrowser()
+            1 -> selectStation(radioIdx + 1)
+            2 -> toggleFavorite(radioIdx)
+            3 -> { soundOn = !soundOn
                    if (soundOn) { if (ambienceOn) startAmbience(); startRadio() }
                    else { stopAmbience(); mediaPlayer?.let { try { it.stop() } catch (e: Exception) {} } } }
-            2 -> { ambienceOn = !ambienceOn
+            4 -> { ambienceOn = !ambienceOn
                    if (ambienceOn && soundOn) startAmbience() else stopAmbience() }
-            3 -> { bubblesOn = !(bubblesOn && maxBubbles > 0)
+            5 -> { bubblesOn = !(bubblesOn && maxBubbles > 0)
                    if (bubblesOn && maxBubbles <= 0) maxBubbles = 6
                    if (!bubblesOn) guests.forEach { it.bubbleUntil = 0f }
                    saveModePrefs()
                    toast(if (bubblesOn) "💬 Szövegbuborékok be ($maxBubbles)" else "🤫 Szövegbuborékok ki") }
-            4 -> { maxBubbles = (maxBubbles + 1) % 13
+            6 -> { maxBubbles = (maxBubbles + 1) % 13
                    if (maxBubbles > 0) bubblesOn = true
                    if (maxBubbles <= 0) guests.forEach { it.bubbleUntil = 0f }
                    saveModePrefs(); toast("💬 Egyszerre $maxBubbles buborék") }
-            5 -> { horrorOn = !horrorOn; saveModePrefs()
+            7 -> { horrorOn = !horrorOn; saveModePrefs()
                    if (horrorOn) { nextHorrorAt = t + 4f; if (!animalActive) nextAnimalAt = t + 1f }
                    toast(if (horrorOn) "👻 Horror mód be – világos kocsma, de folyik a vér!" else "🌅 Horror mód ki") }
-            6 -> { drunkOn = !drunkOn; saveModePrefs()
+            8 -> { drunkOn = !drunkOn; saveModePrefs()
                    if (drunkOn) nextDrunkAt = t + 3f
                    toast(if (drunkOn) "🥴 Részeg mód be!" else "☕ Részeg mód ki") }
-            7 -> { severeOn = !severeOn; saveModePrefs()
+            9 -> { severeOn = !severeOn; saveModePrefs()
                    toast(if (severeOn) "🚨 Súlyos események be" else "🚨 Súlyos események ki – a horror sem öl") }
-            8 -> { stop(); onSwitchToWeb() }
-            9 -> { stop(); onExit() }
+            10 -> { stop(); onSwitchToWeb() }
+            11 -> { stop(); onExit() }
         }
     }
 
+    // ================= rádióböngésző (1.3.2) =================
+    private fun openRadioBrowser() {
+        radioBrowserOpen = true
+        menuOpen = false
+        // a jelenlegi állomás kategóriáján nyíljon, rajta a fókusszal
+        rbCat = if (currentStation().cat == "top") 1 else 0
+        rbGenre = 0
+        val list = filteredStations()
+        rbSel = list.indexOf(radioIdx).coerceAtLeast(0)
+        rbScroll = (rbSel - RADIO_ROWS / 2).coerceIn(0, maxOf(0, list.size - RADIO_ROWS))
+        toast("📻 ${stations.size} állomás – ▲▼ választás, ◀▶ kategória, Menü: műfaj, OK: lejátszás")
+    }
+
+    private fun rbMove(delta: Int) {
+        val list = filteredStations()
+        if (list.isEmpty()) return
+        rbSel = (rbSel + delta).coerceIn(0, list.size - 1)
+        if (rbSel < rbScroll) rbScroll = rbSel
+        if (rbSel >= rbScroll + RADIO_ROWS) rbScroll = rbSel - RADIO_ROWS + 1
+    }
+
+    private fun rbSetCat(cat: Int) {
+        rbCat = ((cat % RADIO_CATS.size) + RADIO_CATS.size) % RADIO_CATS.size
+        rbSel = 0; rbScroll = 0
+    }
+
+    private fun rbCycleGenre() {
+        rbGenre = (rbGenre + 1) % RADIO_GENRES.size
+        if (rbGenre != 0 && RADIO_CATS[rbCat].first == "fav") rbCat = 2 // műfajnál Összes
+        rbSel = 0; rbScroll = 0
+        toast("🎵 Műfaj: ${RADIO_GENRES[rbGenre].second} (${filteredStations().size} állomás)")
+    }
+
+    private fun rbPlaySelected() {
+        val list = filteredStations()
+        if (list.isEmpty()) { toast("📻 Nincs állomás ebben a nézetben."); return }
+        selectStation(list[rbSel.coerceIn(0, list.size - 1)])
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (radioBrowserOpen) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP -> rbMove(-1)
+                KeyEvent.KEYCODE_DPAD_DOWN -> rbMove(1)
+                KeyEvent.KEYCODE_PAGE_UP -> rbMove(-RADIO_ROWS)
+                KeyEvent.KEYCODE_PAGE_DOWN -> rbMove(RADIO_ROWS)
+                KeyEvent.KEYCODE_DPAD_LEFT -> rbSetCat(rbCat - 1)
+                KeyEvent.KEYCODE_DPAD_RIGHT -> rbSetCat(rbCat + 1)
+                KeyEvent.KEYCODE_MENU -> rbCycleGenre()
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> rbPlaySelected()
+                KeyEvent.KEYCODE_F, KeyEvent.KEYCODE_BOOKMARK, KeyEvent.KEYCODE_PROG_YELLOW -> {
+                    val list = filteredStations()
+                    if (list.isNotEmpty()) toggleFavorite(list[rbSel.coerceIn(0, list.size - 1)])
+                }
+                KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> {
+                    radioBrowserOpen = false; menuOpen = true; menuSel = 0
+                }
+                else -> return super.onKeyDown(keyCode, event)
+            }
+            invalidate(); return true
+        }
         when (keyCode) {
             KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
                 if (!menuOpen) { menuOpen = true; menuSel = 0 } else activateMenu()
@@ -715,18 +907,14 @@ class NativePubView(
             }
             KeyEvent.KEYCODE_DPAD_UP -> { if (menuOpen) menuSel = (menuSel + menuItems().size - 1) % menuItems().size; invalidate(); return true }
             KeyEvent.KEYCODE_DPAD_DOWN -> { if (menuOpen) menuSel = (menuSel + 1) % menuItems().size; invalidate(); return true }
-            KeyEvent.KEYCODE_DPAD_LEFT -> {
-                radioIdx = (radioIdx + STATIONS.size - 1) % STATIONS.size
-                if (soundOn) startRadio(); toast("📻 ${STATIONS[radioIdx].first}"); return true }
-            KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                radioIdx = (radioIdx + 1) % STATIONS.size
-                if (soundOn) startRadio(); toast("📻 ${STATIONS[radioIdx].first}"); return true }
+            KeyEvent.KEYCODE_DPAD_LEFT -> { selectStation(radioIdx - 1); return true }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> { selectStation(radioIdx + 1); return true }
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> {
                 if (menuOpen) menuOpen = false else { menuOpen = true; menuSel = menuItems().size - 1 }
                 invalidate(); return true
             }
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_VOLUME_MUTE -> {
-                menuSel = 1; activateMenu(); return true
+                menuSel = 3; activateMenu(); return true
             }
         }
         return super.onKeyDown(keyCode, event)
@@ -738,12 +926,34 @@ class NativePubView(
             val s = minOf(width / W, height / H)
             val ox = (width - W * s) / 2; val oy = (height - H * s) / 2
             val ix = (event.x - ox) / s; val iy = (event.y - oy) / s
-            if (!menuOpen) { menuOpen = true; menuSel = 0 }
-            else {
-                val items = menuItems()
-                for (i in items.indices) {
-                    val y0 = 186f + i * 46f
-                    if (ix in 340f..940f && iy in y0..y0 + 43f) { menuSel = i; activateMenu(); break }
+            when {
+                radioBrowserOpen -> {
+                    // kategória-fülek
+                    for (i in RADIO_CATS.indices) {
+                        val x0 = 110f + i * 272f
+                        if (ix in x0..x0 + 258f && iy in 108f..152f) { rbSetCat(i); break }
+                    }
+                    // műfaj-chip: koppintásra következő műfaj
+                    if (ix in 110f..520f && iy in 160f..196f) rbCycleGenre()
+                    // lista sorai: csillag = kedvenc, sor többi része = lejátszás
+                    val list = filteredStations()
+                    for (row in 0 until RADIO_ROWS) {
+                        val y0 = 204f + row * 40f
+                        val pos = rbScroll + row
+                        if (pos < list.size && ix in 110f..1170f && iy in y0..y0 + 38f) {
+                            rbSel = pos
+                            if (ix > 1080f) toggleFavorite(list[pos]) else rbPlaySelected()
+                            break
+                        }
+                    }
+                }
+                !menuOpen -> { menuOpen = true; menuSel = 0 }
+                else -> {
+                    val items = menuItems()
+                    for (i in items.indices) {
+                        val y0 = 128f + i * 44f
+                        if (ix in 345f..935f && iy in y0..y0 + 41f) { menuSel = i; activateMenu(); break }
+                    }
                 }
             }
             invalidate()
@@ -782,6 +992,35 @@ class NativePubView(
         c.drawText(str, x, y, textPaint)
     }
 
+    /** Hosszú szöveg illesztése adott szélességbe: először betűzsugorítás,
+     *  ha még így sem fér ki, oda-vissza gördülő szöveg (marquee)
+     *  vágómaszkkal – semmi nem lóg le, a teljes név olvasható. */
+    private fun fittedText(c: Canvas, str: String, cx: Float, y: Float,
+                           maxWidth: Float, size: Float, minSize: Float, color: Int) {
+        var sz = size
+        textPaint.textSize = sz
+        while (sz > minSize && textPaint.measureText(str) > maxWidth) {
+            sz -= 1f; textPaint.textSize = sz
+        }
+        val w = textPaint.measureText(str)
+        if (w <= maxWidth) {
+            text(c, str, cx, y, sz, color, Paint.Align.CENTER); return
+        }
+        val overflow = w - maxWidth
+        val period = overflow / 42f + 2.4f // görgetési sebesség + szünet a végeken
+        val phase = (t % (period * 2f)) / period // 0..2 oda-vissza
+        val frac = when {
+            phase < 0.18f -> 0f
+            phase > 1.82f -> 0f
+            phase < 1f -> (phase - 0.18f) / 0.64f
+            else -> 1f - (phase - 1f) / 0.82f
+        }.coerceIn(0f, 1f)
+        c.save()
+        c.clipRect(cx - maxWidth / 2, y - sz - 6f, cx + maxWidth / 2, y + 8f)
+        text(c, str, cx - maxWidth / 2 - overflow * frac, y, sz, color, Paint.Align.LEFT)
+        c.restore()
+    }
+
     private fun drawPub(c: Canvas) {
         // fal és padló – világos, projektoron is látszik
         rect(c, 0f, 0f, W, 470f, Color.rgb(146, 96, 54))
@@ -795,7 +1034,7 @@ class NativePubView(
             circle(c, x, 84f, 17f, Color.rgb(255, 240, 190))
         }
         text(c, "🦒 GIRAFFE PUB", 36f, 58f, 40f, Color.rgb(255, 226, 160))
-        text(c, "v1.3.1 · NATÍV MÓD", 38f, 92f, 22f, Color.rgb(255, 240, 210))
+        text(c, "v1.3.2 · NATÍV MÓD", 38f, 92f, 22f, Color.rgb(255, 240, 210))
         val clock = SimpleDateFormat("HH:mm", Locale("hu")).format(Date())
         text(c, clock, W - 36f, 58f, 40f, Color.rgb(255, 226, 160), Paint.Align.RIGHT)
 
@@ -831,8 +1070,9 @@ class NativePubView(
         for (d in bloodDrops) circle(c, d[0], d[1], 4.5f, Color.rgb(176, 18, 30)) // vérfröccsenés
         // alsó sáv: rádió + súgó
         rect(c, 0f, H - 46f, W, 46f, Color.argb(210, 30, 18, 8))
-        text(c, "📻 ${STATIONS[radioIdx].first} · $radioState" +
-            (if (soundOn) "" else " · NÉMA"), 24f, H - 15f, 24f, Color.rgb(255, 236, 200))
+        fittedText(c, "📻 ${currentStation().name} · $radioState" +
+            (if (soundOn) "" else " · NÉMA"), 330f, H - 15f, 620f, 24f, 15f,
+            Color.rgb(255, 236, 200))
         text(c, "OK/Menü: menü · ◀▶: rádió · Vissza: kilépés",
             W - 24f, H - 15f, 22f, Color.rgb(255, 236, 200), Paint.Align.RIGHT)
         if (t < toastUntil) {
@@ -843,6 +1083,7 @@ class NativePubView(
             text(c, toastText, W / 2, 146f, 30f, Color.rgb(255, 240, 205), Paint.Align.CENTER)
         }
         if (menuOpen) drawMenu(c)
+        if (radioBrowserOpen) drawRadioBrowser(c)
     }
 
     private fun drawBloodStains(c: Canvas) {
@@ -987,8 +1228,8 @@ class NativePubView(
         circle(c, x + 52f, y + 66f, 26f, Color.rgb(40, 30, 50))
         circle(c, x + 52f, y + 66f, 8f, Color.rgb(230, 80, 80))
         rect(c, x + 14f, y + 132f, 77f, 30f, Color.rgb(30, 24, 40))
-        text(c, STATIONS[radioIdx].first.take(11), x + 52f, y + 154f, 17f,
-            Color.rgb(140, 255, 190), Paint.Align.CENTER)
+        fittedText(c, currentStation().name, x + 52f, y + 154f, 72f, 17f, 11f,
+            Color.rgb(140, 255, 190))
         for (i in 0..2) circle(c, x + 28f + i * 25f, y + 178f, 7f,
             listOf(Color.rgb(255, 90, 90), Color.rgb(90, 220, 120), Color.rgb(90, 160, 255))[i])
     }
@@ -1213,20 +1454,107 @@ class NativePubView(
     private fun drawMenu(c: Canvas) {
         rect(c, 0f, 0f, W, H, Color.argb(150, 15, 8, 4))
         paint.color = Color.rgb(52, 32, 18); paint.style = Paint.Style.FILL
-        c.drawRoundRect(RectF(320f, 108f, 960f, 672f), 24f, 24f, paint)
+        c.drawRoundRect(RectF(320f, 52f, 960f, 692f), 24f, 24f, paint)
         paint.color = Color.rgb(255, 205, 110); paint.style = Paint.Style.STROKE; paint.strokeWidth = 4f
-        c.drawRoundRect(RectF(320f, 108f, 960f, 672f), 24f, 24f, paint)
-        text(c, "🦒 GIRAFFE PUB – MENÜ", W / 2, 162f, 34f, Color.rgb(255, 226, 160), Paint.Align.CENTER)
+        c.drawRoundRect(RectF(320f, 52f, 960f, 692f), 24f, 24f, paint)
+        text(c, "🦒 GIRAFFE PUB – MENÜ", W / 2, 106f, 34f, Color.rgb(255, 226, 160), Paint.Align.CENTER)
         val items = menuItems()
         for (i in items.indices) {
-            val y0 = 186f + i * 46f
+            val y0 = 128f + i * 44f
             if (i == menuSel) {
                 paint.color = Color.rgb(255, 190, 70); paint.style = Paint.Style.FILL
-                c.drawRoundRect(RectF(345f, y0, 935f, y0 + 43f), 14f, 14f, paint)
-                text(c, items[i], W / 2, y0 + 31f, 23f, Color.rgb(45, 26, 10), Paint.Align.CENTER)
+                c.drawRoundRect(RectF(345f, y0, 935f, y0 + 41f), 14f, 14f, paint)
+                fittedText(c, items[i], W / 2, y0 + 29f, 570f, 22f, 15f, Color.rgb(45, 26, 10))
             } else {
-                text(c, items[i], W / 2, y0 + 31f, 23f, Color.rgb(255, 240, 215), Paint.Align.CENTER)
+                fittedText(c, items[i], W / 2, y0 + 29f, 570f, 22f, 15f, Color.rgb(255, 240, 215))
             }
         }
+    }
+
+    /** Rádióböngésző: 624 állomás kategóriával, műfajjal, kedvencekkel. */
+    private fun drawRadioBrowser(c: Canvas) {
+        rect(c, 0f, 0f, W, H, Color.argb(175, 15, 8, 4))
+        paint.color = Color.rgb(46, 30, 18); paint.style = Paint.Style.FILL
+        c.drawRoundRect(RectF(90f, 40f, 1190f, 692f), 24f, 24f, paint)
+        paint.color = Color.rgb(255, 205, 110); paint.style = Paint.Style.STROKE; paint.strokeWidth = 4f
+        c.drawRoundRect(RectF(90f, 40f, 1190f, 692f), 24f, 24f, paint)
+        val list = filteredStations()
+        text(c, "📻 Rádiók böngészése – ${stations.size} állomás", 110f, 92f, 34f,
+            Color.rgb(255, 226, 160))
+        text(c, "${list.size} látszik", 1170f, 92f, 24f, Color.rgb(255, 240, 215), Paint.Align.RIGHT)
+        // kategória-fülek
+        for (i in RADIO_CATS.indices) {
+            val x0 = 110f + i * 272f
+            val count = when (RADIO_CATS[i].first) {
+                "hu" -> stations.count { it.cat == "hu" }
+                "top" -> stations.count { it.cat == "top" }
+                "fav" -> favoriteUuids.size
+                else -> stations.size
+            }
+            paint.style = Paint.Style.FILL
+            paint.color = if (i == rbCat) Color.rgb(255, 190, 70) else Color.rgb(80, 54, 32)
+            c.drawRoundRect(RectF(x0, 108f, x0 + 258f, 152f), 14f, 14f, paint)
+            if (i == rbCat) {
+                paint.color = Color.WHITE; paint.style = Paint.Style.STROKE; paint.strokeWidth = 4f
+                c.drawRoundRect(RectF(x0, 108f, x0 + 258f, 152f), 14f, 14f, paint)
+            }
+            text(c, "${RADIO_CATS[i].second} ($count)", x0 + 129f, 138f, 24f,
+                if (i == rbCat) Color.rgb(45, 26, 10) else Color.rgb(255, 240, 215),
+                Paint.Align.CENTER)
+        }
+        // műfaj-chip
+        paint.style = Paint.Style.FILL; paint.color = Color.rgb(80, 54, 32)
+        c.drawRoundRect(RectF(110f, 160f, 520f, 196f), 14f, 14f, paint)
+        text(c, "🎵 Műfaj: ${RADIO_GENRES[rbGenre].second}  (Menü: váltás)", 128f, 186f, 22f,
+            Color.rgb(255, 240, 215))
+        fittedText(c, "▶ Most szól: ${currentStation().name} · $radioState",
+            860f, 186f, 600f, 22f, 14f, Color.rgb(170, 255, 195))
+        // lista
+        if (list.isEmpty()) {
+            text(c, if (RADIO_CATS[rbCat].first == "fav")
+                    "Még nincs kedvenc állomásod. Jelölj meg egyet a ⭐ gombbal vagy az F billentyűvel!"
+                 else "Nincs állomás ebben a nézetben.",
+                W / 2, 420f, 26f, Color.rgb(255, 240, 215), Paint.Align.CENTER)
+        }
+        for (row in 0 until RADIO_ROWS) {
+            val pos = rbScroll + row
+            if (pos >= list.size) break
+            val idx = list[pos]
+            val st = stations[idx]
+            val y0 = 204f + row * 40f
+            val selected = pos == rbSel
+            if (selected) { // erős fókuszkeret
+                paint.style = Paint.Style.FILL; paint.color = Color.rgb(255, 190, 70)
+                c.drawRoundRect(RectF(104f, y0 - 2f, 1176f, y0 + 38f), 12f, 12f, paint)
+                paint.color = Color.WHITE; paint.style = Paint.Style.STROKE; paint.strokeWidth = 4f
+                c.drawRoundRect(RectF(104f, y0 - 2f, 1176f, y0 + 38f), 12f, 12f, paint)
+            } else if (row % 2 == 0) {
+                paint.style = Paint.Style.FILL; paint.color = Color.argb(60, 255, 235, 200)
+                c.drawRoundRect(RectF(104f, y0 - 2f, 1176f, y0 + 38f), 12f, 12f, paint)
+            }
+            val fg = if (selected) Color.rgb(45, 26, 10) else Color.rgb(255, 240, 215)
+            val metaColor = if (selected) Color.rgb(90, 60, 30) else Color.rgb(215, 195, 165)
+            text(c, if (idx == radioIdx) "▶" else "${pos + 1}.", 126f, y0 + 27f, 21f, fg)
+            fittedText(c, st.name, 470f, y0 + 27f, 560f, 24f, 14f, fg)
+            val meta = listOf(st.country, st.codec +
+                (if (st.bitrate > 0) " ${st.bitrate}k" else ""), st.tags)
+                .filter { it.isNotBlank() }.joinToString(" · ")
+            fittedText(c, meta, 920f, y0 + 27f, 300f, 19f, 12f, metaColor)
+            text(c, if (st.uuid in favoriteUuids) "⭐" else "☆", 1128f, y0 + 28f, 26f, fg,
+                Paint.Align.CENTER)
+        }
+        // görgetősáv
+        if (list.size > RADIO_ROWS) {
+            val trackY = 204f; val trackH = RADIO_ROWS * 40f
+            paint.style = Paint.Style.FILL; paint.color = Color.argb(90, 255, 235, 200)
+            c.drawRoundRect(RectF(1180f, trackY, 1188f, trackY + trackH), 4f, 4f, paint)
+            val thumbH = trackH * RADIO_ROWS / list.size
+            val thumbY = trackY + (trackH - thumbH) * rbScroll /
+                maxOf(1, list.size - RADIO_ROWS)
+            paint.color = Color.rgb(255, 190, 70)
+            c.drawRoundRect(RectF(1179f, thumbY, 1189f, thumbY + thumbH), 5f, 5f, paint)
+        }
+        text(c, "▲▼ választás · ◀▶ kategória · Menü: műfaj · OK: lejátszás · F/⭐: kedvenc · Vissza: menü",
+            W / 2, 676f, 21f, Color.rgb(255, 236, 200), Paint.Align.CENTER)
     }
 }

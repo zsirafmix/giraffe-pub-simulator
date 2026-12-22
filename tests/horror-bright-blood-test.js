@@ -17,12 +17,12 @@ function extract(a, b) {
 }
 
 // --- verzió ---
-ok(html.includes('APP_VERSION = "1.3.1"') && html.includes('APP_VERSION_CODE = 15'),
-  'verzió nem 1.3.1 / code 15');
-ok(html.includes('>v1.3.1</span>'), 'HUD verzióbadge nem 1.3.1');
-ok(gradle.includes('versionCode = 15') && gradle.includes('versionName = "1.3.1"'),
-  'Gradle verzió nem 1.3.1 / code 15');
-ok(native.includes('v1.3.1 · NATÍV MÓD'), 'natív verziókijelzés nem 1.3.1');
+ok(html.includes('APP_VERSION = "1.3.2"') && html.includes('APP_VERSION_CODE = 16'),
+  'verzió nem 1.3.2 / code 16');
+ok(html.includes('>v1.3.2</span>'), 'HUD verzióbadge nem 1.3.2');
+ok(gradle.includes('versionCode = 16') && gradle.includes('versionName = "1.3.2"'),
+  'Gradle verzió nem 1.3.2 / code 16');
+ok(native.includes('v1.3.2 · NATÍV MÓD'), 'natív verziókijelzés nem 1.3.2');
 
 // --- világos kocsma: nincs horror-sötétítés, vörös lámpa, köd ---
 const overlay = extract('function drawHorrorOverlay(t){', 'function drunkGuests(){');

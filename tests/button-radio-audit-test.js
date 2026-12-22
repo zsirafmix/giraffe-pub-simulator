@@ -34,7 +34,7 @@ ok(html.includes('btnExitProjector'),'nincs projektor kilépő gomb');
 ['🐾 Állat','★ Esemény','Zenész hívása','event-musician','event-football','event-birthday'].forEach(k=>
   ok(!html.includes(k),'kézi indítógomb maradt: '+k));
 // 8) verzió + verziókijelzés (HUD cím mellett és gyorsmenüben, APP_VERSION konstansból)
-ok(html.includes('APP_VERSION = "1.3.1"'),'verzió nem 1.3.1 / code 15');
+ok(html.includes('APP_VERSION = "1.3.2"'),'verzió nem 1.3.2 / code 16');
 ok(html.includes('id="versionBadge"'),'nincs verziókijelzés a HUD-ban');
 ok(html.includes('$("versionBadge").textContent="v"+APP_VERSION'),'HUD verzió nem az APP_VERSION konstansból jön');
 ok(html.includes('id="quickVersion"'),'nincs verziókijelzés a gyorsmenüben');
