@@ -5,12 +5,12 @@
 Vektorgrafikus magyar kocsmaszimulátor: végtelenített, önálló életet élő interaktív rajzfilm procedurálisan generált vendégekkel, beszélgetésekkel, valódi internetes rádióval, abszurd eseményekkel, állatokkal, napszakkal és időjárással. Böngészőben, Android telefonon/tableten, Android TV-n és projektoron is fut.
 
 - **Élő webes változat (GitHub Pages):** https://zsirafmix.github.io/giraffe-pub-simulator/
-- **Verzió:** 1.3.4 (a felületen is látszik: HUD-ban a cím mellett és a gyorsmenüben, „v1.3.4” formában)
+- **Verzió:** 1.3.5 (a felületen is látszik: HUD-ban a cím mellett és a gyorsmenüben, „v1.3.5” formában)
 - **Android package:** `hu.giraffeland.pubsimulator`
 
 ## Natív mód Androidon (1.2.0-tól) – projektorra/TV-re
 
-A HY320 Pro projektoron a WebView képe sötét/fekete maradt (1.1.1-ben már hang sem volt), ezért az Android app **natív módot** kapott: WebView nélkül, natív Kotlin Canvas-szal rajzolja a kocsmát 1280×720 belső felbontásban, világos színekkel. Ez minden Android eszközön megjelenik, nincs GPU-réteg- és WebView-függőség.
+A HY320 Pro projektoron a WebView képe sötét/fekete maradt (1.1.1-ben már hang sem volt), ezért az Android app **natív módot** kapott: WebView nélkül, natív Kotlin Canvas-szal rajzolja a kocsmát a teljesítmény-profil belső felbontásán (lásd v1.3.5), világos színekkel. Ez minden Android eszközön megjelenik, nincs GPU-réteg- és WebView-függőség.
 
 - **Alapértelmezés:** TV/projektor/gyenge eszközön (leanback, low-RAM, projektor modellnév – pl. HY320 –, régi WebView) a natív mód indul automatikusan; erős eszközön marad a teljes WebView motor.
 - **Átkapcsolás:** natív módban a menü „WebView mód” pontja; WebView módban a képernyőn látható „🖥 Natív mód” gomb (akkor is, ha a kép fekete) és a Beállítások „Natív mód” kapcsolója. A választás mentődik.
@@ -185,3 +185,13 @@ A `your_files/giraffe-pub-simulator/` mappában: APK, AAB, WEB zip, SOURCE zip, 
 - Javítás: **v1+v2+v3 aláírás együtt** ugyanazzal az állandó kulccsal, **minSdk 21, targetSdk 28**, dex 035, core library desugaring, Java/Kotlin 1.8 cél, legacy PNG launcher ikonok (mdpi–xxxhdpi) az adaptive ikon mellé, `resources.arsc` tömörítetlen (stored), univerzális APK split és natív könyvtár nélkül, zipalign.
 - API 21 feletti hívások védve: jogosultságkérés (API 23), AudioTrack/AudioFormat Builder (API 23, régi konstruktor tartalékkal), NotificationChannel/WebView-csomag (API 26), canRequestPackageInstalls (API 26), longVersionCode (API 28).
 - Fájlnév: `giraffe.pub.simulator.v1.3.4.apk`, rövid másolat ugyanazzal a tartalommal: `gps.apk`.
+
+## v1.3.5 – teljesítmény HY320 Pro projektorra (szaggatás/fagyás)
+
+- Oli jelzése: a projektor hardvere nem bírta, szaggatott, aztán teljesen lefagyott. Ok: gyenge eszközön szoftveres réteg rajzolta újra az egész 1280×720-as jelenetet 30 FPS-sel, képkockánkénti allokációkkal (RectF/Path/lista), dátumformázással és string-összefűzéssel.
+- **Teljesítmény-profilok** (menü → „⚡ Teljesítmény”, mentődik, alap Automatikus): Szép 1280×720/30 FPS/max 16 vendég; Gyors (projektor) 960×540/25 FPS/max 8 vendég; projektor-szint 854×480/20 FPS/max 6 vendég; vészhelyzet 640×360/15 FPS/max 5 vendég. Automatikus módban HY320/projektor/low-RAM eszköz 854×480-on indul, más gyenge/TV eszköz 960×540-en, erős eszköz Szép profilon. A képernyőn látszik az aktuális felbontás/FPS.
+- **Előrenderelt statikus háttér:** fal, padló, lámpák, cím, ablak, zenegép-test, italpolc és asztalok bitmapbe renderelődnek (csak profil-/óra-/időjárás-változáskor); képkockánként csak a mozgó elemek rajzolódnak offscreen bitmapbe, a képernyőre egyetlen skálázott bitmap kerül.
+- **Allokáció-mentes rajzolás:** újrahasznosított Paint/RectF/Path, cache-elt óra/hírcsík/rádiósáv/állomáslista, helyben rendezés; gyenge profilon nincs anti-alias és árnyék, kevesebb csapadék/vércsepp/buborék, a háttérzaj fele mintavétellel készül.
+- **Automatikus minőség-csökkentés és fagyásvédelem:** a képkocka-idő mérése alapján tartós lassulásnál szintet csökkent (felbontás/vendégszám/részlet), tartós gyorsulásnál Automatikus módban visszaemel; a szimulációs dt korlátozott, a munka nem torlódik; rajzolási/logikai hiba esetén watchdog szintcsökkentéssel folytatja, nem fagy le. Rádió és hálózat külön szálon marad.
+- Várható terhelés: projektor-szinten a pixel×FPS terhelés a korábbi ~30%-a (854×480×20 szemben 1280×720×30), a statikus háttér és az allokáció-mentesség további CPU-t spórol.
+- Fájlnév: `giraffe.pub.simulator.v1.3.5.apk` (rövid név nincs). Aláírás változatlanul az állandó kulcs, v1+v2+v3, minSdk 21, targetSdk 28.

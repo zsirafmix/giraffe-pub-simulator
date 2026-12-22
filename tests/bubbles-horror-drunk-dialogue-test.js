@@ -16,12 +16,12 @@ function extract(a, b) {
 }
 
 // --- verzió ---
-ok(html.includes('APP_VERSION = "1.3.4"') && html.includes('APP_VERSION_CODE = 18'),
-  'verzió nem 1.3.4 / code 18');
-ok(html.includes('>v1.3.4</span>'), 'HUD verzióbadge nem 1.3.4');
-ok(gradle.includes('versionCode = 18') && gradle.includes('versionName = "1.3.4"'),
-  'Gradle verzió nem 1.3.4 / code 18');
-ok(native.includes('v1.3.4 · NATÍV MÓD'), 'natív verziókijelzés nem 1.3.4');
+ok(html.includes('APP_VERSION = "1.3.5"') && html.includes('APP_VERSION_CODE = 19'),
+  'verzió nem 1.3.5 / code 19');
+ok(html.includes('>v1.3.5</span>'), 'HUD verzióbadge nem 1.3.5');
+ok(gradle.includes('versionCode = 19') && gradle.includes('versionName = "1.3.5"'),
+  'Gradle verzió nem 1.3.5 / code 19');
+ok(native.includes('v1.3.5 · NATÍV MÓD'), 'natív verziókijelzés nem 1.3.5');
 
 // --- 1) buborék-kapcsoló és szám ---
 ['id="setBubbles"', 'id="setMaxBubbles"', 'min="0" max="12"', 'id="maxBubblesVal"',

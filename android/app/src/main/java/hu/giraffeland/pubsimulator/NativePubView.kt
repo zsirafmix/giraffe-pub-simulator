@@ -1,9 +1,15 @@
 package hu.giraffeland.pubsimulator
 
+import android.app.ActivityManager
+import android.app.UiModeManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.media.AudioAttributes
 import android.media.AudioManager
@@ -29,10 +35,15 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * GIRAFFE PUB SIMULATOR – natív mód (v1.3.4).
+ * GIRAFFE PUB SIMULATOR – natív mód (v1.3.5).
  *
- * WebView nélkül, natív Kotlin Canvas-szal rajzolja a kocsmát 1280x720
- * belső felbontásban. Azért készült, mert a HY320 Pro projektoron a
+ * WebView nélkül, natív Kotlin Canvas-szal rajzolja a kocsmát.
+ * v1.3.5 teljesítmény: a jelenet offscreen bitmapbe készül a profil
+ * belső felbontásán (Szép 1280x720/30 FPS, Gyors 960x540/25 FPS,
+ * projektor 854x480/20 FPS, vészhelyzet 640x360/15 FPS), a statikus
+ * háttér előrenderelt bitmap, képkockánként csak a mozgó elemek
+ * rajzolódnak, allokáció nélkül. Lassú képkockák esetén automatikus
+ * minőség-csökkentés (felbontás/vendégszám/részlet), watchdog védelem. Azért készült, mert a HY320 Pro projektoron a
  * WebView képe sötét/fekete maradt (v1.1.1-ben már hang sem volt).
  * A natív rajzolás minden Android eszközön megjelenik: világos színek,
  * minimum fényerő, nincs GPU-réteg- és WebView-függőség.
@@ -60,6 +71,20 @@ class NativePubView(
     companion object {
         const val W = 1280f
         const val H = 720f
+        // --- Teljesítmény-szintek (v1.3.5) ---
+        // 0 Szép, 1 Gyors, 2 Projektor, 3 Vészhelyzet
+        val PERF_W = intArrayOf(1280, 960, 854, 640)
+        val PERF_H = intArrayOf(720, 540, 480, 360)
+        val PERF_FPS = intArrayOf(30, 25, 20, 15)
+        val PERF_MAX_GUESTS = intArrayOf(16, 8, 6, 5)
+        val PERF_NAMES = arrayOf("Szép", "Gyors (projektor)", "Projektor", "Vészhelyzet")
+        val LAMP_X = floatArrayOf(180f, 520f, 860f, 1160f)
+        val BOTTLE_COLORS = intArrayOf(0xFF2E7D32.toInt(), 0xFF8E24AA.toInt(),
+            0xFFC62828.toInt(), 0xFF1565C0.toInt(), 0xFFEF6C00.toInt(), 0xFF00838F.toInt())
+        val JUKE_COLORS = intArrayOf(0xFFFF5A5A.toInt(), 0xFF5ADC78.toInt(), 0xFF5AA0FF.toInt())
+        val LEG_DX = floatArrayOf(-28f, -10f, 16f, 32f)
+        val DEAD_LEG_DX = floatArrayOf(-30f, -10f, 14f, 30f)
+        val STRIKE_AT = floatArrayOf(4.8f, 3.4f, 2.0f)
         // Tartalék, ha az assets/radio/stations.json valamiért nem olvasható:
         // a korábbi 7 magyar állomás, hogy rádió akkor is legyen.
         val FALLBACK_STATIONS = listOf(
@@ -161,6 +186,9 @@ class NativePubView(
             "Koccintsunk az egészségre!", "A kabátomat megint nem találom.",
             "Ma este mindenki a barátom!", "A korsó üres, ez tragédia, csapos!"
         )
+        val NEWS_TICKER = "Falunap szombaton a főtéren   •   Új buszjárat indul a megyeszékhelyre   •   " +
+            "Rekordtermés várható szőlőből   •   Felújítják a kultúrházat   •   " +
+            "Helyi csapat nyerte a megyei kupát   •   Eső várható a hétvégén   •   "
         val NEWS = listOf(
             "Falunap szombaton a főtéren", "Új buszjárat indul a megyeszékhelyre",
             "Rekordtermés várható szőlőből", "Felújítják a kultúrházat",
@@ -211,6 +239,37 @@ class NativePubView(
     private var horrorUntil = 0f; private var horrorA: Guest? = null; private var horrorB: Guest? = null
     private var horrorKill = false
     private var severeOn = prefs.getBoolean("severe", true)
+    // --- Teljesítmény (v1.3.5): 0 Automatikus, 1 Gyors, 2 Szép ---
+    private var perfMode = prefs.getInt("perfMode", 0).coerceIn(0, 2)
+    private var weakDevice = false
+    private var projectorDevice = false
+    private var baseLevel = 0
+    private var qualityLevel = 0
+    private var frameIntervalMs = 33L
+    private var frameBitmap: Bitmap? = null
+    private var bgBitmap: Bitmap? = null
+    private var frameCanvas: Canvas? = null
+    private var bgDirty = true
+    private var bgKey = ""
+    private val tmpRect = RectF()
+    private val tmpPath = Path()
+    private val bitmapPaint = Paint().apply { isFilterBitmap = true; isDither = false }
+    private var emaFrameMs = 16f
+    private var slowStreak = 0
+    private var goodStreak = 0
+    private var lastQualityAt = 0L
+    private var perfLabel = ""
+    private val clockFmt = SimpleDateFormat("HH:mm", Locale("hu"))
+    private var clockCache = ""
+    private var clockCacheMinute = -1L
+    private var hourCache = 12
+    private var radioBarCache = ""
+    private var radioBarKey = ""
+    private var filteredCache: List<Int> = emptyList()
+    private var filteredKey = ""
+    private var favVersion = 0
+    private var huCount = 0
+    private var topCount = 0
     private var horrorAttackKind = "knife"
     private var horrorAnimalAttacker = false; private var horrorAnimalVictim = false
     private var horrorMx = 640f; private var horrorMy = 560f; private var horrorStrikes = 0
@@ -242,7 +301,12 @@ class NativePubView(
     // --- Rádió: 624 beépített állomás (1.3.2) ---
     private class Station(val name: String, val uuid: String, val url: String,
                           val tags: String, val country: String, val codec: String,
-                          val bitrate: Int, val cat: String)
+                          val bitrate: Int, val cat: String) {
+        // előre összefűzött meta-sor: rajzoláskor nincs string-munka
+        val meta: String = listOf(country, codec +
+            (if (bitrate > 0) " ${bitrate}k" else ""), tags)
+            .filter { it.isNotBlank() }.joinToString(" · ")
+    }
     private val stations: List<Station> = loadStations()
     private val favoriteUuids: MutableSet<String> =
         (prefs.getStringSet("radio_favorites", emptySet()) ?: emptySet()).toMutableSet()
@@ -280,9 +344,11 @@ class NativePubView(
 
     /** Szűrt lista a böngészőhöz: kategória + műfaj (mint a web motorban). */
     private fun filteredStations(): List<Int> {
+        val key = "$rbCat/$rbGenre/$favVersion"
+        if (key == filteredKey) return filteredCache
         val cat = RADIO_CATS[rbCat].first
         val genre = RADIO_GENRES[rbGenre].first
-        return stations.indices.filter { i ->
+        val result = stations.indices.filter { i ->
             val st = stations[i]
             when (cat) {
                 "hu" -> st.cat == "hu"
@@ -291,6 +357,8 @@ class NativePubView(
                 else -> true
             } && (genre.isEmpty() || st.tags.lowercase().contains(genre))
         }
+        filteredCache = result; filteredKey = key
+        return result
     }
 
     private fun saveRadioPrefs() {
@@ -308,6 +376,7 @@ class NativePubView(
         } else {
             favoriteUuids.add(st.uuid); toast("⭐ Kedvenc: ${st.name}")
         }
+        favVersion++
         saveRadioPrefs()
     }
 
@@ -319,11 +388,97 @@ class NativePubView(
             seats.add(tx - 78f to ty + 6f); seats.add(tx + 78f to ty + 6f); seats.add(tx to ty + 58f)
         }
         for (i in 0..3) seats.add(930f + i * 82f to 352f)
-        repeat(7) { spawnGuest(instant = true) }
+        huCount = stations.count { it.cat == "hu" }
+        topCount = stations.count { it.cat == "top" }
+        detectWeakDevice()
+        baseLevel = baseLevelForMode()
+        applyQuality(baseLevel, announce = false)
+        repeat(minOf(7, PERF_MAX_GUESTS[qualityLevel])) { spawnGuest(instant = true) }
         // legutóbbi állomás visszaállítása (uuid alapján)
         val lastUuid = prefs.getString("radio_last_uuid", "") ?: ""
         val lastIdx = stations.indexOfFirst { it.uuid.isNotEmpty() && it.uuid == lastUuid }
         if (lastIdx >= 0) radioIdx = lastIdx
+    }
+
+    // ================= teljesítmény (v1.3.5) =================
+    private fun detectWeakDevice() {
+        try {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            val ui = context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+            val tv = ui?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+            val leanback = context.packageManager
+                .hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+            val lowRam = am?.isLowRamDevice == true
+            val memClass = am?.memoryClass ?: 0
+            val model = listOf(Build.MODEL, Build.MANUFACTURER, Build.BRAND,
+                Build.DEVICE, Build.PRODUCT).joinToString(" ").lowercase()
+            projectorDevice = model.contains("hy320") || model.contains("projector") ||
+                model.contains("projektor")
+            weakDevice = tv || leanback || lowRam || projectorDevice ||
+                (memClass in 1..128)
+            // nagyon gyenge: projektor vagy kevés memória -> 854x480 indulás
+            if (projectorDevice || lowRam || (memClass in 1..96)) baseLevel = 2
+            else if (weakDevice) baseLevel = 1
+        } catch (e: Exception) { /* észlelés nélkül Szép profil */ }
+    }
+
+    private fun baseLevelForMode(): Int = when (perfMode) {
+        1 -> if (projectorDevice) 2 else 1 // Gyors (projektor)
+        2 -> 0 // Szép
+        else -> baseLevel // Automatikus: eszköz alapján
+    }
+
+    private fun applyQuality(level: Int, announce: Boolean) {
+        qualityLevel = level.coerceIn(0, 3)
+        frameIntervalMs = 1000L / PERF_FPS[qualityLevel]
+        paint.isAntiAlias = qualityLevel == 0
+        bitmapPaint.isFilterBitmap = qualityLevel < 3
+        // bitmapok újrahasznosítása: régi felszabadítása, új a szint méretén
+        frameBitmap?.recycle(); bgBitmap?.recycle()
+        frameBitmap = Bitmap.createBitmap(PERF_W[qualityLevel],
+            PERF_H[qualityLevel], Bitmap.Config.ARGB_8888)
+        bgBitmap = Bitmap.createBitmap(PERF_W[qualityLevel],
+            PERF_H[qualityLevel], Bitmap.Config.ARGB_8888)
+        frameCanvas = Canvas(frameBitmap!!)
+        bgDirty = true
+        perfLabel = "${PERF_W[qualityLevel]}×${PERF_H[qualityLevel]} · " +
+            "${PERF_FPS[qualityLevel]} FPS · ${PERF_NAMES[qualityLevel]}"
+        lastQualityAt = System.currentTimeMillis()
+        slowStreak = 0; goodStreak = 0
+        // vendégszám a szint korlátjára: a felesleg fokozatosan távozik
+        val maxG = PERF_MAX_GUESTS[qualityLevel]
+        if (guests.size > maxG) {
+            var excess = guests.size - maxG
+            for (g in guests) {
+                if (excess <= 0) break
+                if (g.state == 1 && g !== fightA && g !== fightB &&
+                    g !== horrorA && g !== horrorB) {
+                    g.leaveAt = minOf(g.leaveAt, t + 4f + excess * 3f); excess--
+                }
+            }
+        }
+        if (announce) toast("⚡ Teljesítmény: $perfLabel")
+    }
+
+    /** Képkocka-idő mérése és automatikus minőség-állítás.
+     *  Tartósan lassú -> szint lejjebb; tartósan gyors és Automatikus
+     *  módban a bázisszint fölött vagyunk -> szint feljebb (hiszterézis). */
+    private fun noteFrameTime(ms: Float) {
+        emaFrameMs = emaFrameMs * 0.85f + ms * 0.15f
+        val now = System.currentTimeMillis()
+        if (now - lastQualityAt < 4000) return // váltás után megnyugvás
+        if (emaFrameMs > frameIntervalMs * 1.35f) {
+            goodStreak = 0
+            if (++slowStreak >= 30 && qualityLevel < 3) {
+                applyQuality(qualityLevel + 1, announce = true)
+            }
+        } else if (emaFrameMs < frameIntervalMs * 0.45f) {
+            slowStreak = 0
+            if (++goodStreak >= 500 && perfMode == 0 &&
+                qualityLevel > baseLevel) {
+                applyQuality(qualityLevel - 1, announce = false)
+            }
+        } else { slowStreak = 0; goodStreak = 0 }
     }
 
     // ================= életciklus =================
@@ -341,6 +496,9 @@ class NativePubView(
     fun stop() {
         running = false
         handler.removeCallbacks(loop)
+        frameBitmap?.recycle(); frameBitmap = null
+        bgBitmap?.recycle(); bgBitmap = null
+        frameCanvas = null; bgDirty = true
         stopAmbience()
         mediaPlayer?.let { try { it.stop() } catch (e: Exception) {}; it.release() }
         mediaPlayer = null
@@ -349,12 +507,24 @@ class NativePubView(
     private val loop = object : Runnable {
         override fun run() {
             if (!running) return
-            val now = System.currentTimeMillis()
-            val dt = ((now - lastMs) / 1000f).coerceIn(0f, 0.1f)
-            lastMs = now
-            update(dt)
+            val start = System.currentTimeMillis()
+            // dt korlátozva: lassú frame után sem ugrik a szimuláció,
+            // nem torlódik fel a munka (fagyásvédelem)
+            val dt = ((start - lastMs) / 1000f).coerceIn(0f, 0.05f)
+            lastMs = start
+            try {
+                update(dt)
+            } catch (e: Exception) {
+                // watchdog: egy hibás/lassú lépés ne fagyassza le az appot
+                if (qualityLevel < 3) applyQuality(qualityLevel + 1, announce = true)
+            }
             invalidate()
-            handler.postDelayed(this, 33)
+            val work = System.currentTimeMillis() - start
+            // képkocka-korlát: csak a maradék időt várjuk; ha a munka
+            // hosszabb az intervallumnál, azonnal jön a következő, de
+            // a rajzolás nem torlódik (invalidate összevonódik)
+            val delay = (frameIntervalMs - work).coerceIn(1L, frameIntervalMs)
+            handler.postDelayed(this, delay)
         }
     }
 
@@ -366,6 +536,7 @@ class NativePubView(
     }
 
     private fun spawnGuest(instant: Boolean = false) {
+        if (guests.size >= PERF_MAX_GUESTS[qualityLevel]) return
         val seat = freeSeat(); if (seat < 0) return
         val shirts = intArrayOf(0xFFB03A2E.toInt(), 0xFF2471A3.toInt(), 0xFF229954.toInt(),
             0xFFCA6F1E.toInt(), 0xFF7D3C98.toInt(), 0xFF117A65.toInt(), 0xFFB7950B.toInt())
@@ -440,7 +611,14 @@ class NativePubView(
         }
         // vérfoltok öregedése; a csapos felmosása gyorsítja
         val mopping = bloodStains.isNotEmpty() && horrorUntil == 0f
-        bloodStains.removeAll { st -> st[3] -= dt * if (mopping) 7f else 1f; st[3] <= 0f }
+        run {
+            val bi = bloodStains.iterator()
+            while (bi.hasNext()) {
+                val st = bi.next()
+                st[3] -= dt * if (mopping) 7f else 1f
+                if (st[3] <= 0f) bi.remove()
+            }
+        }
         val dropIt = bloodDrops.iterator()
         while (dropIt.hasNext()) {
             val d = dropIt.next()
@@ -482,7 +660,10 @@ class NativePubView(
         }
         // --- horror mód (1.3.1): VILÁGOS kocsma, emberek és állatok
         //     változatos módon gyilkolják egymást, folyik a vér ---
-        ghosts.removeAll { t - it[2] > it[3] }
+        run {
+            val gi = ghosts.iterator()
+            while (gi.hasNext()) { val gh = gi.next(); if (t - gh[2] > gh[3]) gi.remove() }
+        }
         if (horrorOn && horrorUntil == 0f && t > nextHorrorAt && fightUntil == 0f) {
             val seated = guests.filter { it.state == 1 && !it.collapsed }
             val animalReady = animalActive && !animalDead
@@ -543,21 +724,23 @@ class NativePubView(
             if (horrorAnimalVictim) { animalX = horrorMx + 52f; animalY = horrorMy }
             else horrorB?.let { it.x = horrorMx + 42f; it.y = horrorMy }
             // csapások: vérfröccsenés + padlófolt (csak súlyos eseményekkel)
-            val strikeAt = listOf(4.8f, 3.4f, 2.0f)
+            val strikeAt = STRIKE_AT
             if (horrorStrikes < strikeAt.size && remain < strikeAt[horrorStrikes]) {
                 horrorStrikes++
                 if (severeOn) {
                     val vx = horrorMx + 42f; val vy = horrorMy
                     if (horrorAnimalVictim) animalWound = true else horrorB?.wound = true
                     if (!horrorAnimalAttacker) horrorA?.wound = true
-                    repeat(22) {
+                    repeat(when (qualityLevel) { 0 -> 22; 1 -> 12; 2 -> 8; else -> 5 }) {
                         bloodDrops.add(floatArrayOf(vx, vy - 70f,
                             (rnd.nextFloat() - 0.5f) * 320f, -60f - rnd.nextFloat() * 190f,
                             0.6f + rnd.nextFloat() * 0.7f))
                     }
                     bloodStains.add(floatArrayOf(vx + (rnd.nextFloat() - 0.5f) * 36f,
                         vy + 8f, 34f + rnd.nextFloat() * 22f, 65f, 65f))
-                    if (bloodStains.size > 14) bloodStains.removeAt(0)
+                    val stainCap = if (qualityLevel == 0) 14 else 8
+                    while (bloodStains.size > stainCap) bloodStains.removeAt(0)
+                    while (bloodDrops.size > 90) bloodDrops.removeAt(0)
                 }
                 if (horrorKill && horrorStrikes >= 2) {
                     if (horrorAnimalVictim) animalDead = true
@@ -594,7 +777,7 @@ class NativePubView(
                 horrorAnimalAttacker = false; horrorAnimalVictim = false
             }
         }
-        if (horrorOn && rnd.nextFloat() < dt * 0.03f)
+        if (horrorOn && ghosts.size < 3 && rnd.nextFloat() < dt * 0.03f)
             ghosts.add(floatArrayOf(180f + rnd.nextFloat() * 920f, 320f + rnd.nextFloat() * 200f, t, 8f))
         // --- részeg mód: esés, asztalborulás, éneklés, ölelés, alvás ---
         if (drunkOn && t > nextDrunkAt) {
@@ -669,7 +852,7 @@ class NativePubView(
     // ================= hang =================
     private fun startAmbience() {
         if (ambience != null) return
-        ambience = AmbienceSynth().also { it.start() }
+        ambience = AmbienceSynth(lowPower = qualityLevel > 0).also { it.start() }
     }
     private fun stopAmbience() { ambience?.stop(); ambience = null }
 
@@ -730,14 +913,14 @@ class NativePubView(
     }
 
     /** Generált kocsmazaj: szűrt zaj (moraj) + pohárcsörgés. */
-    private class AmbienceSynth {
+    private class AmbienceSynth(private val lowPower: Boolean = false) {
         @Volatile private var alive = false
         private var track: AudioTrack? = null
         private var worker: Thread? = null
         fun start() {
             alive = true
             worker = thread {
-                val rate = 22050
+                val rate = if (lowPower) 11025 else 22050 // projektoron fél mintavétel
                 try {
                     val minBuf = AudioTrack.getMinBufferSize(rate,
                         AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -766,15 +949,18 @@ class NativePubView(
                     var lp = 0.0; var lp2 = 0.0
                     var clinkAt = rate * 2L; var clinkPhase = 0.0; var clinkAmp = 0.0; var clinkFreq = 3200.0
                     var sample = 0L
-                    val buf = ShortArray(1024)
+                    val buf = ShortArray(2048)
+                    var murmur = 1.0
                     while (alive) {
                         for (i in buf.indices) {
                             val white = rnd.nextDouble() * 2 - 1
                             lp += 0.04 * (white - lp)
                             lp2 += 0.012 * (lp - lp2)
                             var v = lp2 * 0.55 + lp * 0.10
-                            // beszédmoraj hullámzása
-                            v *= 0.75 + 0.25 * sin(sample * 2 * Math.PI * 0.23 / rate)
+                            // beszédmoraj hullámzása: sin csak 64 mintánként
+                            if (sample % 64L == 0L)
+                                murmur = 0.75 + 0.25 * sin(sample * 2 * Math.PI * 0.23 / rate)
+                            v *= murmur
                             if (sample >= clinkAt) {
                                 clinkAmp = 0.16; clinkPhase = 0.0
                                 clinkFreq = 2400.0 + rnd.nextDouble() * 2200
@@ -811,6 +997,7 @@ class NativePubView(
         if (horrorOn) "👻 Horror mód: be – OK: ki" else "👻 Horror mód: ki – OK: be",
         if (drunkOn) "🥴 Részeg mód: be – OK: ki" else "🥴 Részeg mód: ki – OK: be",
         if (severeOn) "🚨 Súlyos események: be – OK: ki" else "🚨 Súlyos események: ki (horror sem öl) – OK: be",
+        "⚡ Teljesítmény: ${when (perfMode) { 1 -> "Gyors (projektor)"; 2 -> "Szép"; else -> "Automatikus" }} ($perfLabel) – OK: váltás",
         "🔄 Frissítés ellenőrzése (Drive)",
         "🌐 WebView mód (teljes motor)",
         "🚪 Kilépés"
@@ -848,9 +1035,16 @@ class NativePubView(
                    toast(if (drunkOn) "🥴 Részeg mód be!" else "☕ Részeg mód ki") }
             9 -> { severeOn = !severeOn; saveModePrefs()
                    toast(if (severeOn) "🚨 Súlyos események be" else "🚨 Súlyos események ki – a horror sem öl") }
-            10 -> { menuOpen = false; toast("🔄 Frissítés ellenőrzése a Drive könyvtárban…"); onCheckUpdate() }
-            11 -> { stop(); onSwitchToWeb() }
-            12 -> { stop(); onExit() }
+            10 -> { perfMode = (perfMode + 1) % 3
+                   prefs.edit().putInt("perfMode", perfMode).apply()
+                   applyQuality(baseLevelForMode(), announce = false)
+                   // háttérzaj újraindítása a profil mintavételével
+                   if (ambienceOn && soundOn) { stopAmbience(); startAmbience() }
+                   toast("⚡ Teljesítmény: ${when (perfMode) {
+                       1 -> "Gyors (projektor)"; 2 -> "Szép"; else -> "Automatikus" }} – $perfLabel") }
+            11 -> { menuOpen = false; toast("🔄 Frissítés ellenőrzése a Drive könyvtárban…"); onCheckUpdate() }
+            12 -> { stop(); onSwitchToWeb() }
+            13 -> { stop(); onExit() }
         }
     }
 
@@ -966,8 +1160,8 @@ class NativePubView(
                 else -> {
                     val items = menuItems()
                     for (i in items.indices) {
-                        val y0 = 122f + i * 42f
-                        if (ix in 345f..935f && iy in y0..y0 + 39f) { menuSel = i; activateMenu(); break }
+                        val y0 = 118f + i * 39f
+                        if (ix in 345f..935f && iy in y0..y0 + 37f) { menuSel = i; activateMenu(); break }
                     }
                 }
             }
@@ -979,13 +1173,39 @@ class NativePubView(
     // ================= rajzolás =================
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val s = minOf(width / W, height / H)
-        canvas.drawColor(Color.rgb(58, 36, 20))
-        canvas.save()
-        canvas.translate((width - W * s) / 2, (height - H * s) / 2)
-        canvas.scale(s, s)
-        drawPub(canvas)
-        canvas.restore()
+        val startNs = System.nanoTime()
+        try {
+            if (frameBitmap == null || bgBitmap == null) applyQuality(qualityLevel, false)
+            val fb = frameBitmap!!; val fc = frameCanvas!!
+            // statikus háttér csak változáskor renderelődik újra
+            val key = "$qualityLevel/$hourCache/$weatherCode/" +
+                "${weatherTemp?.toInt()}/$weatherReal"
+            if (bgDirty || key != bgKey) {
+                bgKey = key; bgDirty = false
+                val bc = Canvas(bgBitmap!!)
+                bc.scale(PERF_W[qualityLevel] / W, PERF_H[qualityLevel] / H)
+                drawStaticBackground(bc)
+            }
+            // mozgó elemek az előrenderelt háttérre, belső felbontáson
+            fc.drawBitmap(bgBitmap!!, 0f, 0f, bitmapPaint)
+            fc.save()
+            fc.scale(PERF_W[qualityLevel] / W, PERF_H[qualityLevel] / H)
+            drawDynamic(fc)
+            fc.restore()
+            // egyetlen skálázott bitmap a képernyőre
+            canvas.drawColor(Color.rgb(58, 36, 20))
+            val scale = minOf(width.toFloat() / fb.width, height.toFloat() / fb.height)
+            val dw = fb.width * scale; val dh = fb.height * scale
+            tmpRect.set((width - dw) / 2, (height - dh) / 2,
+                (width + dw) / 2, (height + dh) / 2)
+            canvas.drawBitmap(fb, null, tmpRect, bitmapPaint)
+        } catch (e: Exception) {
+            // watchdog: rajzolási hiba esetén szintet csökkentünk,
+            // a következő képkocka már könnyebb profillal készül
+            if (qualityLevel < 3) applyQuality(qualityLevel + 1, announce = true)
+            canvas.drawColor(Color.rgb(58, 36, 20))
+        }
+        noteFrameTime((System.nanoTime() - startNs) / 1_000_000f)
     }
 
     private fun rect(c: Canvas, x: Float, y: Float, w: Float, h: Float, color: Int) {
@@ -1036,44 +1256,75 @@ class NativePubView(
         c.restore()
     }
 
-    private fun drawPub(c: Canvas) {
-        // fal és padló – világos, projektoron is látszik
+    /** Statikus háttér: csak profil-/óra-/időjárás-változáskor renderelődik
+     *  bitmapbe (fal, padló, lámpák, cím, ablak, zenegép-test, polc,
+     *  asztalok). Képkockánként egyetlen bitmap-blit. */
+    private fun drawStaticBackground(c: Canvas) {
         rect(c, 0f, 0f, W, 470f, Color.rgb(146, 96, 54))
         rect(c, 0f, 0f, W, 120f, Color.rgb(120, 74, 40))
         rect(c, 0f, 470f, W, 250f, Color.rgb(96, 58, 30))
-        for (i in 0..10) line(c, 0f, 492f + i * 22f, W, 492f + i * 22f, Color.rgb(78, 46, 24), 3f)
-        // gerendák és lámpák
-        for (x in listOf(180f, 520f, 860f, 1160f)) {
+        if (qualityLevel < 2) for (i in 0..10)
+            line(c, 0f, 492f + i * 22f, W, 492f + i * 22f, Color.rgb(78, 46, 24), 3f)
+        for (x in LAMP_X) {
             line(c, x, 0f, x, 64f, Color.rgb(40, 24, 12), 5f)
             circle(c, x, 84f, 30f, Color.rgb(255, 214, 120))
             circle(c, x, 84f, 17f, Color.rgb(255, 240, 190))
         }
         text(c, "🦒 GIRAFFE PUB", 36f, 58f, 40f, Color.rgb(255, 226, 160))
-        text(c, "v1.3.4 · NATÍV MÓD", 38f, 92f, 22f, Color.rgb(255, 240, 210))
-        val clock = SimpleDateFormat("HH:mm", Locale("hu")).format(Date())
-        text(c, clock, W - 36f, 58f, 40f, Color.rgb(255, 226, 160), Paint.Align.RIGHT)
+        text(c, "v1.3.5 · NATÍV MÓD", 38f, 92f, 22f, Color.rgb(255, 240, 210))
+        drawWindowStatic(c)
+        drawJukeboxStatic(c)
+        // italpolc üvegekkel (statikus)
+        rect(c, 905f, 168f, 340f, 12f, Color.rgb(70, 42, 20))
+        for (i in 0..11) {
+            val bx = 918f + i * 27f
+            val col = BOTTLE_COLORS[i % BOTTLE_COLORS.size]
+            rect(c, bx, 118f, 16f, 50f, col)
+            rect(c, bx + 5f, 104f, 6f, 16f, col)
+        }
+        for ((tx, ty) in tables) drawTable(c, tx, ty, tipped = false)
+    }
 
-        drawWindow(c)
+    /** Mozgó elemek képkockánként: óra, csapadék, TV, csapos+pult,
+     *  vendégek, állat, buborékok, alsó sáv, menü. */
+    private fun drawDynamic(c: Canvas) {
+        // óra: percenként frissülő cache, nincs per-frame formázás
+        val minute = System.currentTimeMillis() / 60000L
+        if (minute != clockCacheMinute) {
+            clockCacheMinute = minute
+            val now = Date()
+            clockCache = clockFmt.format(now)
+            hourCache = clockCache.substringBefore(':').toIntOrNull() ?: 12
+        }
+        text(c, clockCache, W - 36f, 58f, 40f, Color.rgb(255, 226, 160), Paint.Align.RIGHT)
+        text(c, perfLabel, W - 36f, 88f, 19f, Color.rgb(255, 240, 210), Paint.Align.RIGHT)
+
+        drawPrecipitation(c)
         drawTv(c)
-        drawJukebox(c)
-        drawBar(c)
+        // zenegép kijelzője (a test a statikus háttérben van)
+        fittedText(c, currentStation().name, 822f, 324f, 72f, 17f, 11f,
+            Color.rgb(140, 255, 190))
+        drawBarDynamic(c)
 
-        // asztalok és vendégek (mélység szerint)
-        for ((idx, pair) in tables.withIndex()) drawTable(c, pair.first, pair.second, (tippedTables[idx] ?: 0f) > t)
-        drawBloodStains(c) // vérfoltok/tócsák a padlón
-        val sorted = guests.sortedBy { it.y }
-        for (g in sorted) drawGuest(c, g)
+        // felborult asztalok a statikus asztal fölé
+        for ((idx, pair) in tables.withIndex()) {
+            if ((tippedTables[idx] ?: 0f) > t) drawTable(c, pair.first, pair.second, true)
+        }
+        drawBloodStains(c)
+        guests.sortBy { it.y } // helyben rendezés, allokáció nélkül
+        for (g in guests) drawGuest(c, g)
         if (animalActive) drawAnimal(c)
         if (mugActive) {
             rect(c, mugX - 10f, mugY - 14f, 20f, 26f, Color.rgb(245, 200, 90))
             rect(c, mugX - 10f, mugY - 18f, 20f, 8f, Color.WHITE)
         }
-        // buborékok legfelül, ütközés nélkül (egyszerű sorba rendezés)
         if (bubblesOn && maxBubbles > 0) {
+            val bubbleCap = if (qualityLevel == 0) maxBubbles
+                            else minOf(maxBubbles, 3)
             var bubbleY = 150f
             var shown = 0
             for (g in guests) {
-                if (shown >= maxBubbles) break
+                if (shown >= bubbleCap) break
                 if (g.bubble.isNotEmpty() && t < g.bubbleUntil) {
                     drawBubble(c, g, bubbleY)
                     bubbleY += 54f; shown++
@@ -1082,11 +1333,16 @@ class NativePubView(
             }
         }
         drawHorrorOverlay(c)
-        for (d in bloodDrops) circle(c, d[0], d[1], 4.5f, Color.rgb(176, 18, 30)) // vérfröccsenés
-        // alsó sáv: rádió + súgó
+        for (d in bloodDrops) circle(c, d[0], d[1], 4.5f, Color.rgb(176, 18, 30))
+        // alsó sáv: rádió (cache-elt szöveg) + súgó
         rect(c, 0f, H - 46f, W, 46f, Color.argb(210, 30, 18, 8))
-        fittedText(c, "📻 ${currentStation().name} · $radioState" +
-            (if (soundOn) "" else " · NÉMA"), 330f, H - 15f, 620f, 24f, 15f,
+        val barKey = "$radioIdx/$radioState/$soundOn"
+        if (barKey != radioBarKey) {
+            radioBarKey = barKey
+            radioBarCache = "📻 ${currentStation().name} · $radioState" +
+                (if (soundOn) "" else " · NÉMA")
+        }
+        fittedText(c, radioBarCache, 330f, H - 15f, 620f, 24f, 15f,
             Color.rgb(255, 236, 200))
         text(c, "OK/Menü: menü · ◀▶: rádió · Vissza: kilépés",
             W - 24f, H - 15f, 22f, Color.rgb(255, 236, 200), Paint.Align.RIGHT)
@@ -1094,7 +1350,8 @@ class NativePubView(
             textPaint.textSize = 30f
             val w = textPaint.measureText(toastText) + 48f
             paint.color = Color.argb(225, 40, 24, 10); paint.style = Paint.Style.FILL
-            c.drawRoundRect(RectF((W - w) / 2, 108f, (W + w) / 2, 162f), 16f, 16f, paint)
+            tmpRect.set((W - w) / 2, 108f, (W + w) / 2, 162f)
+            c.drawRoundRect(tmpRect, 16f, 16f, paint)
             text(c, toastText, W / 2, 146f, 30f, Color.rgb(255, 240, 205), Paint.Align.CENTER)
         }
         if (menuOpen) drawMenu(c)
@@ -1105,10 +1362,10 @@ class NativePubView(
         for (st in bloodStains) {
             val alpha = (235f * (st[3] / st[4])).toInt().coerceIn(0, 235)
             paint.color = Color.argb(alpha, 150, 14, 24); paint.style = Paint.Style.FILL
-            c.drawOval(RectF(st[0] - st[2], st[1] - st[2] * 0.3f, st[0] + st[2], st[1] + st[2] * 0.3f), paint)
+            tmpRect.set(st[0] - st[2], st[1] - st[2] * 0.3f, st[0] + st[2], st[1] + st[2] * 0.3f); c.drawOval(tmpRect, paint)
             paint.color = Color.argb(alpha, 190, 24, 36)
-            c.drawOval(RectF(st[0] - st[2] * 0.6f, st[1] - st[2] * 0.2f,
-                st[0] + st[2] * 0.25f, st[1] + st[2] * 0.16f), paint)
+            tmpRect.set(st[0] - st[2] * 0.6f, st[1] - st[2] * 0.2f,
+                st[0] + st[2] * 0.25f, st[1] + st[2] * 0.16f); c.drawOval(tmpRect, paint)
             for (i in 0..6) { // fröccsenési cseppek
                 val a = i * 0.9f + st[0] * 0.01f
                 circle(c, st[0] + kotlin.math.cos(a) * st[2] * 1.15f,
@@ -1142,27 +1399,27 @@ class NativePubView(
             val gx = gh[0] + sin(t * 1.7f + gh[2]) * 14f
             val gy = gh[1] - age * 13f + sin(t * 4f + gh[2]) * 6f
             paint.color = Color.argb(alpha, 255, 255, 255); paint.style = Paint.Style.FILL
-            val path = android.graphics.Path()
-            path.moveTo(gx - 27f, gy + 34f)
-            path.lineTo(gx - 27f, gy - 20f)
-            path.arcTo(RectF(gx - 27f, gy - 62f, gx + 27f, gy - 8f), 180f, 180f, false)
-            path.lineTo(gx + 27f, gy + 34f)
-            for (i in 0..3) path.quadTo(gx + 20f - i * 14f, gy + 20f, gx + 13f - i * 14f, gy + 34f)
-            path.close()
-            c.drawPath(path, paint)
+            tmpPath.reset()
+            tmpPath.moveTo(gx - 27f, gy + 34f)
+            tmpPath.lineTo(gx - 27f, gy - 20f)
+            tmpRect.set(gx - 27f, gy - 62f, gx + 27f, gy - 8f)
+            tmpPath.arcTo(tmpRect, 180f, 180f, false)
+            tmpPath.lineTo(gx + 27f, gy + 34f)
+            for (i in 0..3) tmpPath.quadTo(gx + 20f - i * 14f, gy + 20f, gx + 13f - i * 14f, gy + 34f)
+            tmpPath.close()
+            c.drawPath(tmpPath, paint)
             paint.color = Color.argb(alpha, 38, 92, 104); paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 3f; c.drawPath(path, paint)
+            paint.strokeWidth = 3f; c.drawPath(tmpPath, paint)
             circle(c, gx - 10f, gy - 38f, 5f, Color.argb(alpha, 20, 24, 44))
             circle(c, gx + 10f, gy - 38f, 5f, Color.argb(alpha, 20, 24, 44))
             paint.color = Color.argb(alpha, 20, 24, 44); paint.style = Paint.Style.FILL
-            c.drawOval(RectF(gx - 6f, gy - 26f, gx + 6f, gy - 8f), paint)
+            tmpRect.set(gx - 6f, gy - 26f, gx + 6f, gy - 8f); c.drawOval(tmpRect, paint)
         }
     }
 
-    private fun drawWindow(c: Canvas) {
+    private fun drawWindowStatic(c: Canvas) {
         val x = 60f; val y = 150f; val w = 250f; val h = 210f
-        val hour = SimpleDateFormat("H", Locale("hu")).format(Date()).toIntOrNull() ?: 12
-        val day = hour in 7..19
+        val day = hourCache in 7..19
         val sky = when {
             weatherCode in 51..67 || weatherCode in 80..82 -> Color.rgb(110, 130, 155)
             weatherCode in 71..77 || weatherCode in 85..86 -> Color.rgb(205, 220, 235)
@@ -1173,33 +1430,39 @@ class NativePubView(
         rect(c, x, y, w, h, sky)
         if (day && weatherCode in 0..2) circle(c, x + 195f, y + 48f, 26f, Color.rgb(255, 225, 110))
         if (!day) circle(c, x + 200f, y + 45f, 20f, Color.rgb(240, 240, 220))
-        // dombok, házak
         paint.color = Color.rgb(90, 140, 80); paint.style = Paint.Style.FILL
-        val path = android.graphics.Path()
-        path.moveTo(x, y + h); path.lineTo(x, y + 150f); path.quadTo(x + 80f, y + 105f, x + 150f, y + 148f)
-        path.quadTo(x + 205f, y + 120f, x + w, y + 152f); path.lineTo(x + w, y + h); path.close()
-        c.drawPath(path, paint)
+        tmpPath.reset()
+        tmpPath.moveTo(x, y + h); tmpPath.lineTo(x, y + 150f)
+        tmpPath.quadTo(x + 80f, y + 105f, x + 150f, y + 148f)
+        tmpPath.quadTo(x + 205f, y + 120f, x + w, y + 152f)
+        tmpPath.lineTo(x + w, y + h); tmpPath.close()
+        c.drawPath(tmpPath, paint)
         rect(c, x + 30f, y + 140f, 44f, 34f, Color.rgb(235, 220, 195))
         rect(c, x + 26f, y + 128f, 52f, 14f, Color.rgb(160, 60, 45))
-        // csapadék
-        val rain = weatherCode in 51..67 || weatherCode in 80..82 || weatherCode >= 95
-        val snow = weatherCode in 71..77 || weatherCode in 85..86
-        if (rain) for (i in 0..36) {
-            val rx = x + ((i * 53 + (t * 260f).toInt()) % w.toInt())
-            val ry = y + ((i * 37 + (t * 420f).toInt()) % h.toInt())
-            line(c, rx, ry, rx - 5f, ry + 16f, Color.rgb(200, 225, 255), 3f)
-        }
-        if (snow) for (i in 0..36) {
-            val rx = x + ((i * 61 + (t * 30f).toInt() + (sin(t + i) * 8).toInt()) % w.toInt())
-            val ry = y + ((i * 43 + (t * 55f).toInt()) % h.toInt())
-            circle(c, rx, ry, 4f, Color.WHITE)
-        }
         line(c, x + w / 2, y, x + w / 2, y + h, Color.rgb(70, 42, 20), 8f)
         line(c, x, y + h / 2, x + w, y + h / 2, Color.rgb(70, 42, 20), 8f)
         val label = if (weatherReal && weatherTemp != null)
             "🌦 ${String.format(Locale("hu"), "%.0f", weatherTemp)}°C · Berhida (valós)"
         else "🌦 időjárás (szimulált)"
         text(c, label, x + w / 2, y + h + 34f, 22f, Color.rgb(255, 240, 210), Paint.Align.CENTER)
+    }
+
+    private fun drawPrecipitation(c: Canvas) {
+        val x = 60f; val y = 150f; val w = 250f; val h = 210f
+        val rain = weatherCode in 51..67 || weatherCode in 80..82 || weatherCode >= 95
+        val snow = weatherCode in 71..77 || weatherCode in 85..86
+        if (!rain && !snow) return
+        val count = when (qualityLevel) { 0 -> 36; 1 -> 16; 2 -> 10; else -> 6 }
+        if (rain) for (i in 0 until count) {
+            val rx = x + ((i * 53 + (t * 260f).toInt()) % w.toInt())
+            val ry = y + ((i * 37 + (t * 420f).toInt()) % h.toInt())
+            line(c, rx, ry, rx - 5f, ry + 16f, Color.rgb(200, 225, 255), 3f)
+        }
+        if (snow) for (i in 0 until count) {
+            val rx = x + ((i * 61 + (t * 30f).toInt() + (sin(t + i) * 8).toInt()) % w.toInt())
+            val ry = y + ((i * 43 + (t * 55f).toInt()) % h.toInt())
+            circle(c, rx, ry, 4f, Color.WHITE)
+        }
     }
 
     private fun drawTv(c: Canvas) {
@@ -1227,46 +1490,33 @@ class NativePubView(
             text(c, NEWS[((t / 22f).toInt()) % NEWS.size].take(26), x + 140f, y + 104f, 20f, Color.rgb(210, 228, 255))
         }
         rect(c, x, y + h - 38f, w, 38f, Color.rgb(170, 30, 30))
-        val ticker = NEWS.joinToString("   •   ") + "   •   "
         c.save(); c.clipRect(x, y + h - 38f, x + w, y + h)
-        text(c, ticker, x + tickerX % 1600f, y + h - 11f, 22f, Color.WHITE)
-        text(c, ticker, x + tickerX % 1600f - 1600f, y + h - 11f, 22f, Color.WHITE)
+        text(c, NEWS_TICKER, x + tickerX % 1600f, y + h - 11f, 22f, Color.WHITE)
+        text(c, NEWS_TICKER, x + tickerX % 1600f - 1600f, y + h - 11f, 22f, Color.WHITE)
         c.restore()
     }
 
-    private fun drawJukebox(c: Canvas) {
+    private fun drawJukeboxStatic(c: Canvas) {
         val x = 770f; val y = 170f
         paint.color = Color.rgb(150, 40, 90); paint.style = Paint.Style.FILL
-        c.drawRoundRect(RectF(x, y, x + 105f, y + 190f), 48f, 48f, paint)
+        tmpRect.set(x, y, x + 105f, y + 190f); c.drawRoundRect(tmpRect, 48f, 48f, paint)
         paint.color = Color.rgb(255, 190, 60)
-        c.drawRoundRect(RectF(x + 12f, y + 14f, x + 93f, y + 120f), 36f, 36f, paint)
+        tmpRect.set(x + 12f, y + 14f, x + 93f, y + 120f); c.drawRoundRect(tmpRect, 36f, 36f, paint)
         circle(c, x + 52f, y + 66f, 26f, Color.rgb(40, 30, 50))
         circle(c, x + 52f, y + 66f, 8f, Color.rgb(230, 80, 80))
         rect(c, x + 14f, y + 132f, 77f, 30f, Color.rgb(30, 24, 40))
-        fittedText(c, currentStation().name, x + 52f, y + 154f, 72f, 17f, 11f,
-            Color.rgb(140, 255, 190))
-        for (i in 0..2) circle(c, x + 28f + i * 25f, y + 178f, 7f,
-            listOf(Color.rgb(255, 90, 90), Color.rgb(90, 220, 120), Color.rgb(90, 160, 255))[i])
+        for (i in 0..2) circle(c, x + 28f + i * 25f, y + 178f, 7f, JUKE_COLORS[i])
     }
 
-    private fun drawBar(c: Canvas) {
-        // polc üvegekkel
-        rect(c, 905f, 168f, 340f, 12f, Color.rgb(70, 42, 20))
-        val bottleColors = listOf(0xFF2E7D32.toInt(), 0xFF8E24AA.toInt(), 0xFFC62828.toInt(),
-            0xFF1565C0.toInt(), 0xFFEF6C00.toInt(), 0xFF00838F.toInt())
-        for (i in 0..11) {
-            val bx = 918f + i * 27f
-            rect(c, bx, 118f, 16f, 50f, bottleColors[i % bottleColors.size])
-            rect(c, bx + 5f, 104f, 6f, 16f, bottleColors[i % bottleColors.size])
-        }
+    private fun drawBarDynamic(c: Canvas) {
         // csapos (csak felsőtest, a pult takarja az alsót)
         drawPerson(c, bartenderX, if (horrorUntil > 0f) 382f else 330f, Color.rgb(245, 245, 240), Color.rgb(241, 194, 125),
             Color.rgb(60, 40, 25), hat = false, seated = false, phase = 0f, bartender = true)
         // pult eleje a csapos után rajzolódik
         rect(c, 895f, 330f, 365f, 130f, Color.rgb(110, 66, 34))
         rect(c, 885f, 318f, 385f, 20f, Color.rgb(150, 96, 50))
-        for (i in 0..4) rect(c, 920f + i * 70f, 352f, 52f, 88f, Color.rgb(92, 54, 28))
-        // sörcsapok és korsók a pulton
+        if (qualityLevel < 2) for (i in 0..4)
+            rect(c, 920f + i * 70f, 352f, 52f, 88f, Color.rgb(92, 54, 28))
         for (i in 0..2) {
             val tx = 960f + i * 90f
             line(c, tx, 318f, tx, 282f, Color.rgb(200, 200, 210), 8f)
@@ -1279,12 +1529,14 @@ class NativePubView(
             rect(c, mx, 286f, 20f, 8f, Color.WHITE)
         }
         text(c, "🍺", 1075f, 300f, 30f, Color.WHITE, Paint.Align.CENTER)
-        if (bloodStains.isNotEmpty() && horrorUntil == 0f) { // felmosó a csaposnál
+        if (bloodStains.isNotEmpty() && horrorUntil == 0f) {
             line(c, bartenderX + 30f, 268f, bartenderX + 58f, 352f, Color.rgb(138, 90, 43), 6f)
             paint.color = Color.rgb(220, 225, 230); paint.style = Paint.Style.FILL
-            c.drawOval(RectF(bartenderX + 34f, 344f, bartenderX + 86f, 368f), paint)
+            tmpRect.set(bartenderX + 34f, 344f, bartenderX + 86f, 368f)
+            c.drawOval(tmpRect, paint)
             paint.color = Color.argb(170, 176, 18, 30)
-            c.drawOval(RectF(bartenderX + 48f, 350f, bartenderX + 76f, 364f), paint)
+            tmpRect.set(bartenderX + 48f, 350f, bartenderX + 76f, 364f)
+            c.drawOval(tmpRect, paint)
         }
     }
 
@@ -1292,20 +1544,22 @@ class NativePubView(
         if (tipped) { // felborult asztal törött poharakkal
             c.save(); c.translate(tx, ty + 22f); c.rotate(24f)
             paint.color = Color.rgb(196, 60, 55); paint.style = Paint.Style.FILL
-            c.drawOval(RectF(-86f, -26f, 86f, 26f), paint)
+            tmpRect.set(-86f, -26f, 86f, 26f); c.drawOval(tmpRect, paint)
             rect(c, -8f, 0f, 16f, 48f, Color.rgb(80, 48, 26))
             c.restore()
             for (i in 0..6) circle(c, tx - 48f + i * 16f, ty + 46f + (i % 3) * 7f, 4f,
                 Color.rgb(207, 232, 242))
             return
         }
-        paint.color = Color.argb(90, 0, 0, 0); paint.style = Paint.Style.FILL
-        c.drawOval(RectF(tx - 82f, ty + 34f, tx + 82f, ty + 62f), paint)
+        if (qualityLevel == 0) {
+            paint.color = Color.argb(90, 0, 0, 0); paint.style = Paint.Style.FILL
+            tmpRect.set(tx - 82f, ty + 34f, tx + 82f, ty + 62f); c.drawOval(tmpRect, paint)
+        }
         rect(c, tx - 8f, ty + 6f, 16f, 44f, Color.rgb(80, 48, 26))
         paint.color = Color.rgb(196, 60, 55); paint.style = Paint.Style.FILL
-        c.drawOval(RectF(tx - 86f, ty - 26f, tx + 86f, ty + 26f), paint)
+        tmpRect.set(tx - 86f, ty - 26f, tx + 86f, ty + 26f); c.drawOval(tmpRect, paint)
         paint.color = Color.rgb(240, 235, 225)
-        c.drawOval(RectF(tx - 70f, ty - 19f, tx + 70f, ty + 19f), paint)
+        tmpRect.set(tx - 70f, ty - 19f, tx + 70f, ty + 19f); c.drawOval(tmpRect, paint)
         for (i in -1..1) {
             rect(c, tx + i * 42f - 9f, ty - 24f, 18f, 24f, Color.rgb(245, 200, 90))
             rect(c, tx + i * 42f - 9f, ty - 29f, 18f, 7f, Color.WHITE)
@@ -1324,7 +1578,7 @@ class NativePubView(
         }
         // törzs
         paint.color = shirt; paint.style = Paint.Style.FILL
-        c.drawRoundRect(RectF(x - 27f, y - 56f + bob, x + 27f, y + 2f), 14f, 14f, paint)
+        tmpRect.set(x - 27f, y - 56f + bob, x + 27f, y + 2f); c.drawRoundRect(tmpRect, 14f, 14f, paint)
         if (bartender) { // kötény + csokornyakkendő
             rect(c, x - 18f, y - 30f + bob, 36f, 32f, Color.rgb(90, 90, 100))
             circle(c, x, y - 50f + bob, 7f, Color.rgb(180, 30, 40))
@@ -1342,7 +1596,7 @@ class NativePubView(
         // fej
         circle(c, x, headY, 24f, skin)
         paint.color = hair; paint.style = Paint.Style.FILL
-        c.drawArc(RectF(x - 24f, headY - 25f, x + 24f, headY + 12f), 180f, 180f, true, paint)
+        tmpRect.set(x - 24f, headY - 25f, x + 24f, headY + 12f); c.drawArc(tmpRect, 180f, 180f, true, paint)
         if (hat) {
             rect(c, x - 30f, headY - 22f, 60f, 8f, Color.rgb(90, 60, 30))
             rect(c, x - 18f, headY - 42f, 36f, 22f, Color.rgb(110, 74, 38))
@@ -1350,25 +1604,27 @@ class NativePubView(
         circle(c, x - 8f, headY + 1f, 3f, Color.rgb(30, 20, 15))
         circle(c, x + 8f, headY + 1f, 3f, Color.rgb(30, 20, 15))
         paint.color = Color.rgb(150, 70, 50); paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f
-        c.drawArc(RectF(x - 9f, headY + 4f, x + 9f, headY + 18f), 15f, 150f, false, paint)
+        tmpRect.set(x - 9f, headY + 4f, x + 9f, headY + 18f); c.drawArc(tmpRect, 15f, 150f, false, paint)
         circle(c, x - 15f, headY + 9f, 5f, Color.argb(110, 240, 120, 110))
         circle(c, x + 15f, headY + 9f, 5f, Color.argb(110, 240, 120, 110))
     }
 
     private fun drawGuest(c: Canvas, g: Guest) {
-        paint.color = Color.argb(80, 0, 0, 0); paint.style = Paint.Style.FILL
-        c.drawOval(RectF(g.x - 34f, g.y + 26f, g.x + 34f, g.y + 44f), paint)
+        if (qualityLevel == 0) { // árnyék csak Szép profilban
+            paint.color = Color.argb(80, 0, 0, 0); paint.style = Paint.Style.FILL
+            tmpRect.set(g.x - 34f, g.y + 26f, g.x + 34f, g.y + 44f); c.drawOval(tmpRect, paint)
+        }
         if (g.collapsed || t < g.fallUntil) { // elesett/összeesett vendég a padlón
             paint.color = g.shirt; paint.style = Paint.Style.FILL
-            c.drawRoundRect(RectF(g.x - 58f, g.y - 16f, g.x + 30f, g.y + 10f), 12f, 12f, paint)
+            tmpRect.set(g.x - 58f, g.y - 16f, g.x + 30f, g.y + 10f); c.drawRoundRect(tmpRect, 12f, 12f, paint)
             circle(c, g.x - 72f, g.y - 8f, 21f, g.skin)
             line(c, g.x + 26f, g.y - 4f, g.x + 74f, g.y + 4f, Color.rgb(52, 58, 92), 13f)
             line(c, g.x + 24f, g.y + 6f, g.x + 66f, g.y + 16f, Color.rgb(52, 58, 92), 13f)
             if (g.wound) { // vérfolt a ruhán és a test alatt
                 paint.color = Color.argb(225, 165, 18, 28); paint.style = Paint.Style.FILL
-                c.drawOval(RectF(g.x - 52f, g.y + 2f, g.x + 40f, g.y + 18f), paint)
+                tmpRect.set(g.x - 52f, g.y + 2f, g.x + 40f, g.y + 18f); c.drawOval(tmpRect, paint)
                 paint.color = Color.rgb(195, 24, 36)
-                c.drawOval(RectF(g.x - 24f, g.y - 14f, g.x + 8f, g.y + 4f), paint)
+                tmpRect.set(g.x - 24f, g.y - 14f, g.x + 8f, g.y + 4f); c.drawOval(tmpRect, paint)
             }
             for (i in 0..2) text(c, "⭐", g.x - 72f + sin(t * 6f + i * 2.1f) * 30f,
                 g.y - 44f, 22f, Color.YELLOW, Paint.Align.CENTER)
@@ -1378,7 +1634,7 @@ class NativePubView(
         drawPerson(c, g.x + sway, g.y, g.shirt, g.skin, g.hair, g.hat, seated = g.state == 1, phase = g.phase)
         if (g.wound) { // vérfolt a ruhán csepegéssel
             paint.color = Color.rgb(195, 24, 36); paint.style = Paint.Style.FILL
-            c.drawOval(RectF(g.x + sway - 12f, g.y - 42f, g.x + sway + 14f, g.y - 18f), paint)
+            tmpRect.set(g.x + sway - 12f, g.y - 42f, g.x + sway + 14f, g.y - 18f); c.drawOval(tmpRect, paint)
             line(c, g.x + sway + 4f, g.y - 20f, g.x + sway + 7f, g.y + 4f, Color.rgb(165, 18, 28), 5f)
         }
         if (t < g.hugUntil) text(c, "💗", g.x + sway, g.y - 128f, 28f, Color.WHITE, Paint.Align.CENTER)
@@ -1403,43 +1659,43 @@ class NativePubView(
         }
         if (animalDead) { // elpusztult állat vérfolttal
             paint.color = Color.argb(225, 165, 18, 28); paint.style = Paint.Style.FILL
-            c.drawOval(RectF(animalX - 58f, y - 6f, animalX + 62f, y + 18f), paint)
+            tmpRect.set(animalX - 58f, y - 6f, animalX + 62f, y + 18f); c.drawOval(tmpRect, paint)
             paint.color = body
-            c.drawOval(RectF(animalX - 46f, y - 30f, animalX + 40f, y + 2f), paint)
+            tmpRect.set(animalX - 46f, y - 30f, animalX + 40f, y + 2f); c.drawOval(tmpRect, paint)
             circle(c, animalX + 48f, y - 18f, 19f, body)
-            for (dx in listOf(-30f, -10f, 14f, 30f))
+            for (dx in DEAD_LEG_DX)
                 line(c, animalX + dx, y - 24f, animalX + dx + 6f, y - 58f, body, 9f)
             paint.color = Color.rgb(195, 24, 36)
-            c.drawOval(RectF(animalX - 22f, y - 26f, animalX + 18f, y - 4f), paint)
+            tmpRect.set(animalX - 22f, y - 26f, animalX + 18f, y - 4f); c.drawOval(tmpRect, paint)
             line(c, animalX + 42f, y - 24f, animalX + 54f, y - 12f, Color.BLACK, 4f)
             line(c, animalX + 54f, y - 24f, animalX + 42f, y - 12f, Color.BLACK, 4f)
             return
         }
         paint.color = body; paint.style = Paint.Style.FILL
         val big = animalKind == 4 || animalKind == 6
-        c.drawOval(RectF(animalX - 42f, y - 42f, animalX + 42f, y - 4f), paint)
+        tmpRect.set(animalX - 42f, y - 42f, animalX + 42f, y - 4f); c.drawOval(tmpRect, paint)
         if (animalKind == 6) rect(c, animalX + 28f, y - 104f, 17f, 66f, body) // zsiráfnyak
         circle(c, animalX + 46f, y - if (animalKind == 6) 108f else 48f, 20f, body)
         if (animalKind == 5) { // pingvin hasa
             paint.color = Color.WHITE
-            c.drawOval(RectF(animalX - 24f, y - 40f, animalX + 28f, y - 6f), paint)
+            tmpRect.set(animalX - 24f, y - 40f, animalX + 28f, y - 6f); c.drawOval(tmpRect, paint)
         }
-        for (dx in listOf(-28f, -10f, 16f, 32f))
+        for (dx in LEG_DX)
             line(c, animalX + dx, y - 8f, animalX + dx + sin(t * 12f + dx) * 6f,
                 y + if (big) 30f else 22f, body, 9f)
         line(c, animalX - 40f, y - 38f, animalX - 62f, y - 62f + sin(t * 7f) * 8f, body, 8f)
         circle(c, animalX + 53f, y - if (animalKind == 6) 112f else 52f, 3.5f, Color.BLACK)
         if (animalKind == 3 || animalKind == 5) { // csőr
             paint.color = Color.rgb(232, 161, 58)
-            val p = android.graphics.Path()
-            p.moveTo(animalX + 62f, y - 52f); p.lineTo(animalX + 84f, y - 45f)
-            p.lineTo(animalX + 62f, y - 38f); p.close(); c.drawPath(p, paint)
+            tmpPath.reset()
+            tmpPath.moveTo(animalX + 62f, y - 52f); tmpPath.lineTo(animalX + 84f, y - 45f)
+            tmpPath.lineTo(animalX + 62f, y - 38f); tmpPath.close(); c.drawPath(tmpPath, paint)
         }
         if (animalKind == 0) { // macskafül
             paint.color = body
-            val p = android.graphics.Path()
-            p.moveTo(animalX + 32f, y - 62f); p.lineTo(animalX + 38f, y - 80f); p.lineTo(animalX + 46f, y - 64f); p.close()
-            c.drawPath(p, paint)
+            tmpPath.reset()
+            tmpPath.moveTo(animalX + 32f, y - 62f); tmpPath.lineTo(animalX + 38f, y - 80f); tmpPath.lineTo(animalX + 46f, y - 64f); tmpPath.close()
+            c.drawPath(tmpPath, paint)
         }
         if (animalKind == 2) { // kecskeszarv
             line(c, animalX + 38f, y - 64f, animalX + 26f, y - 86f, Color.rgb(190, 175, 150), 6f)
@@ -1447,7 +1703,7 @@ class NativePubView(
         }
         if (animalWound) { // vérfolt az állaton
             paint.color = Color.rgb(195, 24, 36); paint.style = Paint.Style.FILL
-            c.drawOval(RectF(animalX - 18f, y - 40f, animalX + 20f, y - 14f), paint)
+            tmpRect.set(animalX - 18f, y - 40f, animalX + 20f, y - 14f); c.drawOval(tmpRect, paint)
             line(c, animalX + 2f, y - 16f, animalX + 5f, y + 8f, Color.rgb(165, 18, 28), 5f)
         }
     }
@@ -1459,26 +1715,27 @@ class NativePubView(
         val bx = (g.x - w / 2).coerceIn(12f, W - w - 12f)
         val by = minOf(g.y - 168f, slotY).coerceAtLeast(118f)
         paint.color = Color.argb(238, 255, 252, 240); paint.style = Paint.Style.FILL
-        c.drawRoundRect(RectF(bx, by, bx + w, by + 42f), 14f, 14f, paint)
-        val tail = android.graphics.Path()
-        tail.moveTo(g.x - 8f, by + 40f); tail.lineTo(g.x + 8f, by + 40f); tail.lineTo(g.x, by + 58f); tail.close()
-        c.drawPath(tail, paint)
+        tmpRect.set(bx, by, bx + w, by + 42f); c.drawRoundRect(tmpRect, 14f, 14f, paint)
+        tmpPath.reset()
+        tmpPath.moveTo(g.x - 8f, by + 40f); tmpPath.lineTo(g.x + 8f, by + 40f)
+        tmpPath.lineTo(g.x, by + 58f); tmpPath.close()
+        c.drawPath(tmpPath, paint)
         text(c, label, bx + w / 2, by + 30f, 23f, Color.rgb(45, 30, 18), Paint.Align.CENTER)
     }
 
     private fun drawMenu(c: Canvas) {
         rect(c, 0f, 0f, W, H, Color.argb(150, 15, 8, 4))
         paint.color = Color.rgb(52, 32, 18); paint.style = Paint.Style.FILL
-        c.drawRoundRect(RectF(320f, 52f, 960f, 692f), 24f, 24f, paint)
+        tmpRect.set(320f, 52f, 960f, 692f); c.drawRoundRect(tmpRect, 24f, 24f, paint)
         paint.color = Color.rgb(255, 205, 110); paint.style = Paint.Style.STROKE; paint.strokeWidth = 4f
-        c.drawRoundRect(RectF(320f, 52f, 960f, 692f), 24f, 24f, paint)
+        tmpRect.set(320f, 52f, 960f, 692f); c.drawRoundRect(tmpRect, 24f, 24f, paint)
         text(c, "🦒 GIRAFFE PUB – MENÜ", W / 2, 106f, 34f, Color.rgb(255, 226, 160), Paint.Align.CENTER)
         val items = menuItems()
         for (i in items.indices) {
-            val y0 = 122f + i * 42f
+            val y0 = 118f + i * 39f
             if (i == menuSel) {
                 paint.color = Color.rgb(255, 190, 70); paint.style = Paint.Style.FILL
-                c.drawRoundRect(RectF(345f, y0, 935f, y0 + 39f), 14f, 14f, paint)
+                tmpRect.set(345f, y0, 935f, y0 + 37f); c.drawRoundRect(tmpRect, 14f, 14f, paint)
                 fittedText(c, items[i], W / 2, y0 + 27f, 570f, 22f, 15f, Color.rgb(45, 26, 10))
             } else {
                 fittedText(c, items[i], W / 2, y0 + 27f, 570f, 22f, 15f, Color.rgb(255, 240, 215))
@@ -1490,9 +1747,9 @@ class NativePubView(
     private fun drawRadioBrowser(c: Canvas) {
         rect(c, 0f, 0f, W, H, Color.argb(175, 15, 8, 4))
         paint.color = Color.rgb(46, 30, 18); paint.style = Paint.Style.FILL
-        c.drawRoundRect(RectF(90f, 40f, 1190f, 692f), 24f, 24f, paint)
+        tmpRect.set(90f, 40f, 1190f, 692f); c.drawRoundRect(tmpRect, 24f, 24f, paint)
         paint.color = Color.rgb(255, 205, 110); paint.style = Paint.Style.STROKE; paint.strokeWidth = 4f
-        c.drawRoundRect(RectF(90f, 40f, 1190f, 692f), 24f, 24f, paint)
+        tmpRect.set(90f, 40f, 1190f, 692f); c.drawRoundRect(tmpRect, 24f, 24f, paint)
         val list = filteredStations()
         text(c, "📻 Rádiók böngészése – ${stations.size} állomás", 110f, 92f, 34f,
             Color.rgb(255, 226, 160))
@@ -1501,17 +1758,17 @@ class NativePubView(
         for (i in RADIO_CATS.indices) {
             val x0 = 110f + i * 272f
             val count = when (RADIO_CATS[i].first) {
-                "hu" -> stations.count { it.cat == "hu" }
-                "top" -> stations.count { it.cat == "top" }
+                "hu" -> huCount
+                "top" -> topCount
                 "fav" -> favoriteUuids.size
                 else -> stations.size
             }
             paint.style = Paint.Style.FILL
             paint.color = if (i == rbCat) Color.rgb(255, 190, 70) else Color.rgb(80, 54, 32)
-            c.drawRoundRect(RectF(x0, 108f, x0 + 258f, 152f), 14f, 14f, paint)
+            tmpRect.set(x0, 108f, x0 + 258f, 152f); c.drawRoundRect(tmpRect, 14f, 14f, paint)
             if (i == rbCat) {
                 paint.color = Color.WHITE; paint.style = Paint.Style.STROKE; paint.strokeWidth = 4f
-                c.drawRoundRect(RectF(x0, 108f, x0 + 258f, 152f), 14f, 14f, paint)
+                tmpRect.set(x0, 108f, x0 + 258f, 152f); c.drawRoundRect(tmpRect, 14f, 14f, paint)
             }
             text(c, "${RADIO_CATS[i].second} ($count)", x0 + 129f, 138f, 24f,
                 if (i == rbCat) Color.rgb(45, 26, 10) else Color.rgb(255, 240, 215),
@@ -1519,7 +1776,7 @@ class NativePubView(
         }
         // műfaj-chip
         paint.style = Paint.Style.FILL; paint.color = Color.rgb(80, 54, 32)
-        c.drawRoundRect(RectF(110f, 160f, 520f, 196f), 14f, 14f, paint)
+        tmpRect.set(110f, 160f, 520f, 196f); c.drawRoundRect(tmpRect, 14f, 14f, paint)
         text(c, "🎵 Műfaj: ${RADIO_GENRES[rbGenre].second}  (Menü: váltás)", 128f, 186f, 22f,
             Color.rgb(255, 240, 215))
         fittedText(c, "▶ Most szól: ${currentStation().name} · $radioState",
@@ -1540,21 +1797,18 @@ class NativePubView(
             val selected = pos == rbSel
             if (selected) { // erős fókuszkeret
                 paint.style = Paint.Style.FILL; paint.color = Color.rgb(255, 190, 70)
-                c.drawRoundRect(RectF(104f, y0 - 2f, 1176f, y0 + 38f), 12f, 12f, paint)
+                tmpRect.set(104f, y0 - 2f, 1176f, y0 + 38f); c.drawRoundRect(tmpRect, 12f, 12f, paint)
                 paint.color = Color.WHITE; paint.style = Paint.Style.STROKE; paint.strokeWidth = 4f
-                c.drawRoundRect(RectF(104f, y0 - 2f, 1176f, y0 + 38f), 12f, 12f, paint)
+                tmpRect.set(104f, y0 - 2f, 1176f, y0 + 38f); c.drawRoundRect(tmpRect, 12f, 12f, paint)
             } else if (row % 2 == 0) {
                 paint.style = Paint.Style.FILL; paint.color = Color.argb(60, 255, 235, 200)
-                c.drawRoundRect(RectF(104f, y0 - 2f, 1176f, y0 + 38f), 12f, 12f, paint)
+                tmpRect.set(104f, y0 - 2f, 1176f, y0 + 38f); c.drawRoundRect(tmpRect, 12f, 12f, paint)
             }
             val fg = if (selected) Color.rgb(45, 26, 10) else Color.rgb(255, 240, 215)
             val metaColor = if (selected) Color.rgb(90, 60, 30) else Color.rgb(215, 195, 165)
             text(c, if (idx == radioIdx) "▶" else "${pos + 1}.", 126f, y0 + 27f, 21f, fg)
             fittedText(c, st.name, 470f, y0 + 27f, 560f, 24f, 14f, fg)
-            val meta = listOf(st.country, st.codec +
-                (if (st.bitrate > 0) " ${st.bitrate}k" else ""), st.tags)
-                .filter { it.isNotBlank() }.joinToString(" · ")
-            fittedText(c, meta, 920f, y0 + 27f, 300f, 19f, 12f, metaColor)
+            fittedText(c, st.meta, 920f, y0 + 27f, 300f, 19f, 12f, metaColor)
             text(c, if (st.uuid in favoriteUuids) "⭐" else "☆", 1128f, y0 + 28f, 26f, fg,
                 Paint.Align.CENTER)
         }
@@ -1562,12 +1816,12 @@ class NativePubView(
         if (list.size > RADIO_ROWS) {
             val trackY = 204f; val trackH = RADIO_ROWS * 40f
             paint.style = Paint.Style.FILL; paint.color = Color.argb(90, 255, 235, 200)
-            c.drawRoundRect(RectF(1180f, trackY, 1188f, trackY + trackH), 4f, 4f, paint)
+            tmpRect.set(1180f, trackY, 1188f, trackY + trackH); c.drawRoundRect(tmpRect, 4f, 4f, paint)
             val thumbH = trackH * RADIO_ROWS / list.size
             val thumbY = trackY + (trackH - thumbH) * rbScroll /
                 maxOf(1, list.size - RADIO_ROWS)
             paint.color = Color.rgb(255, 190, 70)
-            c.drawRoundRect(RectF(1179f, thumbY, 1189f, thumbY + thumbH), 5f, 5f, paint)
+            tmpRect.set(1179f, thumbY, 1189f, thumbY + thumbH); c.drawRoundRect(tmpRect, 5f, 5f, paint)
         }
         text(c, "▲▼ választás · ◀▶ kategória · Menü: műfaj · OK: lejátszás · F/⭐: kedvenc · Vissza: menü",
             W / 2, 676f, 21f, Color.rgb(255, 236, 200), Paint.Align.CENTER)

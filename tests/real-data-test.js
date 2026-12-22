@@ -202,8 +202,8 @@ ok(!L.isTransportDelay('Új menetrend lép életbe'), 'téves késésjelzés');
   ok(html.includes(k), 'közlekedés bekötés hiányzik: ' + k));
 
 // 13) Verzió
-ok(html.includes('APP_VERSION = "1.3.4"') && html.includes('APP_VERSION_CODE = 18'),
-  'verzió nem 1.3.4 / code 18');
+ok(html.includes('APP_VERSION = "1.3.5"') && html.includes('APP_VERSION_CODE = 19'),
+  'verzió nem 1.3.5 / code 19');
 
 if (fail) { console.error(fail + ' hiba'); process.exit(1); }
 console.log('REAL_DATA_OK városok=' + L.WEATHER_CITIES.length +

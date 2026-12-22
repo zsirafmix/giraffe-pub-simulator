@@ -72,7 +72,7 @@ ok(kt.includes('DRIVE_VERSION_JSON_FILE_ID'), 'Drive azonosító konstans');
 ok(kt.includes('13DCJxdJh-tr5tEqPxQXihb5O0HxwD0mu'), 'Drive mappa azonosító dokumentálva');
 ok(html.includes('window.AndroidUpdate.check(!!manual'), 'JS natív híd hívás');
 ok(html.includes('id="setDriveVersionId"'), 'Drive azonosító beállítás mező');
-ok(html.includes('APP_VERSION = "1.3.4"') && html.includes('APP_VERSION_CODE = 18'), 'verzió 1.3.4 / code 18');
+ok(html.includes('APP_VERSION = "1.3.5"') && html.includes('APP_VERSION_CODE = 19'), 'verzió 1.3.5 / code 19');
 ok(html.includes('if(window.AndroidUpdate||settings.checkOnStart) checkUpdate(false);'),
   'induláskori ellenőrzés');
 

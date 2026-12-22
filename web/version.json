@@ -1,11 +1,11 @@
 {
   "app": "GIRAFFE PUB SIMULATOR",
-  "version": "1.3.4",
-  "versionCode": 18,
-  "apkUrl": "https://github.com/zsirafmix/giraffe-pub-simulator/releases/download/v1.3.4/giraffe.pub.simulator.v1.3.4.apk",
-  "apkSize": 4915480,
-  "sha256": "6fb200f8eebca5462df1761137447dc49234adf2f7b9d696d85a8913b4c92f56",
-  "apkSha256": "6fb200f8eebca5462df1761137447dc49234adf2f7b9d696d85a8913b4c92f56",
-  "changelog": "v1.3.4: Maximálisan kompatibilis APK HY320 Pro projektorra – a v1.3.3 telepítője 'There was a problem parsing the package' hibát adott. Okok javítva: v1+v2+v3 aláírás együtt ugyanazzal az állandó kulccsal (v1.3.3-ban a v1 séma valójában hiányzott), minSdk 21, targetSdk 28, dex 035, legacy PNG ikonok az adaptive ikon mellé, resources.arsc tömörítetlen (stored), univerzális APK split/natív könyvtár nélkül. Fájlnév: giraffe.pub.simulator.v1.3.4.apk, rövid másolat: gps.apk.",
-  "notes": "v1.3.4: Maximálisan kompatibilis APK HY320 Pro projektorra – a v1.3.3 telepítője 'There was a problem parsing the package' hibát adott. Okok javítva: v1+v2+v3 aláírás együtt ugyanazzal az állandó kulccsal (v1.3.3-ban a v1 séma valójában hiányzott), minSdk 21, targetSdk 28, dex 035, legacy PNG ikonok az adaptive ikon mellé, resources.arsc tömörítetlen (stored), univerzális APK split/natív könyvtár nélkül. Fájlnév: giraffe.pub.simulator.v1.3.4.apk, rövid másolat: gps.apk."
+  "version": "1.3.5",
+  "versionCode": 19,
+  "apkUrl": "https://github.com/zsirafmix/giraffe-pub-simulator/releases/download/v1.3.5/giraffe.pub.simulator.v1.3.5.apk",
+  "apkSize": 4920425,
+  "sha256": "4420495b1ce6c0c3dfd23a31bbdc458b9cdc5d2a376035700c4d6bae798c8b55",
+  "apkSha256": "4420495b1ce6c0c3dfd23a31bbdc458b9cdc5d2a376035700c4d6bae798c8b55",
+  "changelog": "v1.3.5: Teljesítmény-javítás HY320 Pro projektorra (szaggatás/fagyás). Teljesítmény-profilok: Szép 1280x720/30 FPS, Gyors (projektor) 960x540/25 FPS, projektor 854x480/20 FPS max 6 vendég, vészhelyzet 640x360/15 FPS; menüben Automatikus/Gyors/Szép, alap Automatikus, HY320 automatikusan 854x480-on indul. Előrenderelt statikus háttér bitmapben, képkockánként csak mozgó elemek, allokáció-mentes rajzolás, automatikus minőség-csökkentés és watchdog fagyásvédelem. Fájlnév: giraffe.pub.simulator.v1.3.5.apk.",
+  "notes": "v1.3.5: Teljesítmény-javítás HY320 Pro projektorra (szaggatás/fagyás). Teljesítmény-profilok: Szép 1280x720/30 FPS, Gyors (projektor) 960x540/25 FPS, projektor 854x480/20 FPS max 6 vendég, vészhelyzet 640x360/15 FPS; menüben Automatikus/Gyors/Szép, alap Automatikus, HY320 automatikusan 854x480-on indul. Előrenderelt statikus háttér bitmapben, képkockánként csak mozgó elemek, allokáció-mentes rajzolás, automatikus minőség-csökkentés és watchdog fagyásvédelem. Fájlnév: giraffe.pub.simulator.v1.3.5.apk."
 }

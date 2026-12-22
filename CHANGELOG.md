@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.5 – 2026-12-22
+
+- **Teljesítmény-javítás HY320 Pro projektorra:** Oli jelzése szerint szaggatott, aztán teljesen lefagyott. Ok: szoftveres rétegen az egész 1280×720-as jelenet újrarajzolása 30 FPS-sel, képkockánkénti allokációkkal és formázással.
+- **Profilok:** Szép 1280×720/30 FPS/16 vendég; Gyors (projektor) 960×540/25 FPS/8 vendég; projektor 854×480/20 FPS/6 vendég; vészhelyzet 640×360/15 FPS/5 vendég. Menü → „⚡ Teljesítmény: Automatikus / Gyors (projektor) / Szép” (alap Automatikus, mentődik); HY320/projektor/low-RAM automatikusan 854×480-on indul, leanback/TV/gyenge eszköz 960×540-en.
+- **Előrenderelt statikus háttér** bitmapben (fal/padló/lámpák/cím/ablak/zenegép-test/polc/asztalok), képkockánként csak mozgó elemek offscreen bitmapbe, egyetlen skálázott bitmap a képernyőre; bitmap-újrahasznosítás szintváltáskor és kilépéskor.
+- **Allokáció-mentes rajzolás:** újrahasznosított Paint/RectF/Path, cache-elt óra/hírcsík/rádiósáv/szűrt állomáslista/állomás-meta, helyben rendezés; gyenge profilon nincs anti-alias/árnyék, kevesebb csapadék/vércsepp/buborék, háttérzaj 11025 Hz-en.
+- **Automatikus minőség-csökkentés + watchdog:** EMA képkocka-idő alapján tartós lassulásnál szintcsökkentés, gyorsulásnál Automatikus módban visszaemelés hiszterézissel; dt-korlát és ütemezés torlódás nélkül; hiba esetén szintcsökkentéssel folytatódik, nem fagy le.
+- Web motor változatlan (csak verzió). Teszt: `tests/native-performance-test.js` (profilok, eszközészlelés, előrenderelés, allokáció-mentesség, watchdog, terhelésarány); összesen 21 JS teszt.
+- Verzió: 1.3.5, versionCode 19. Fájlnév: `giraffe.pub.simulator.v1.3.5.apk`.
+
 ## 1.3.4 – 2026-12-22
 
 - **„There was a problem parsing the package” javítása (HY320 Pro):** Oli fotója alapján a v1.3.3 nem települt a projektorra. Ellenőrzött okok: az apksigner szerint a v1.3.3-ban a **v1 (JAR) aláírás false** volt (csak v2/v3 készült, minSdk 24 mellett az AGP kihagyta a v1-et), minSdk 24 / targetSdk 35, dex verzió 037 (API 24+), és csak v26 adaptive ikon volt, legacy PNG ikon nélkül.
