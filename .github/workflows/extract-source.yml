@@ -1,0 +1,38 @@
+name: Extract source v1.3.2
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract source zip
+        run: |
+          set -eux
+          unzip -l GIRAFFE-PUB-SIMULATOR-SOURCE.zip
+          cp .github/workflows/pages.yml /tmp/pages.yml
+          cp .github/workflows/extract-source.yml /tmp/extract-source.yml
+          mkdir -p /tmp/src
+          unzip -o GIRAFFE-PUB-SIMULATOR-SOURCE.zip -d /tmp/src
+          src=/tmp/src
+          count=$(find /tmp/src -mindepth 1 -maxdepth 1 | wc -l)
+          if [ "$count" = "1" ]; then
+            only=$(find /tmp/src -mindepth 1 -maxdepth 1)
+            if [ -d "$only" ] && [ -f "$only/version.json" ]; then src="$only"; fi
+          fi
+          cp -a "$src"/. .
+          mkdir -p .github/workflows
+          cp /tmp/pages.yml .github/workflows/pages.yml
+          cp /tmp/extract-source.yml .github/workflows/extract-source.yml
+          find .github/workflows -type f ! -name 'pages.yml' ! -name 'extract-source.yml' -delete
+          rm -f GIRAFFE-PUB-SIMULATOR-SOURCE.zip
+          ls -la .github/workflows
+          cat version.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Release GIRAFFE PUB SIMULATOR v1.3.2"
+          git push
