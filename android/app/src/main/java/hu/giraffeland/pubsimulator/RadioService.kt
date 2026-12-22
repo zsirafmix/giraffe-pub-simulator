@@ -16,7 +16,7 @@ class RadioService : Service() {
         val name = intent?.getStringExtra("name") ?: "Rádió"
         val channelId = "radio"
         if (Build.VERSION.SDK_INT >= 26) {
-            val nm = getSystemService(NotificationManager::class.java)
+            val nm = getSystemService(android.content.Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(
                 NotificationChannel(channelId, "Rádió", NotificationManager.IMPORTANCE_LOW)
             )

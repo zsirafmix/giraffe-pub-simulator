@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.media.AudioAttributes
+import android.media.AudioManager
+import android.os.Build
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.MediaPlayer
@@ -27,7 +29,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * GIRAFFE PUB SIMULATOR – natív mód (v1.3.3).
+ * GIRAFFE PUB SIMULATOR – natív mód (v1.3.4).
  *
  * WebView nélkül, natív Kotlin Canvas-szal rajzolja a kocsmát 1280x720
  * belső felbontásban. Azért készült, mert a HY320 Pro projektoron a
@@ -739,16 +741,26 @@ class NativePubView(
                 try {
                     val minBuf = AudioTrack.getMinBufferSize(rate,
                         AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
-                    val at = AudioTrack.Builder()
-                        .setAudioAttributes(AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_MEDIA)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                        .setAudioFormat(AudioFormat.Builder()
-                            .setSampleRate(rate)
-                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-                        .setBufferSizeInBytes(maxOf(minBuf, rate))
-                        .build()
+                    // AudioTrack.Builder/AudioFormat.Builder API 23+;
+                    // API 21-22-n a régi konstruktor (STREAM_MUSIC).
+                    @Suppress("DEPRECATION")
+                    val at = if (Build.VERSION.SDK_INT >= 23) {
+                        AudioTrack.Builder()
+                            .setAudioAttributes(AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                            .setAudioFormat(AudioFormat.Builder()
+                                .setSampleRate(rate)
+                                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+                            .setBufferSizeInBytes(maxOf(minBuf, rate))
+                            .build()
+                    } else {
+                        AudioTrack(AudioManager.STREAM_MUSIC, rate,
+                            AudioFormat.CHANNEL_OUT_MONO,
+                            AudioFormat.ENCODING_PCM_16BIT,
+                            maxOf(minBuf, rate), AudioTrack.MODE_STREAM)
+                    }
                     track = at; at.play()
                     val rnd = Random(42)
                     var lp = 0.0; var lp2 = 0.0
@@ -1037,7 +1049,7 @@ class NativePubView(
             circle(c, x, 84f, 17f, Color.rgb(255, 240, 190))
         }
         text(c, "🦒 GIRAFFE PUB", 36f, 58f, 40f, Color.rgb(255, 226, 160))
-        text(c, "v1.3.3 · NATÍV MÓD", 38f, 92f, 22f, Color.rgb(255, 240, 210))
+        text(c, "v1.3.4 · NATÍV MÓD", 38f, 92f, 22f, Color.rgb(255, 240, 210))
         val clock = SimpleDateFormat("HH:mm", Locale("hu")).format(Date())
         text(c, clock, W - 36f, 58f, 40f, Color.rgb(255, 226, 160), Paint.Align.RIGHT)
 

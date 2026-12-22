@@ -155,7 +155,10 @@ class MainActivity : Activity() {
                 origin: String?, callback: GeolocationPermissions.Callback?
             ) {
                 // Csak a felhasználó kifejezett kérésére (JS geolocation hívás).
-                if (checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
+                // checkSelfPermission/requestPermissions API 23+; API 21-22-n
+                // a jogosultság telepítéskor megvan.
+                if (Build.VERSION.SDK_INT < 23 ||
+                    checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
                     android.content.pm.PackageManager.PERMISSION_GRANTED) {
                     callback?.invoke(origin, true, false)
                 } else {

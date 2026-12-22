@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080, user-scalable=no">
+<title>GIRAFFE PUB SIMULATOR – LG webOS</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="safe">
+  <div id="topbar">
+    <div id="brand">&#129426; GIRAFFE PUB <span id="ver">webOS v1.0.0</span></div>
+    <div id="clock"></div>
+    <div id="deviceInfo"></div>
+  </div>
+
+  <!-- FŐMENÜ -->
+  <div id="screen-menu" class="screen">
+    <h1>GIRAFFE PUB SIMULATOR</h1>
+    <p class="subtitle">A kocsma, amely sosem zár be.</p>
+    <div class="menuList">
+      <button class="focusable menuBtn" data-action="pub">🍺 Belépés a kocsmába</button>
+      <button class="focusable menuBtn" data-action="radio">📻 Rádióállomások</button>
+      <button class="focusable menuBtn" data-action="compat">🧪 Kompatibilitási teszt</button>
+      <button class="focusable menuBtn" data-action="settings">⚙️ Beállítások</button>
+      <button class="focusable menuBtn" data-action="exit">🚪 Kilépés</button>
+    </div>
+    <p class="hint">Távirányító: nyilak + OK &nbsp;•&nbsp; Vissza gomb: előző képernyő &nbsp;•&nbsp; Magic Remote: mutatás és kattintás</p>
+  </div>
+
+  <!-- KOCSMA -->
+  <div id="screen-pub" class="screen hidden">
+    <canvas id="scene" width="1728" height="820"></canvas>
+    <div id="pubBar">
+      <button class="focusable barBtn" data-action="menu">🏠 Főmenü</button>
+      <button class="focusable barBtn" data-action="radioToggle" id="radioToggleBtn">📻 Rádió: ki</button>
+      <button class="focusable barBtn" data-action="nextStation">⏭ Következő állomás</button>
+      <button class="focusable barBtn" data-action="event">🎉 Esemény</button>
+      <span id="stationLabel"></span>
+    </div>
+  </div>
+
+  <!-- RÁDIÓ -->
+  <div id="screen-radio" class="screen hidden">
+    <h2>📻 Rádióállomások</h2>
+    <div id="stationList" class="menuList"></div>
+    <button class="focusable menuBtn" data-action="menu">🏠 Vissza a főmenübe</button>
+  </div>
+
+  <!-- KOMPATIBILITÁSI TESZT -->
+  <div id="screen-compat" class="screen hidden">
+    <h2>🧪 Kompatibilitási teszt</h2>
+    <div id="compatResults"></div>
+    <button class="focusable menuBtn" data-action="runCompat">▶ Teszt futtatása</button>
+    <button class="focusable menuBtn" data-action="menu">🏠 Vissza a főmenübe</button>
+  </div>
+
+  <!-- BEÁLLÍTÁSOK -->
+  <div id="screen-settings" class="screen hidden">
+    <h2>⚙️ Beállítások</h2>
+    <div class="menuList">
+      <button class="focusable menuBtn" data-action="toggleGuests" id="guestsBtn">Vendégek száma: közepes</button>
+      <button class="focusable menuBtn" data-action="toggleBubbles" id="bubblesBtn">Szövegbuborékok: be</button>
+      <button class="focusable menuBtn" data-action="toggleRealData" id="realDataBtn">Valós időjárás és hírek: be</button>
+      <button class="focusable menuBtn" data-action="menu">🏠 Vissza a főmenübe</button>
+    </div>
+  </div>
+
+  <!-- KILÉPÉS -->
+  <div id="exitDialog" class="hidden">
+    <div id="exitBox">
+      <p>Biztosan kilépsz a kocsmából?</p>
+      <button class="focusable menuBtn" data-action="exitYes">Igen, kilépek</button>
+      <button class="focusable menuBtn" data-action="exitNo">Nem, maradok</button>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden"></div>
+</div>
+<audio id="radioAudio" preload="none"></audio>
+<script src="js/webostv.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

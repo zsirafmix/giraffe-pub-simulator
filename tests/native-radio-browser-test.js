@@ -14,12 +14,12 @@ let fails = 0;
 function ok(cond, msg) { if (!cond) { console.error('FAIL:', msg); fails++; } }
 
 // verzió
-ok(html.includes('APP_VERSION = "1.3.3"') && html.includes('APP_VERSION_CODE = 17'),
-  'verzió nem 1.3.3 / code 17');
-ok(html.includes('>v1.3.3</span>'), 'HUD verzióbadge nem 1.3.3');
-ok(gradle.includes('versionCode = 17') && gradle.includes('versionName = "1.3.3"'),
-  'Gradle verzió nem 1.3.3 / code 17');
-ok(native.includes('v1.3.3 · NATÍV MÓD'), 'natív verziókijelzés nem 1.3.3');
+ok(html.includes('APP_VERSION = "1.3.4"') && html.includes('APP_VERSION_CODE = 18'),
+  'verzió nem 1.3.4 / code 18');
+ok(html.includes('>v1.3.4</span>'), 'HUD verzióbadge nem 1.3.4');
+ok(gradle.includes('versionCode = 18') && gradle.includes('versionName = "1.3.4"'),
+  'Gradle verzió nem 1.3.4 / code 18');
+ok(native.includes('v1.3.4 · NATÍV MÓD'), 'natív verziókijelzés nem 1.3.4');
 
 // --- állomáslista teljessége: asset == web motor listája ---
 function extract(re, label) {

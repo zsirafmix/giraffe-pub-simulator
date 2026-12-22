@@ -5,7 +5,7 @@
 Vektorgrafikus magyar kocsmaszimulátor: végtelenített, önálló életet élő interaktív rajzfilm procedurálisan generált vendégekkel, beszélgetésekkel, valódi internetes rádióval, abszurd eseményekkel, állatokkal, napszakkal és időjárással. Böngészőben, Android telefonon/tableten, Android TV-n és projektoron is fut.
 
 - **Élő webes változat (GitHub Pages):** https://zsirafmix.github.io/giraffe-pub-simulator/
-- **Verzió:** 1.3.3 (a felületen is látszik: HUD-ban a cím mellett és a gyorsmenüben, „v1.3.3” formában)
+- **Verzió:** 1.3.4 (a felületen is látszik: HUD-ban a cím mellett és a gyorsmenüben, „v1.3.4” formában)
 - **Android package:** `hu.giraffeland.pubsimulator`
 
 ## Natív mód Androidon (1.2.0-tól) – projektorra/TV-re
@@ -178,3 +178,10 @@ A `your_files/giraffe-pub-simulator/` mappában: APK, AAB, WEB zip, SOURCE zip, 
 - APK fájlnév: `giraffe.pub.simulator.v1.3.3.apk` (pontok, szóköz nélkül).
 - Állandó aláírókulcs: `android/keystore/giraffe-pub.keystore` (alias `giraffe-pub`, jelszó `giraffepub123`). Korábban verziónként változott a debug kulcs, ezért nem települt frissítésként HY320 Pro projektorra; a régi változatot egyszer törölni kell, utána minden frissítés törlés nélkül megy. A kulcsot soha ne cseréld le.
 - Frissítés: menü → „🔄 Frissítés ellenőrzése (Drive)” – a Drive könyvtárat nézi (https://drive.google.com/drive/folders/13DCJxdJh-tr5tEqPxQXihb5O0HxwD0mu), tartalék GitHub. A könyvtárnak és a fájloknak linkkel elérhetőnek kell lenniük; új kiadásnál elég az APK-t feltölteni a mappába verziós fájlnévvel, a `version.json` frissítése ajánlott.
+
+## v1.3.4 – maximálisan kompatibilis APK (HY320 Pro parse-hiba)
+
+- Oli fotója alapján a v1.3.3 telepítője „There was a problem parsing the package” hibát adott a HY320 Pro projektoron. Ellenőrizve: a v1.3.3 APK-ban az apksigner szerint a **v1 (JAR) aláírás false** volt (csak v2/v3), minSdk 24 / targetSdk 35, dex 037, és csak v26 adaptive ikon volt legacy PNG nélkül.
+- Javítás: **v1+v2+v3 aláírás együtt** ugyanazzal az állandó kulccsal, **minSdk 21, targetSdk 28**, dex 035, core library desugaring, Java/Kotlin 1.8 cél, legacy PNG launcher ikonok (mdpi–xxxhdpi) az adaptive ikon mellé, `resources.arsc` tömörítetlen (stored), univerzális APK split és natív könyvtár nélkül, zipalign.
+- API 21 feletti hívások védve: jogosultságkérés (API 23), AudioTrack/AudioFormat Builder (API 23, régi konstruktor tartalékkal), NotificationChannel/WebView-csomag (API 26), canRequestPackageInstalls (API 26), longVersionCode (API 28).
+- Fájlnév: `giraffe.pub.simulator.v1.3.4.apk`, rövid másolat ugyanazzal a tartalommal: `gps.apk`.
