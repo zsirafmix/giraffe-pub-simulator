@@ -1,0 +1,36 @@
+name: extract
+on:
+  push:
+    paths: ['.github/workflows/extract.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract source zip
+        run: |
+          set -e
+          rm -rf /tmp/x && mkdir -p /tmp/x
+          unzip -o GIRAFFE-PUB-SIMULATOR-SOURCE.zip -d /tmp/x
+          ls -la /tmp/x
+          SRC=/tmp/x
+          count=$(find /tmp/x -mindepth 1 -maxdepth 1 | wc -l)
+          if [ "$count" = "1" ]; then
+            only=$(find /tmp/x -mindepth 1 -maxdepth 1)
+            if [ -d "$only" ] && [ -f "$only/version.json" ]; then SRC="$only"; fi
+          fi
+          echo "SRC=$SRC"
+          test -f "$SRC/version.json"
+          rsync -a --delete --exclude=.git --exclude=GIRAFFE-PUB-SIMULATOR-SOURCE.zip --exclude=.github/workflows/extract.yml "$SRC"/ ./
+          rm -f GIRAFFE-PUB-SIMULATOR-SOURCE.zip .github/workflows/extract.yml
+          ls -la .github/workflows/
+          cat version.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "GIRAFFE PUB SIMULATOR v1.3.6"
+          git push
