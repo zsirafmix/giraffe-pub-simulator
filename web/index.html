@@ -122,7 +122,7 @@ body.paused #pausedBadge{display:block}
 
   <div id="hud">
     <span class="brand">🦒 GIRAFFE PUB</span>
-    <span class="versionBadge" id="versionBadge" title="Alkalmazás verziója">v1.3.5</span>
+    <span class="versionBadge" id="versionBadge" title="Alkalmazás verziója">v1.3.6</span>
     <span class="pill" id="hudClock">🕐 17:00 · 1. nap</span>
     <span class="pill" id="hudPhase">Este</span>
     <span class="pill" id="hudMoney">💰 0 Ft</span>
@@ -174,7 +174,7 @@ body.paused #pausedBadge{display:block}
         <button data-action="close">✕ Bezárás (Esc)</button>
       </div>
       <p class="hint">Navigáció: ↑/↓ vagy D-pad, OK/Enter választ, Esc/Vissza bezár.<br>
-      GIRAFFE PUB SIMULATOR <span id="quickVersion">v1.3.5</span></p>
+      GIRAFFE PUB SIMULATOR <span id="quickVersion">v1.3.6</span></p>
     </div>
   </div>
 
@@ -321,8 +321,8 @@ body.paused #pausedBadge{display:block}
 
 <script>
 "use strict";
-var APP_VERSION = "1.3.5";
-var APP_VERSION_CODE = 19;
+var APP_VERSION = "1.3.6";
+var APP_VERSION_CODE = 20;
 var $ = function(id){ return document.getElementById(id); };
 var clamp = function(v,a,b){ return Math.max(a, Math.min(b, v)); };
 var rand = function(a,b){ return a + Math.random()*(b-a); };
@@ -6988,6 +6988,27 @@ function parseDriveFolder(html){
   }
   return entries;
 }
+function isUsableApkUrl(url){
+  var u=String(url||"").trim();
+  if(u.indexOf("https://")!==0&&u.indexOf("http://")!==0) return false;
+  var low=u.toLowerCase();
+  return low.indexOf("csereld")<0&&low.indexOf("placeholder")<0&&
+    low.indexOf("pelda")<0&&low.indexOf("example.")<0;
+}
+function updateCandidates(driveInfo,githubInfo){
+  /* v1.3.6: csak újabb, érvényes APK-című jelöltek; frissebb elöl,
+     azonos verziónál a GitHub (közvetlen Release-link) az első,
+     a Drive a tartalék. Régi/helyőrző Drive nem állítja meg. */
+  var all=[driveInfo,githubInfo].filter(function(info){
+    return info&&isUsableApkUrl(info.apkUrl)&&isNewerVersion(info);
+  });
+  all.sort(function(a,b){
+    var byVersion=compareVersions(b.version,a.version);
+    if(byVersion) return byVersion;
+    return (a===githubInfo?0:1)-(b===githubInfo?0:1);
+  });
+  return all;
+}
 function infoFromDriveFolder(entries){
   var apk=null;
   entries.forEach(function(e){
@@ -7062,15 +7083,11 @@ function checkUpdate(manual){
   }).then(function(data){ return parseVersionInfo(data); }).catch(function(){ return null; });
   Promise.all([driveFolderCheck,githubCheck]).then(function(res){
     var driveInfo=res[0], githubInfo=res[1];
-    var info=null;
-    if(driveInfo&&githubInfo){
-      if(compareVersions(githubInfo.version,driveInfo.version)>0){ info=githubInfo; }
-      else { info=driveInfo; src={name:"Google Drive könyvtár"}; }
-    }else if(driveInfo){ info=driveInfo; src={name:"Google Drive könyvtár"}; }
-    else if(githubInfo){ info=githubInfo; }
-    if(!info) throw new Error("a Drive könyvtár és a GitHub tartalék sem érhető el");
-    if(!info) throw new Error("hibás version.json tartalom");
-    var newer=isNewerVersion(info);
+    var candidates=updateCandidates(driveInfo,githubInfo);
+    var info=candidates[0]||driveInfo||githubInfo;
+    if(!info) throw new Error("egyik forrás sem érhető el");
+    src={name:info===driveInfo?"Google Drive könyvtár":"GitHub (tartalék)"};
+    var newer=candidates.length>0;
     var esc=function(x){ return String(x).replace(/</g,"&lt;"); };
     $("updateResult").innerHTML=(newer
       ?"🆕 Új verzió elérhető: <b>"+esc(info.version)+"</b> (jelenlegi: "+APP_VERSION+", forrás: "+esc(src.name)+")"
@@ -7080,7 +7097,7 @@ function checkUpdate(manual){
         " <span class='hint'>Androidon az app magától letölti, telepíti, majd törli a fájlt.</span>":"");
     if(newer) toast("🆕 Új verzió: "+info.version);
   }).catch(function(err){
-    var msg="⚠ Nem sikerült ellenőrizni ("+src.name+": "+err.message+"). Jelenlegi verzió: "+APP_VERSION;
+    var msg="⚠ Frissítés nem ellenőrizhető.";
     $("updateResult").textContent=msg;
     if(manual) toast(msg,5);
   });

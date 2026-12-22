@@ -12,9 +12,9 @@ let fails = 0;
 function ok(cond, msg) { if (!cond) { console.error('FAIL:', msg); fails++; } }
 
 // verzió
-ok(html.includes('APP_VERSION = "1.3.5"') && html.includes('APP_VERSION_CODE = 19'),
-  'verzió nem 1.3.5 / code 19');
-ok(native.includes('v1.3.5 · NATÍV MÓD'), 'natív verziókijelzés nem 1.3.5');
+ok(html.includes('APP_VERSION = "1.3.6"') && html.includes('APP_VERSION_CODE = 20'),
+  'verzió nem 1.3.6 / code 20');
+ok(native.includes('v1.3.6 · NATÍV MÓD'), 'natív verziókijelzés nem 1.3.6');
 
 // profilok: felbontás / FPS / vendégkorlát
 ok(native.includes('val PERF_W = intArrayOf(1280, 960, 854, 640)'), 'PERF_W szintek');

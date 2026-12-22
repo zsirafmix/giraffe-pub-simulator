@@ -237,7 +237,7 @@ class MainActivity : Activity() {
                 launchInstaller(apk)
             } else {
                 // Engedély továbbra sincs: a letöltött fájl törlődik.
-                cleanupDownloadedApk("Telepítési engedély nélkül a frissítés nem telepíthető. A letöltött fájlt töröltem.")
+                cleanupDownloadedApk("⚠ Telepítés megszakítva.")
             }
             return
         }
@@ -257,7 +257,7 @@ class MainActivity : Activity() {
         val deleted = UpdateCleanupReceiver.deleteDownloadedApks(this)
         downloadedApk = null
         if (message != null) toastJs(message)
-        else if (deleted > 0) toastJs("A letöltött frissítő fájlt töröltem.")
+        else if (deleted > 0) toastJs("Letöltött fájl törölve.")
     }
 
     private fun launchInstaller(apk: File) {
@@ -273,10 +273,14 @@ class MainActivity : Activity() {
     }
 
     private fun toastJs(msg: String) {
-        // Natív módban nincs WebView: rendszer-toast mutatja az üzenetet.
+        // Natív módban nincs WebView: kis alsó állapotsáv mutatja az
+        // üzenetet (v1.3.6, max 2 sor) – nem óriási rendszer-toast,
+        // ami projektoron kitakarta a képernyő nagy részét.
+        val nv = nativeView
+        if (nv != null) { runOnUiThread { nv.showStatus(msg) }; return }
         if (!::web.isInitialized) {
             runOnUiThread {
-                android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()
             }
             return
         }
@@ -474,30 +478,27 @@ class MainActivity : Activity() {
                         val (url, _) = UpdateLogic.resolveSource(driveFileId, customUrl)
                         githubInfo = UpdateLogic.parseVersionJson(fetchText(url))
                     } catch (e: Exception) { if (driveInfo == null && driveError == null) driveError = e }
-                    val info = when {
-                        driveInfo != null && githubInfo != null ->
-                            if (UpdateLogic.compareVersions(githubInfo.version, driveInfo.version) > 0) {
-                                sourceName = "GitHub (tartalék)"; githubInfo
-                            } else driveInfo
-                        driveInfo != null -> driveInfo
-                        githubInfo != null -> { sourceName = "GitHub (tartalék)"; githubInfo }
-                        else -> throw IllegalStateException(
-                            "a Drive könyvtár nem érhető el" +
-                            (driveError?.let { " (${friendlyError(it)})" } ?: "") +
-                            ", és a GitHub tartalék sem válaszolt. " +
-                            "Ellenőrizd az internetet és a Drive megosztást: " +
-                            UpdateConfig.DRIVE_FOLDER_URL)
+                    if (driveInfo == null && githubInfo == null) {
+                        throw IllegalStateException("egyik forrás sem érhető el")
                     }
                     val pkg = packageManager.getPackageInfo(packageName, 0)
                     val currentVersion = pkg.versionName ?: ""
                     val currentCode = if (Build.VERSION.SDK_INT >= 28)
                         pkg.longVersionCode.toInt() else @Suppress("DEPRECATION") pkg.versionCode
-                    if (!UpdateLogic.isNewer(currentCode, currentVersion, info)) {
-                        val msg = "Naprakész vagy: $currentVersion verzió (forrás: $sourceName)."
+                    // v1.3.6: jelöltlista – Drive régi/helyőrző
+                    // version.json esetén a GitHub jelölt kerül előre;
+                    // letöltési hibánál a következő jelölt próbálkozik.
+                    val candidates = UpdateLogic.updateCandidates(
+                        driveInfo, githubInfo, currentCode, currentVersion)
+                    if (candidates.isEmpty()) {
+                        val msg = "✅ Naprakész: $currentVersion"
                         updateResultJs("uptodate", msg)
-                        if (manual) toastJs("✅ $msg")
+                        if (manual) toastJs(msg)
                         return@thread
                     }
+                    val info = candidates[0]
+                    sourceName = if (info === driveInfo) "Google Drive könyvtár"
+                        else "GitHub (tartalék)"
                     val sizeMb = if (info.apkSize > 0)
                         String.format("%.1f MB", info.apkSize / 1048576.0) else "ismeretlen méret"
                     updateResultJs("available",
@@ -514,14 +515,15 @@ class MainActivity : Activity() {
                                 "\n\nLetöltés után SHA-256 ellenőrzés történik, " +
                                 "telepítés után a letöltött fájl törlődik. A mentéseid megmaradnak."
                             )
-                            .setPositiveButton("Letöltés és telepítés") { _, _ -> downloadAndInstall(info) }
+                            .setPositiveButton("Letöltés és telepítés") { _, _ -> downloadAndInstall(candidates) }
                             .setNegativeButton("Később", null)
                             .show()
                     }
                 } catch (e: Exception) {
-                    val msg = "A frissítés nem ellenőrizhető ($sourceName): ${friendlyError(e)}"
+                    // Rövid üzenet projektorra (max 1 sor).
+                    val msg = "⚠ Frissítés nem ellenőrizhető."
                     updateResultJs("error", msg)
-                    if (manual) toastJs("⚠ $msg")
+                    if (manual) toastJs(msg)
                 }
             }
         }
@@ -538,8 +540,7 @@ class MainActivity : Activity() {
             val type = conn.contentType ?: ""
             val body = conn.inputStream.bufferedReader().use { it.readText() }
             if (type.contains("text/html") || body.trimStart().startsWith("<")) {
-                throw IllegalStateException(
-                    "a Drive nem a fájlt adta vissza (megosztás vagy azonosító hibás lehet)")
+                throw IllegalStateException("nem fájl érkezett (HTML)")
             }
             return body
         }
@@ -576,66 +577,79 @@ class MainActivity : Activity() {
             throw IllegalStateException("túl sok átirányítás")
         }
 
-        private fun downloadAndInstall(info: VersionInfo) {
-            if (info.apkUrl.isBlank()) {
-                toastJs("Nincs APK letöltési cím a version.json-ban."); return
-            }
+        /**
+         * Letöltés jelöltlistából (v1.3.6): ha az első forrás
+         * (Drive) HTML-t ad APK helyett, helyőrző a link, vagy
+         * méret/hash nem egyezik, automatikusan a következő
+         * jelölt (GitHub Release) töltődik. Hiba csak akkor
+         * jelenik meg – röviden –, ha minden forrás sikertelen.
+         */
+        private fun downloadAndInstall(candidates: List<VersionInfo>) {
+            if (candidates.isEmpty()) { toastJs("⚠ Nincs letölthető frissítés."); return }
             thread {
                 val dir = UpdateCleanupReceiver.updatesDir(this@MainActivity).apply { mkdirs() }
                 val apk = File(dir, "giraffe.pub.simulator.update.apk")
-                try {
-                    toastJs("⬇ Frissítés letöltése…")
-                    downloadApk(info.apkUrl, apk)
-                    if (info.apkSize > 0 && apk.length() != info.apkSize) {
-                        apk.delete()
-                        toastJs("⚠ A letöltött fájl mérete nem egyezik, telepítés megszakítva. A fájlt töröltem.")
+                var lastError: Exception? = null
+                for ((index, info) in candidates.withIndex()) {
+                    try {
+                        toastJs(if (index == 0) "⬇ Frissítés letöltése…"
+                            else "⬇ Tartalék forrás (GitHub)…")
+                        downloadApk(info.apkUrl, apk)
+                        // HTML hibaoldal kiszűrése: APK = ZIP (PK jel).
+                        val head = ByteArray(4)
+                        val headLen = apk.inputStream().use { it.read(head) }
+                        if (headLen < 4 || !UpdateLogic.looksLikeApk(head)) {
+                            throw IllegalStateException("nem APK érkezett (HTML)")
+                        }
+                        if (info.apkSize > 0 && apk.length() != info.apkSize) {
+                            throw IllegalStateException("méret nem egyezik")
+                        }
+                        if (info.sha256.isNotBlank()) {
+                            val digest = MessageDigest.getInstance("SHA-256")
+                            apk.inputStream().use { stream ->
+                                val buf = ByteArray(8192); var n: Int
+                                while (stream.read(buf).also { n = it } > 0)
+                                    digest.update(buf, 0, n)
+                            }
+                            val actual = digest.digest()
+                                .joinToString("") { "%02x".format(it) }
+                            if (!UpdateLogic.hashMatches(actual, info.sha256)) {
+                                throw IllegalStateException("SHA-256 nem egyezik")
+                            }
+                        }
+                        downloadedApk = apk
+                        runOnUiThread {
+                            if (canInstallPackages()) {
+                                launchInstaller(apk)
+                            } else {
+                                updateAwaitingPermission = true
+                                android.app.AlertDialog.Builder(this@MainActivity)
+                                    .setTitle("Telepítési engedély kell")
+                                    .setMessage(
+                                        "A frissítés telepítéséhez engedélyezd az " +
+                                        "„Ismeretlen alkalmazások telepítése” lehetőséget ehhez az apphoz. " +
+                                        "Visszatéréskor folytatom a telepítést.")
+                                    .setPositiveButton("Beállítások megnyitása") { _, _ ->
+                                        val intent = Intent(
+                                            android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                            android.net.Uri.parse("package:$packageName")
+                                        )
+                                        startActivity(intent)
+                                    }
+                                    .setNegativeButton("Mégse") { _, _ ->
+                                        updateAwaitingPermission = false
+                                        cleanupDownloadedApk("Telepítés megszakítva.")
+                                    }
+                                    .show()
+                            }
+                        }
                         return@thread
+                    } catch (e: Exception) {
+                        lastError = e
+                        apk.delete() // részleges/HTML fájl nem marad
                     }
-                    if (info.sha256.isNotBlank()) {
-                        val digest = MessageDigest.getInstance("SHA-256")
-                        apk.inputStream().use { s ->
-                            val buf = ByteArray(8192); var n: Int
-                            while (s.read(buf).also { n = it } > 0) digest.update(buf, 0, n)
-                        }
-                        val actual = digest.digest().joinToString("") { "%02x".format(it) }
-                        if (!UpdateLogic.hashMatches(actual, info.sha256)) {
-                            apk.delete()
-                            toastJs("⚠ SHA-256 ellenőrzés sikertelen, telepítés megszakítva. A fájlt töröltem.")
-                            return@thread
-                        }
-                    }
-                    downloadedApk = apk
-                    runOnUiThread {
-                        if (canInstallPackages()) {
-                            launchInstaller(apk)
-                        } else {
-                            // REQUEST_INSTALL_PACKAGES engedély kérése a beállításokban;
-                            // visszatéréskor onResume folytatja vagy törli a fájlt.
-                            updateAwaitingPermission = true
-                            android.app.AlertDialog.Builder(this@MainActivity)
-                                .setTitle("Telepítési engedély kell")
-                                .setMessage(
-                                    "A frissítés telepítéséhez engedélyezd az " +
-                                    "„Ismeretlen alkalmazások telepítése” lehetőséget ehhez az apphoz. " +
-                                    "Visszatéréskor folytatom a telepítést.")
-                                .setPositiveButton("Beállítások megnyitása") { _, _ ->
-                                    val intent = Intent(
-                                        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                        android.net.Uri.parse("package:$packageName")
-                                    )
-                                    startActivity(intent)
-                                }
-                                .setNegativeButton("Mégse") { _, _ ->
-                                    updateAwaitingPermission = false
-                                    cleanupDownloadedApk("Telepítés megszakítva, a letöltött fájlt töröltem.")
-                                }
-                                .show()
-                        }
-                    }
-                } catch (e: Exception) {
-                    apk.delete()
-                    toastJs("⚠ Letöltési hiba: ${friendlyError(e)}. A részleges fájlt töröltem, mentéseid épek.")
                 }
+                toastJs("⚠ Frissítés sikertelen. Próbáld később.")
             }
         }
 
@@ -646,15 +660,21 @@ class MainActivity : Activity() {
             if (type.contains("text/html")) {
                 val html = conn.inputStream.bufferedReader().use { it.readText() }
                 conn.disconnect()
-                val confirm = Regex("confirm=([0-9A-Za-z_-]+)").find(html)?.groupValues?.get(1)
-                    ?: throw IllegalStateException(
-                        "a Drive nem a fájlt adta vissza (megosztás vagy azonosító hibás lehet)")
-                val sep = if (url.contains("?")) "&" else "?"
-                conn = openFollowingRedirects("$url${sep}confirm=$confirm")
+                // v1.3.6: „Download anyway” űrlap hidden mezőkkel
+                // (confirm=t + uuid) – a régi confirm= keresés ezt
+                // nem találta, ezért állt meg a frissítés HTML-lel.
+                val formUrl = UpdateLogic.driveDownloadFormUrl(html)
+                val confirm = Regex("confirm=([0-9A-Za-z_-]+)").find(html)
+                    ?.groupValues?.get(1)
+                val retryUrl = formUrl ?: confirm?.let {
+                    val sep = if (url.contains("?")) "&" else "?"
+                    "$url${sep}confirm=$it"
+                } ?: throw IllegalStateException("nem APK érkezett (HTML)")
+                conn = openFollowingRedirects(retryUrl)
                 type = conn.contentType ?: ""
                 if (type.contains("text/html")) {
                     conn.disconnect()
-                    throw IllegalStateException("a Drive letöltése nem sikerült (köztes oldal)")
+                    throw IllegalStateException("nem APK érkezett (HTML)")
                 }
             }
             conn.inputStream.use { input -> dest.outputStream().use { input.copyTo(it) } }

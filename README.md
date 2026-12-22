@@ -5,7 +5,7 @@
 Vektorgrafikus magyar kocsmaszimulátor: végtelenített, önálló életet élő interaktív rajzfilm procedurálisan generált vendégekkel, beszélgetésekkel, valódi internetes rádióval, abszurd eseményekkel, állatokkal, napszakkal és időjárással. Böngészőben, Android telefonon/tableten, Android TV-n és projektoron is fut.
 
 - **Élő webes változat (GitHub Pages):** https://zsirafmix.github.io/giraffe-pub-simulator/
-- **Verzió:** 1.3.5 (a felületen is látszik: HUD-ban a cím mellett és a gyorsmenüben, „v1.3.5” formában)
+- **Verzió:** 1.3.6 (a felületen is látszik: HUD-ban a cím mellett és a gyorsmenüben, „v1.3.6” formában)
 - **Android package:** `hu.giraffeland.pubsimulator`
 
 ## Natív mód Androidon (1.2.0-tól) – projektorra/TV-re
@@ -185,6 +185,14 @@ A `your_files/giraffe-pub-simulator/` mappában: APK, AAB, WEB zip, SOURCE zip, 
 - Javítás: **v1+v2+v3 aláírás együtt** ugyanazzal az állandó kulccsal, **minSdk 21, targetSdk 28**, dex 035, core library desugaring, Java/Kotlin 1.8 cél, legacy PNG launcher ikonok (mdpi–xxxhdpi) az adaptive ikon mellé, `resources.arsc` tömörítetlen (stored), univerzális APK split és natív könyvtár nélkül, zipalign.
 - API 21 feletti hívások védve: jogosultságkérés (API 23), AudioTrack/AudioFormat Builder (API 23, régi konstruktor tartalékkal), NotificationChannel/WebView-csomag (API 26), canRequestPackageInstalls (API 26), longVersionCode (API 28).
 - Fájlnév: `giraffe.pub.simulator.v1.3.4.apk`, rövid másolat ugyanazzal a tartalommal: `gps.apk`.
+
+## v1.3.6 – frissítés-tartalék és kis állapotsáv
+
+- **Hiba:** HY320 Pro projektoron a frissítés „Letöltési hiba: a Drive nem a fájlt adta vissza…” üzenettel megállt, óriási buborékban. Élő ellenőrzés (2026-12-22): a Drive mappában csak a `giraffe.pub.simulator.v1.3.5.apk` van (version.json nincs), letöltéskor a Drive vírusellenőrzési „Download anyway” HTML-oldalt ad hidden mezőkkel (`confirm=t` + `uuid`) – a régi kód csak `confirm=...` szöveget keresett, ezért HTML-t kapott APK helyett. A GitHub `version.json` élőben rendben 1.3.5-öt mutatott.
+- **Javítás:** a Drive űrlap hidden mezőit feldolgozzuk, így a Drive-letöltés is működik. Emellett jelöltlistás tartalék: ha a Drive version.json régi/helyőrző, a Drive elérhetetlen, vagy a letöltés HTML-t ad APK helyett (PK-jel ellenőrzés), méret/hash nem egyezik, automatikusan a GitHub Release töltődik és települ. Hiba csak akkor jelenik meg, ha minden forrás sikertelen, röviden: „⚠ Frissítés sikertelen. Próbáld később.”
+- **Kis alsó állapotsáv natív módban:** legfeljebb 2 sor a rádiósáv fölött, a szöveg rövidül; nincs óriási toast/buborék projektoron.
+- Teszt: `tests/update-fallback-test.js` (három eset: Drive újabb érvényes, Drive régi/helyőrző, Drive elérhetetlen) + bővített Kotlin logika-teszt.
+- Fájlnév: `giraffe.pub.simulator.v1.3.6.apk`. Aláírás állandó kulcs, v1+v2+v3, minSdk 21, targetSdk 28, teljesítmény-profilok változatlanok.
 
 ## v1.3.5 – teljesítmény HY320 Pro projektorra (szaggatás/fagyás)
 

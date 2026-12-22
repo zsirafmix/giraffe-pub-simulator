@@ -1,5 +1,6 @@
 package hu.giraffeland.pubsimulator
 
+import java.net.URLEncoder
 import java.security.MessageDigest
 
 /**
@@ -36,6 +37,11 @@ import java.security.MessageDigest
  * (méret + SHA-256 ellenőrzéshez). A mappának és a fájloknak
  * „a link birtokában bárki megtekintheti” megosztásúnak kell lenniük.
  * Ha a Drive nem érhető el, tartalék a GitHub Pages version.json.
+ * v1.3.6: ha a Drive version.json régi/helyőrző, vagy a Drive
+ * letöltés HTML-oldalt ad APK helyett (pl. vírusellenőrzési
+ * „Download anyway” űrlap), az app automatikusan a GitHub
+ * Release letöltésre esik vissza; hiba csak akkor jelenik meg,
+ * ha minden forrás sikertelen.
  */
 object UpdateConfig {
     /** Drive version.json fájlazonosító. Üres = GitHub Pages tartalék. */
@@ -190,6 +196,74 @@ object UpdateLogic {
     fun versionJsonEntry(entries: List<DriveEntry>): DriveEntry? =
         entries.firstOrNull { it.name.equals("version.json", ignoreCase = true) }
 
+
+    /** Érvényes, letölthető APK-cím? Helyőrző/üres/nem http = nem. */
+    fun isUsableApkUrl(url: String): Boolean {
+        val u = url.trim()
+        if (!u.startsWith("https://") && !u.startsWith("http://")) return false
+        val low = u.lowercase()
+        return !low.contains("csereld") && !low.contains("placeholder") &&
+            !low.contains("pelda") && !low.contains("example.")
+    }
+
+    /**
+     * Frissítési jelöltek sorrendben (v1.3.6): csak a jelenleginél
+     * újabb, érvényes APK-című források; frissebb verzió elöl,
+     * azonos verziónál a Drive az első, a GitHub a tartalék.
+     * Így a Drive régi/helyőrző version.json-ja nem állítja meg a
+     * frissítést: a GitHub jelölt kerül előre, letöltési hibánál
+     * pedig a következő jelölt próbálkozik.
+     */
+    fun updateCandidates(
+        drive: VersionInfo?, github: VersionInfo?,
+        currentCode: Int, currentVersion: String
+    ): List<VersionInfo> {
+        val all = listOfNotNull(drive, github)
+            .filter { isUsableApkUrl(it.apkUrl) && isNewer(currentCode, currentVersion, it) }
+            .distinctBy { it.apkUrl }
+        return all.sortedWith { a, b ->
+            val byVersion = compareVersions(b.version, a.version)
+            if (byVersion != 0) byVersion
+            else (if (a === drive) 0 else 1) - (if (b === drive) 0 else 1)
+        }
+    }
+
+    /**
+     * Drive vírusellenőrzési oldal („Download anyway”) űrlapjának
+     * feldolgozása: a form action + hidden mezők (id, export,
+     * confirm=t, uuid) alapján a valódi letöltési URL.
+     * A régi kód csak „confirm=...” szöveget keresett, a hidden
+     * mezős űrlapot nem találta, ezért HTML-t kapott APK helyett.
+     */
+    fun driveDownloadFormUrl(html: String): String? {
+        val form = Regex(
+            """<form[^>]*id=["']download-form["'][^>]*action=["']([^"']+)["']""",
+            RegexOption.IGNORE_CASE).find(html)
+            ?: Regex("""<form[^>]*action=["']([^"']*drive\.usercontent[^"']*)["']""",
+                RegexOption.IGNORE_CASE).find(html)
+            ?: return null
+        val action = form.groupValues[1].replace("&amp;", "&")
+        val fields = mutableListOf<Pair<String, String>>()
+        for (m in Regex(
+            """<input[^>]*type=["']hidden["'][^>]*>""",
+            RegexOption.IGNORE_CASE).findAll(html)) {
+            val tag = m.value
+            val name = Regex("""name=["']([^"']+)["']""").find(tag)?.groupValues?.get(1)
+            val value = Regex("""value=["']([^"']*)["']""").find(tag)?.groupValues?.get(1)
+            if (!name.isNullOrBlank() && value != null) fields.add(name to value)
+        }
+        if (fields.none { it.first == "id" }) return null
+        val query = fields.joinToString("&") { (k, v) ->
+            URLEncoder.encode(k, "UTF-8") + "=" + URLEncoder.encode(v, "UTF-8")
+        }
+        return action + (if (action.contains("?")) "&" else "?") + query
+    }
+
+    /** APK-fájl eleje (ZIP/PK jel)? HTML hibaoldalra false. */
+    fun looksLikeApk(head: ByteArray): Boolean =
+        head.size >= 4 && head[0] == 0x50.toByte() && head[1] == 0x4B.toByte() &&
+            (head[2] == 3.toByte() || head[2] == 5.toByte() || head[2] == 7.toByte())
+
     /**
      * A Drive mappából származó frissítési információ összeállítása:
      * a version.json (ha van és érvényes) és a legújabb APK fájlnév
@@ -199,8 +273,7 @@ object UpdateLogic {
     fun infoFromDriveFolder(entries: List<DriveEntry>, versionJsonText: String?): VersionInfo? {
         val apk = newestApkEntry(entries)
         val fromJson = versionJsonText?.let { parseVersionJson(it) }
-        val jsonUsable = fromJson != null &&
-            !fromJson.apkUrl.contains("CSERELD") && fromJson.apkUrl.isNotBlank()
+        val jsonUsable = fromJson != null && isUsableApkUrl(fromJson.apkUrl)
         if (apk == null) return if (jsonUsable) fromJson else null
         val apkInfo = VersionInfo(
             version = apk.version, versionCode = 0,

@@ -814,7 +814,40 @@ class NativePubView(
         if (t > nextWeatherFetch) { nextWeatherFetch = t + 1800f; fetchWeather() }
     }
 
-    private fun toast(msg: String) { toastText = msg; toastUntil = t + 4f }
+    private fun toast(msg: String) { showStatus(msg) }
+
+    /**
+     * Rövid állapotüzenet (v1.3.6): kis alsó sáv a rádiósáv
+     * fölött, legfeljebb 2 sor, a szöveg szükség esetén rövidül.
+     * Korábban óriási toast/buborék takarta ki a projektorképet.
+     * A MainActivity frissítési üzenetei is ide jönnek.
+     */
+    fun showStatus(msg: String) {
+        val clean = msg.replace(Regex("\\s+"), " ").trim()
+        toastText = if (clean.length > 110) clean.take(107) + "…" else clean
+        toastUntil = t + 4f
+    }
+
+    /** Állapotszöveg tördelése legfeljebb 2 sorra, adott szélességre. */
+    private fun statusLines(maxWidth: Float): List<String> {
+        textPaint.textSize = 24f
+        if (textPaint.measureText(toastText) <= maxWidth) return listOf(toastText)
+        val words = toastText.split(" ")
+        var line1 = ""; var rest = toastText
+        for (w in words) {
+            val candidate = if (line1.isEmpty()) w else "$line1 $w"
+            if (textPaint.measureText(candidate) > maxWidth) break
+            line1 = candidate
+            rest = toastText.substring(line1.length).trim()
+        }
+        if (line1.isEmpty()) line1 = toastText.take(40)
+        var line2 = rest
+        while (line2.isNotEmpty() && textPaint.measureText(line2) > maxWidth) {
+            line2 = line2.dropLast(1)
+        }
+        if (line2.length < rest.length) line2 = line2.dropLast(1).trimEnd() + "…"
+        return listOf(line1, line2).filter { it.isNotEmpty() }
+    }
 
     /** Ismétlés-csökkentés: az utolsó 40 mondatot nem ismétli. */
     private fun pickLine(pool: List<String>): String {
@@ -1271,7 +1304,7 @@ class NativePubView(
             circle(c, x, 84f, 17f, Color.rgb(255, 240, 190))
         }
         text(c, "🦒 GIRAFFE PUB", 36f, 58f, 40f, Color.rgb(255, 226, 160))
-        text(c, "v1.3.5 · NATÍV MÓD", 38f, 92f, 22f, Color.rgb(255, 240, 210))
+        text(c, "v1.3.6 · NATÍV MÓD", 38f, 92f, 22f, Color.rgb(255, 240, 210))
         drawWindowStatic(c)
         drawJukeboxStatic(c)
         // italpolc üvegekkel (statikus)
@@ -1346,13 +1379,19 @@ class NativePubView(
             Color.rgb(255, 236, 200))
         text(c, "OK/Menü: menü · ◀▶: rádió · Vissza: kilépés",
             W - 24f, H - 15f, 22f, Color.rgb(255, 236, 200), Paint.Align.RIGHT)
-        if (t < toastUntil) {
-            textPaint.textSize = 30f
-            val w = textPaint.measureText(toastText) + 48f
+        if (t < toastUntil && toastText.isNotEmpty()) {
+            // Kis alsó állapotsáv (v1.3.6): max 2 sor, a rádiósáv
+            // fölött, nem takarja ki a képernyőt.
+            val lines = statusLines(W - 96f)
+            val barH = if (lines.size > 1) 68f else 42f
+            val barY = H - 46f - barH - 8f
             paint.color = Color.argb(225, 40, 24, 10); paint.style = Paint.Style.FILL
-            tmpRect.set((W - w) / 2, 108f, (W + w) / 2, 162f)
-            c.drawRoundRect(tmpRect, 16f, 16f, paint)
-            text(c, toastText, W / 2, 146f, 30f, Color.rgb(255, 240, 205), Paint.Align.CENTER)
+            tmpRect.set(24f, barY, W - 24f, barY + barH)
+            c.drawRoundRect(tmpRect, 12f, 12f, paint)
+            for ((i, line) in lines.withIndex()) {
+                text(c, line, W / 2, barY + 29f + i * 28f, 24f,
+                    Color.rgb(255, 240, 205), Paint.Align.CENTER)
+            }
         }
         if (menuOpen) drawMenu(c)
         if (radioBrowserOpen) drawRadioBrowser(c)

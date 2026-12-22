@@ -54,8 +54,9 @@ const data = Buffer.from('giraffe-pub-update-test');
 const hash = crypto.createHash('sha256').update(data).digest('hex');
 ok(hash.length === 64 && /^[0-9a-f]+$/.test(hash), 'sha256 formátum');
 ok(kt.includes('fun hashMatches') && kt.includes('expectedHex.isBlank()'), 'Kotlin hashMatches üres hash kezelés');
-ok(mainKt.includes('SHA-256 ellenőrzés sikertelen') && mainKt.includes('apk.delete()'),
-  'hash eltéréskor törlés és hibaüzenet');
+ok(mainKt.includes('SHA-256 nem egyezik') && mainKt.includes('apk.delete()') &&
+   mainKt.includes('Frissítés sikertelen'),
+  'hash eltéréskor törlés, tartalék jelölt, rövid hibaüzenet');
 
 // 5) törlési logika
 ok(kt.includes('fun shouldDeleteDownload'), 'Kotlin shouldDeleteDownload');
@@ -72,7 +73,7 @@ ok(kt.includes('DRIVE_VERSION_JSON_FILE_ID'), 'Drive azonosító konstans');
 ok(kt.includes('13DCJxdJh-tr5tEqPxQXihb5O0HxwD0mu'), 'Drive mappa azonosító dokumentálva');
 ok(html.includes('window.AndroidUpdate.check(!!manual'), 'JS natív híd hívás');
 ok(html.includes('id="setDriveVersionId"'), 'Drive azonosító beállítás mező');
-ok(html.includes('APP_VERSION = "1.3.5"') && html.includes('APP_VERSION_CODE = 19'), 'verzió 1.3.5 / code 19');
+ok(html.includes('APP_VERSION = "1.3.6"') && html.includes('APP_VERSION_CODE = 20'), 'verzió 1.3.6 / code 20');
 ok(html.includes('if(window.AndroidUpdate||settings.checkOnStart) checkUpdate(false);'),
   'induláskori ellenőrzés');
 

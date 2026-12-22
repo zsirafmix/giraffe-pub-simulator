@@ -7,8 +7,8 @@ android {
         applicationId = "hu.giraffeland.pubsimulator"
         minSdk = 21
         targetSdk = 28
-        versionCode = 19
-        versionName = "1.3.5"
+        versionCode = 20
+        versionName = "1.3.6"
     }
     // ÁLLANDÓ aláírókulcs (v1.3.3): korábban minden build környezet
     // saját debug kulcsot generált, ezért a projektor frissítésként

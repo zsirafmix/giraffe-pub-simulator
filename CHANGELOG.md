@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.6 – 2026-12-22
+
+- **Frissítés-tartalék:** Oli fotója alapján HY320 Pro projektoron a frissítés Drive-letöltési hibával megállt. Élő ellenőrzés: a Drive mappában csak a v1.3.5 APK van, letöltéskor vírusellenőrzési „Download anyway” HTML érkezik hidden mezőkkel (`confirm=t`, `uuid`); a régi kód ezt nem dolgozta fel. Most az űrlap feldolgozásával a Drive-letöltés is megy, és jelöltlistás tartalék is van: Drive régi/helyőrző version.json, elérhetetlen Drive, HTML APK helyett (PK-jel ellenőrzés), méret-/hash-eltérés esetén automatikusan a GitHub Release töltődik és települ. Hiba csak minden forrás sikertelenségekor, röviden.
+- **Kis alsó állapotsáv natív módban:** max 2 sor a rádiósáv fölött, rövidülő szöveg; a frissítési üzenetek is ide jönnek, nincs óriási toast/buborék.
+- Teszt: `tests/update-fallback-test.js` (három eset) és bővített `tests/update-logic-test.kt`.
+- Verzió: 1.3.6, versionCode 20. Fájlnév: `giraffe.pub.simulator.v1.3.6.apk`. Aláírás állandó kulcs v1+v2+v3, minSdk 21, targetSdk 28.
+
 ## 1.3.5 – 2026-12-22
 
 - **Teljesítmény-javítás HY320 Pro projektorra:** Oli jelzése szerint szaggatott, aztán teljesen lefagyott. Ok: szoftveres rétegen az egész 1280×720-as jelenet újrarajzolása 30 FPS-sel, képkockánkénti allokációkkal és formázással.
