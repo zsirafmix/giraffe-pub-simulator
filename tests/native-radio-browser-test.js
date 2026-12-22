@@ -1,4 +1,4 @@
-/* v1.3.2 teszt: natív (projektor) módban is mind a 624 rádióállomás.
+/* v1.3.3 teszt: natív (projektor) módban is mind a 624 rádióállomás.
    Oli jelzése: projektoron nem látszott az összes csatorna (natívban
    csak 7 magyar állomás volt). Most ugyanaz a beépített lista megy
    assetként az Android appba, böngészővel és kedvencekkel. */
@@ -14,12 +14,12 @@ let fails = 0;
 function ok(cond, msg) { if (!cond) { console.error('FAIL:', msg); fails++; } }
 
 // verzió
-ok(html.includes('APP_VERSION = "1.3.2"') && html.includes('APP_VERSION_CODE = 16'),
-  'verzió nem 1.3.2 / code 16');
-ok(html.includes('>v1.3.2</span>'), 'HUD verzióbadge nem 1.3.2');
-ok(gradle.includes('versionCode = 16') && gradle.includes('versionName = "1.3.2"'),
-  'Gradle verzió nem 1.3.2 / code 16');
-ok(native.includes('v1.3.2 · NATÍV MÓD'), 'natív verziókijelzés nem 1.3.2');
+ok(html.includes('APP_VERSION = "1.3.3"') && html.includes('APP_VERSION_CODE = 17'),
+  'verzió nem 1.3.3 / code 17');
+ok(html.includes('>v1.3.3</span>'), 'HUD verzióbadge nem 1.3.3');
+ok(gradle.includes('versionCode = 17') && gradle.includes('versionName = "1.3.3"'),
+  'Gradle verzió nem 1.3.3 / code 17');
+ok(native.includes('v1.3.3 · NATÍV MÓD'), 'natív verziókijelzés nem 1.3.3');
 
 // --- állomáslista teljessége: asset == web motor listája ---
 function extract(re, label) {

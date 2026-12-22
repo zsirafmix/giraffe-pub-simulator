@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.3 – 2026-12-22
+
+- **Telepítési hiba oka és javítása (HY320 Pro):** az APK-k korábban minden build környezetben frissen generált debug kulccsal készültek, így az aláírás verziónként változott (ellenőrizve: v1.0.0, v1.1.0 és v1.3.2 tanúsítványa mind más) – az Android frissítésként elutasítja az eltérő aláírású csomagot. Mostantól állandó aláírókulcs van a projektben (`android/keystore/giraffe-pub.keystore`, alias `giraffe-pub`, jelszó `giraffepub123` – csak ehhez az apphoz, nem titok), debug és release is ezzel készül, v1+v2 aláírással. **Egyszeri teendő:** a projektoron lévő régi változatot törölni kell, utána a v1.3.3 települ, és a további frissítések már törlés nélkül mennek.
+- **Univerzális APK:** nincs split/ABI-korlátozás és natív könyvtár sem, így 32 bites ARM-en is működik; minSdk 24, targetSdk 35. A manifestben minden hardver-funkció nem kötelező (leanback, touchscreen, location, location.network, location.gps, screen.landscape, screen.portrait), hogy TV/projektor ne utasítsa el.
+- **Fájlnév:** `giraffe.pub.simulator.v1.3.3.apk` (kisbetű, pontok, szóköz nélkül; AAB ugyanígy).
+- **🔄 Frissítés ellenőrzése (Drive) gomb a menüben:** natív módban a menüben, web módban a gyorsmenüben és a Beállításokban. A Google Drive könyvtárat ellenőrzi (https://drive.google.com/drive/folders/13DCJxdJh-tr5tEqPxQXihb5O0HxwD0mu): a nyilvános lista (embeddedfolderview) alapján a benne lévő `version.json`-t és a legújabb APK fájlnevét nézi, a frissebb nyer; ha a Drive nem érhető el, tartalék a GitHub Pages `version.json`. Új verziónál letöltés/telepítés felajánlása, SHA-256 ellenőrzés, telepítés után a letöltött fájl törlődik; ha nincs új, „naprakész” jelzés. **Feltétel:** a könyvtárnak és a fájloknak linkkel elérhetőnek kell lenniük; elég az új APK-t feltölteni a mappába (a fájlnévben legyen verzió, pl. `giraffe.pub.simulator.v1.3.4.apk`), a `version.json` frissítése ajánlott a méret/hash ellenőrzéshez. A mappában jelenleg régi (1.0.3) `version.json` van helyőrző linkkel – ezt az app felismeri és a legújabb APK fájlnevét használja.
+- Teszt: `tests/install-signing-update-test.js` (állandó kulcs, manifest, fájlnév, Drive-lista feldolgozás valódi JS kódból); összesen 20 JS teszt zöld, JS szintaxis OK, assets szinkron, `apksigner verify` OK, `zipalign -c` OK.
+- Verzió: 1.3.3, versionCode 17.
+
 ## 1.3.2 – 2026-12-22
 
 - **Natív projektor módban is mind a 624 rádióállomás:** Oli jelzése alapján (projektoron nem látszott az összes csatorna, natív módban csak 7 magyar állomás volt) ugyanaz a beépített lista került az Android appba assetként (243 magyar + 381 népszerű nemzetközi), mint a web motorban – hálózat nélkül böngészhetően. A listát a `tools/generate-native-stations.js` generálja a `web/index.html` listájából (`android/app/src/main/assets/radio/stations.json`), így a két lista nem csúszik szét; ha az asset nem olvasható, a régi 7 állomás a tartalék.

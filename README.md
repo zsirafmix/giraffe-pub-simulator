@@ -5,7 +5,7 @@
 Vektorgrafikus magyar kocsmaszimulátor: végtelenített, önálló életet élő interaktív rajzfilm procedurálisan generált vendégekkel, beszélgetésekkel, valódi internetes rádióval, abszurd eseményekkel, állatokkal, napszakkal és időjárással. Böngészőben, Android telefonon/tableten, Android TV-n és projektoron is fut.
 
 - **Élő webes változat (GitHub Pages):** https://zsirafmix.github.io/giraffe-pub-simulator/
-- **Verzió:** 1.3.2 (a felületen is látszik: HUD-ban a cím mellett és a gyorsmenüben, „v1.3.2” formában)
+- **Verzió:** 1.3.3 (a felületen is látszik: HUD-ban a cím mellett és a gyorsmenüben, „v1.3.3” formában)
 - **Android package:** `hu.giraffeland.pubsimulator`
 
 ## Natív mód Androidon (1.2.0-tól) – projektorra/TV-re
@@ -15,9 +15,9 @@ A HY320 Pro projektoron a WebView képe sötét/fekete maradt (1.1.1-ben már ha
 - **Alapértelmezés:** TV/projektor/gyenge eszközön (leanback, low-RAM, projektor modellnév – pl. HY320 –, régi WebView) a natív mód indul automatikusan; erős eszközön marad a teljes WebView motor.
 - **Átkapcsolás:** natív módban a menü „WebView mód” pontja; WebView módban a képernyőn látható „🖥 Natív mód” gomb (akkor is, ha a kép fekete) és a Beállítások „Natív mód” kapcsolója. A választás mentődik.
 - **Natív tartalom:** élő kocsma (pult csaposossal – csak felsőtest látszik –, asztalok vendégekkel, vendégek bejönnek/leülnek/beszélgetnek magyar szövegbuborékokkal), TV focival és hírcsíkkal, zenegép, ablak valós időjárással (Open-Meteo, Berhida; hiba esetén szimulált, jelöléssel), állatok néha, verekedés néha korsódobálással, óra és verziókijelzés.
-- **Natív hang és rádió (1.3.2-től mind a 624 állomás):** generált háttérzaj/pohárcsörgés (AudioTrack) és rádió (MediaPlayer) ugyanazzal a beépített listával, mint a web motorban: **243 magyar + 381 népszerű nemzetközi állomás**, hálózat nélkül böngészhetően (assets/radio/stations.json, a `tools/generate-native-stations.js` generálja a web motor listájából, így nem csúszik szét). Menü → „📻 Rádiók böngészése”: kategóriák (🇭🇺 Magyar / ⭐ Népszerű / 🌍 Összes / ❤️ Kedvencek), műfajszűrő (Menü gomb lépteti), görgethető lista erős fókusszal (▲▼ választás, lapozás, ◀▶ kategória, OK lejátszás, F/⭐ kedvenc, Vissza vissza), Magic Remote kattintással is. Kedvencek és a legutóbbi állomás mentődik, induláskor az utóbbi szól. Ha egy állomás nem indul (kodek/HTTP/hálózat, 15 mp-es időkorláttal), érthető jelzés után automatikusan a következőre ugrik (legfeljebb 8 próbálkozás); a kép és a háttérhang akkor is megy. A hosszú állomásnév a zenegépen és az alsó sávban zsugorodik/gördül, nem lóg le.
+- **Natív hang és rádió (1.3.3-től mind a 624 állomás):** generált háttérzaj/pohárcsörgés (AudioTrack) és rádió (MediaPlayer) ugyanazzal a beépített listával, mint a web motorban: **243 magyar + 381 népszerű nemzetközi állomás**, hálózat nélkül böngészhetően (assets/radio/stations.json, a `tools/generate-native-stations.js` generálja a web motor listájából, így nem csúszik szét). Menü → „📻 Rádiók böngészése”: kategóriák (🇭🇺 Magyar / ⭐ Népszerű / 🌍 Összes / ❤️ Kedvencek), műfajszűrő (Menü gomb lépteti), görgethető lista erős fókusszal (▲▼ választás, lapozás, ◀▶ kategória, OK lejátszás, F/⭐ kedvenc, Vissza vissza), Magic Remote kattintással is. Kedvencek és a legutóbbi állomás mentődik, induláskor az utóbbi szól. Ha egy állomás nem indul (kodek/HTTP/hálózat, 15 mp-es időkorláttal), érthető jelzés után automatikusan a következőre ugrik (legfeljebb 8 próbálkozás); a kép és a háttérhang akkor is megy. A hosszú állomásnév a zenegépen és az alsó sávban zsugorodik/gördül, nem lóg le.
 - **Vezérlés:** D-pad/OK/Menü/Vissza és Magic Remote egérkattintás; képernyőn látható menü (Rádiók böngészése, Rádió, Kedvenc, Hang ki/be, Háttérzaj, buborék/horror/részeg/súlyos kapcsolók, WebView mód, Kilépés).
-- **Őszinte korlát:** a natív mód egyszerűsített változat – a játékok, évszakok/ünnepek, törzsvendég-emlékek, súlyos eseménylánc, valós hírek/focieredmények, dalcím-kijelzés és a többi finomság a WebView motorban van meg (a 624 rádióállomás 1.3.2-től natív módban is elérhető). HY320 Pro készüléken nem tudtuk tesztelni; a natív rajzolás a WebView-út minden ismert hibaokát kikerüli.
+- **Őszinte korlát:** a natív mód egyszerűsített változat – a játékok, évszakok/ünnepek, törzsvendég-emlékek, súlyos eseménylánc, valós hírek/focieredmények, dalcím-kijelzés és a többi finomság a WebView motorban van meg (a 624 rádióállomás 1.3.3-től natív módban is elérhető). HY320 Pro készüléken nem tudtuk tesztelni; a natív rajzolás a WebView-út minden ismert hibaokát kikerüli.
 
 ## Új módok (1.3.0, horror 1.3.1-től világosban)
 
@@ -171,3 +171,10 @@ A `your_files/giraffe-pub-simulator/` mappában: APK, AAB, WEB zip, SOURCE zip, 
 ## Szlogen
 
 „GIRAFFE PUB SIMULATOR – A kocsma, amely sosem zár be.”
+
+
+## v1.3.3 – telepítés projektorra és Drive-frissítés
+
+- APK fájlnév: `giraffe.pub.simulator.v1.3.3.apk` (pontok, szóköz nélkül).
+- Állandó aláírókulcs: `android/keystore/giraffe-pub.keystore` (alias `giraffe-pub`, jelszó `giraffepub123`). Korábban verziónként változott a debug kulcs, ezért nem települt frissítésként HY320 Pro projektorra; a régi változatot egyszer törölni kell, utána minden frissítés törlés nélkül megy. A kulcsot soha ne cseréld le.
+- Frissítés: menü → „🔄 Frissítés ellenőrzése (Drive)” – a Drive könyvtárat nézi (https://drive.google.com/drive/folders/13DCJxdJh-tr5tEqPxQXihb5O0HxwD0mu), tartalék GitHub. A könyvtárnak és a fájloknak linkkel elérhetőnek kell lenniük; új kiadásnál elég az APK-t feltölteni a mappába verziós fájlnévvel, a `version.json` frissítése ajánlott.

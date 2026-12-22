@@ -121,8 +121,8 @@ ok(html.includes('if(state.game) return {x:state.game.x'), 'kamera nem fókuszá
 // nincs kézi játékindító gomb (automatikus élet)
 ok(!/btnGame|játék indítása gomb/i.test(html), 'kézi játékindító gomb került be');
 // verzió
-ok(html.includes('APP_VERSION = "1.3.2"'), 'verzió nem 1.3.2 / code 16');
-ok(html.includes('APP_VERSION_CODE = 16'), 'versionCode nem 16');
+ok(html.includes('APP_VERSION = "1.3.3"'), 'verzió nem 1.3.3 / code 17');
+ok(html.includes('APP_VERSION_CODE = 17'), 'versionCode nem 16');
 
 if (fail) { console.error(fail + ' hiba'); process.exit(1); }
 console.log('SEASONS_REGULARS_GAMES_OK ünnepek, kapcsolatok, pletyka, snóbli/kártya/szkander/darts');

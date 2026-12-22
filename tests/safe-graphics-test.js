@@ -98,11 +98,11 @@ ok(!mainKt.includes('web.setLayerType(View.LAYER_TYPE_HARDWARE, null)'),
   'WebView továbbra is feltétel nélkül hardveres rétegen van');
 
 // 6) verzió
-ok(html.includes('APP_VERSION = "1.3.2"') && html.includes('APP_VERSION_CODE = 16'),
-  'verzió nem 1.3.2 / code 16');
-ok(html.includes('>v1.3.2</span>'), 'HUD verzióbadge nem 1.3.2');
-ok(gradle.includes('versionCode = 16') && gradle.includes('versionName = "1.3.2"'),
-  'Gradle verzió nem 1.3.2 / code 16');
+ok(html.includes('APP_VERSION = "1.3.3"') && html.includes('APP_VERSION_CODE = 17'),
+  'verzió nem 1.3.3 / code 17');
+ok(html.includes('>v1.3.3</span>'), 'HUD verzióbadge nem 1.3.3');
+ok(gradle.includes('versionCode = 17') && gradle.includes('versionName = "1.3.3"'),
+  'Gradle verzió nem 1.3.3 / code 17');
 
 if (fail) { console.error(fail + ' hiba'); process.exit(1); }
 console.log('SAFE_GRAPHICS_OK');

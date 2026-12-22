@@ -27,7 +27,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * GIRAFFE PUB SIMULATOR – natív mód (v1.3.2).
+ * GIRAFFE PUB SIMULATOR – natív mód (v1.3.3).
  *
  * WebView nélkül, natív Kotlin Canvas-szal rajzolja a kocsmát 1280x720
  * belső felbontásban. Azért készült, mert a HY320 Pro projektoron a
@@ -51,7 +51,8 @@ import kotlin.random.Random
 class NativePubView(
     context: Context,
     private val onExit: () -> Unit,
-    private val onSwitchToWeb: () -> Unit
+    private val onSwitchToWeb: () -> Unit,
+    private val onCheckUpdate: () -> Unit = {}
 ) : View(context) {
 
     companion object {
@@ -798,6 +799,7 @@ class NativePubView(
         if (horrorOn) "👻 Horror mód: be – OK: ki" else "👻 Horror mód: ki – OK: be",
         if (drunkOn) "🥴 Részeg mód: be – OK: ki" else "🥴 Részeg mód: ki – OK: be",
         if (severeOn) "🚨 Súlyos események: be – OK: ki" else "🚨 Súlyos események: ki (horror sem öl) – OK: be",
+        "🔄 Frissítés ellenőrzése (Drive)",
         "🌐 WebView mód (teljes motor)",
         "🚪 Kilépés"
     )
@@ -834,8 +836,9 @@ class NativePubView(
                    toast(if (drunkOn) "🥴 Részeg mód be!" else "☕ Részeg mód ki") }
             9 -> { severeOn = !severeOn; saveModePrefs()
                    toast(if (severeOn) "🚨 Súlyos események be" else "🚨 Súlyos események ki – a horror sem öl") }
-            10 -> { stop(); onSwitchToWeb() }
-            11 -> { stop(); onExit() }
+            10 -> { menuOpen = false; toast("🔄 Frissítés ellenőrzése a Drive könyvtárban…"); onCheckUpdate() }
+            11 -> { stop(); onSwitchToWeb() }
+            12 -> { stop(); onExit() }
         }
     }
 
@@ -951,8 +954,8 @@ class NativePubView(
                 else -> {
                     val items = menuItems()
                     for (i in items.indices) {
-                        val y0 = 128f + i * 44f
-                        if (ix in 345f..935f && iy in y0..y0 + 41f) { menuSel = i; activateMenu(); break }
+                        val y0 = 122f + i * 42f
+                        if (ix in 345f..935f && iy in y0..y0 + 39f) { menuSel = i; activateMenu(); break }
                     }
                 }
             }
@@ -1034,7 +1037,7 @@ class NativePubView(
             circle(c, x, 84f, 17f, Color.rgb(255, 240, 190))
         }
         text(c, "🦒 GIRAFFE PUB", 36f, 58f, 40f, Color.rgb(255, 226, 160))
-        text(c, "v1.3.2 · NATÍV MÓD", 38f, 92f, 22f, Color.rgb(255, 240, 210))
+        text(c, "v1.3.3 · NATÍV MÓD", 38f, 92f, 22f, Color.rgb(255, 240, 210))
         val clock = SimpleDateFormat("HH:mm", Locale("hu")).format(Date())
         text(c, clock, W - 36f, 58f, 40f, Color.rgb(255, 226, 160), Paint.Align.RIGHT)
 
@@ -1460,13 +1463,13 @@ class NativePubView(
         text(c, "🦒 GIRAFFE PUB – MENÜ", W / 2, 106f, 34f, Color.rgb(255, 226, 160), Paint.Align.CENTER)
         val items = menuItems()
         for (i in items.indices) {
-            val y0 = 128f + i * 44f
+            val y0 = 122f + i * 42f
             if (i == menuSel) {
                 paint.color = Color.rgb(255, 190, 70); paint.style = Paint.Style.FILL
-                c.drawRoundRect(RectF(345f, y0, 935f, y0 + 41f), 14f, 14f, paint)
-                fittedText(c, items[i], W / 2, y0 + 29f, 570f, 22f, 15f, Color.rgb(45, 26, 10))
+                c.drawRoundRect(RectF(345f, y0, 935f, y0 + 39f), 14f, 14f, paint)
+                fittedText(c, items[i], W / 2, y0 + 27f, 570f, 22f, 15f, Color.rgb(45, 26, 10))
             } else {
-                fittedText(c, items[i], W / 2, y0 + 29f, 570f, 22f, 15f, Color.rgb(255, 240, 215))
+                fittedText(c, items[i], W / 2, y0 + 27f, 570f, 22f, 15f, Color.rgb(255, 240, 215))
             }
         }
     }

@@ -10,6 +10,13 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <!-- Projektoron/TV-n nincs GPS és fekvő képernyő-érzékelő sem kötelező:
+         ezek nélkül a telepítő elutasíthatja az APK-t. -->
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.screen.landscape" android:required="false" />
+    <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
     <application
         android:label="GIRAFFE PUB SIMULATOR"
         android:icon="@mipmap/ic_launcher"

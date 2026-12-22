@@ -25,17 +25,32 @@ import java.security.MessageDigest
  * Ha a DRIVE_VERSION_JSON_FILE_ID üres, az app tartalékként a
  * GitHub Pages version.json-t használja.
  *
- * Drive-mappa: „GIRAFFE PUB SIMULATOR”
- *   azonosító: 1ONJNTQgKG3RJj8WUikLGgbloUXThSPOG
- *   link: https://drive.google.com/drive/folders/1ONJNTQgKG3RJj8WUikLGgbloUXThSPOG
- * A version.json és az APK ebbe a mappába kerül, linkkel elérhető
- * megosztással. (A v1.0.2 APK azonosítója: 1doXECaKLXwk13KukWT6Qc6W9OxfOuVtV)
+ * Drive-mappa (Oli jehudicska fiókja, v1.3.3-tól ez az elsődleges
+ * frissítési forrás, a menü „🔄 Frissítés ellenőrzése” gombja ezt nézi):
+ *   azonosító: 13DCJxdJh-tr5tEqPxQXihb5O0HxwD0mu
+ *   link: https://drive.google.com/drive/folders/13DCJxdJh-tr5tEqPxQXihb5O0HxwD0mu
+ * A mappa nyilvános listáját (embeddedfolderview) olvassuk: a benne
+ * lévő version.json-t és a legújabb APK fájlnevét (pl.
+ * giraffe.pub.simulator.v1.3.3.apk). Így elég az új APK-t feltölteni
+ * a mappába, a version.json frissítése nem kötelező, de ajánlott
+ * (méret + SHA-256 ellenőrzéshez). A mappának és a fájloknak
+ * „a link birtokában bárki megtekintheti” megosztásúnak kell lenniük.
+ * Ha a Drive nem érhető el, tartalék a GitHub Pages version.json.
  */
 object UpdateConfig {
     /** Drive version.json fájlazonosító. Üres = GitHub Pages tartalék. */
     const val DRIVE_VERSION_JSON_FILE_ID: String = ""
 
-    /** Tartalék frissítési forrás, ha nincs Drive-azonosító. */
+    /** Oli Drive könyvtára (jehudicska fiók) – elsődleges forrás. */
+    const val DRIVE_FOLDER_ID: String = "13DCJxdJh-tr5tEqPxQXihb5O0HxwD0mu"
+    const val DRIVE_FOLDER_URL: String =
+        "https://drive.google.com/drive/folders/13DCJxdJh-tr5tEqPxQXihb5O0HxwD0mu"
+
+    /** A mappa nyilvános listája (embeddedfolderview). */
+    fun driveFolderListUrl(folderId: String = DRIVE_FOLDER_ID): String =
+        "https://drive.google.com/embeddedfolderview?id=${folderId.trim()}#list"
+
+    /** Tartalék frissítési forrás, ha a Drive nem érhető el. */
     const val FALLBACK_VERSION_JSON_URL: String =
         "https://zsirafmix.github.io/giraffe-pub-simulator/version.json"
 
@@ -138,4 +153,68 @@ object UpdateLogic {
      */
     fun shouldDeleteDownload(installLaunched: Boolean, awaitingPermission: Boolean, appStarting: Boolean): Boolean =
         appStarting || (installLaunched && !awaitingPermission)
+
+    /** Egy fájl a Drive mappa nyilvános listájából. */
+    data class DriveEntry(val name: String, val fileId: String, val version: String)
+
+    /** Verzió kinyerése fájlnévből: giraffe.pub.simulator.v1.3.3.apk -> 1.3.3 */
+    fun versionFromFileName(name: String): String {
+        val m = Regex("""(?i)v?(\d+\.\d+(?:\.\d+)?)""").find(name) ?: return ""
+        return m.groupValues[1]
+    }
+
+    /**
+     * embeddedfolderview HTML feldolgozása: minden flip-entry blokkban
+     * file/d/<azonosító> link és flip-entry-title fájlnév van.
+     */
+    fun parseDriveFolder(html: String): List<DriveEntry> {
+        val entries = mutableListOf<DriveEntry>()
+        val blocks = html.split("flip-entry\" id=\"entry-")
+        for (block in blocks.drop(1)) {
+            val id = block.substringBefore('"').trim()
+            if (id.isBlank() || id.contains(' ') || id.length < 10) continue
+            val title = Regex("""flip-entry-title">([^<]+)</div>""").find(block)
+                ?.groupValues?.get(1)?.trim() ?: continue
+            val name = title.replace("&amp;", "&").replace("&#39;", "'")
+            entries.add(DriveEntry(name, id, versionFromFileName(name)))
+        }
+        return entries
+    }
+
+    /** A mappában lévő legújabb APK bejegyzés (verzió szerint), vagy null. */
+    fun newestApkEntry(entries: List<DriveEntry>): DriveEntry? =
+        entries.filter { it.name.lowercase().endsWith(".apk") && it.version.isNotBlank() }
+            .maxWithOrNull { a, b -> compareVersions(a.version, b.version) }
+
+    /** A mappában lévő version.json bejegyzés, vagy null. */
+    fun versionJsonEntry(entries: List<DriveEntry>): DriveEntry? =
+        entries.firstOrNull { it.name.equals("version.json", ignoreCase = true) }
+
+    /**
+     * A Drive mappából származó frissítési információ összeállítása:
+     * a version.json (ha van és érvényes) és a legújabb APK fájlnév
+     * közül a frissebb nyer; az APK letöltési linkje a mappabeli
+     * fájlra mutat, ha a version.json linkje hiányos/helyőrzős.
+     */
+    fun infoFromDriveFolder(entries: List<DriveEntry>, versionJsonText: String?): VersionInfo? {
+        val apk = newestApkEntry(entries)
+        val fromJson = versionJsonText?.let { parseVersionJson(it) }
+        val jsonUsable = fromJson != null &&
+            !fromJson.apkUrl.contains("CSERELD") && fromJson.apkUrl.isNotBlank()
+        if (apk == null) return if (jsonUsable) fromJson else null
+        val apkInfo = VersionInfo(
+            version = apk.version, versionCode = 0,
+            changelog = "Új verzió a Google Drive könyvtárból: ${apk.name}",
+            apkUrl = UpdateConfig.driveDirectUrl(apk.fileId),
+            apkSize = 0, sha256 = ""
+        )
+        if (fromJson == null) return apkInfo
+        val jsonNewer = compareVersions(fromJson.version, apk.version) >= 0
+        return when {
+            jsonNewer && jsonUsable -> fromJson
+            jsonNewer -> fromJson.copy(apkUrl = apkInfo.apkUrl)
+            else -> apkInfo.copy(
+                changelog = fromJson.changelog.ifBlank { apkInfo.changelog })
+        }
+    }
 }

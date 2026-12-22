@@ -122,7 +122,7 @@ body.paused #pausedBadge{display:block}
 
   <div id="hud">
     <span class="brand">🦒 GIRAFFE PUB</span>
-    <span class="versionBadge" id="versionBadge" title="Alkalmazás verziója">v1.3.2</span>
+    <span class="versionBadge" id="versionBadge" title="Alkalmazás verziója">v1.3.3</span>
     <span class="pill" id="hudClock">🕐 17:00 · 1. nap</span>
     <span class="pill" id="hudPhase">Este</span>
     <span class="pill" id="hudMoney">💰 0 Ft</span>
@@ -168,12 +168,13 @@ body.paused #pausedBadge{display:block}
         <button data-action="bubbles" id="quickBubbles">💬 Szövegbuborékok: be</button>
         <button data-action="horror" id="quickHorror">👻 Horror mód: ki</button>
         <button data-action="drunk" id="quickDrunk">🥴 Részeg mód: ki</button>
+        <button data-action="update">🔄 Frissítés ellenőrzése (Drive)</button>
         <button data-action="settings">⚙ Beállítások</button>
         <button data-action="save">💾 Mentés most</button>
         <button data-action="close">✕ Bezárás (Esc)</button>
       </div>
       <p class="hint">Navigáció: ↑/↓ vagy D-pad, OK/Enter választ, Esc/Vissza bezár.<br>
-      GIRAFFE PUB SIMULATOR <span id="quickVersion">v1.3.2</span></p>
+      GIRAFFE PUB SIMULATOR <span id="quickVersion">v1.3.3</span></p>
     </div>
   </div>
 
@@ -272,9 +273,9 @@ body.paused #pausedBadge{display:block}
       <div class="row"><label for="setVersionUrl">version.json URL (tartalék)</label>
         <input id="setVersionUrl" type="url" placeholder="https://pelda.hu/version.json" style="flex:1 1 16em"></div>
       <div class="row"><label><input type="checkbox" id="setCheckOnStart"> Frissítés ellenőrzése induláskor</label></div>
-      <div class="row"><button id="btnCheckUpdate">🔄 Frissítés ellenőrzése</button>
+      <div class="row"><button id="btnCheckUpdate">🔄 Frissítés ellenőrzése (Drive könyvtár)</button>
         <span class="hint" id="updateResult">Jelenlegi verzió: <b id="curVersion"></b></span></div>
-      <p class="hint">A frissítés forrása a Google Drive-on lévő version.json (tartalék: GitHub Pages). Androidon az app induláskor ellenőriz, jóváhagyással letölti és telepíti az új APK-t, majd törli a letöltött fájlt. Weben csak jelzi az új verziót.</p>
+      <p class="hint">A frissítés elsődleges forrása a Google Drive könyvtár (drive.google.com/drive/folders/13DCJxdJh-tr5tEqPxQXihb5O0HxwD0mu): a benne lévő version.json és a legújabb APK fájlneve alapján; tartalék a GitHub Pages. A könyvtárnak és a fájloknak linkkel elérhetőnek kell lenniük. Androidon az app induláskor ellenőriz, jóváhagyással letölti és telepíti az új APK-t, majd törli a letöltött fájlt. Weben csak jelzi az új verziót.</p>
       <h3>Diagnosztika (fotózható)</h3>
       <pre id="diagInfo">Diagnosztika betöltése…</pre>
       <div class="row"><button id="btnDiagRefresh" type="button">🔎 Diagnosztika frissítése</button></div>
@@ -320,8 +321,8 @@ body.paused #pausedBadge{display:block}
 
 <script>
 "use strict";
-var APP_VERSION = "1.3.2";
-var APP_VERSION_CODE = 16;
+var APP_VERSION = "1.3.3";
+var APP_VERSION_CODE = 17;
 var $ = function(id){ return document.getElementById(id); };
 var clamp = function(v,a,b){ return Math.max(a, Math.min(b, v)); };
 var rand = function(a,b){ return a + Math.random()*(b-a); };
@@ -6724,6 +6725,7 @@ function quickAction(action){
   else if(action==="drunk"){ toggleDrunkMode(); openPanel("quickMenu"); }
   else if(action==="projector") toggleProjector();
   else if(action==="tv"){ toggleTv(); openPanel("quickMenu"); }
+  else if(action==="update"){ closePanels(); toast("🔄 Frissítés ellenőrzése a Drive könyvtárban…",4); checkUpdate(true); }
   else if(action==="settings") openPanel("settingsPanel");
   else if(action==="screensaver") startScreensaver();
   else if(action==="save"){ saveState(); saveSettings(); toast("💾 Mentve."); }
@@ -6967,6 +6969,35 @@ var FALLBACK_VERSION_URL="https://zsirafmix.github.io/giraffe-pub-simulator/vers
 function driveDirectUrl(fileId){
   return "https://drive.google.com/uc?export=download&id="+String(fileId||"").trim();
 }
+var DRIVE_FOLDER_ID="13DCJxdJh-tr5tEqPxQXihb5O0HxwD0mu";
+var DRIVE_FOLDER_URL="https://drive.google.com/drive/folders/"+DRIVE_FOLDER_ID;
+var DRIVE_FOLDER_LIST_URL="https://drive.google.com/embeddedfolderview?id="+DRIVE_FOLDER_ID+"#list";
+function versionFromFileName(name){
+  var m=String(name||"").match(/v?(\d+\.\d+(?:\.\d+)?)/i);
+  return m?m[1]:"";
+}
+function parseDriveFolder(html){
+  var entries=[], blocks=String(html||"").split('flip-entry" id="entry-');
+  for(var i=1;i<blocks.length;i++){
+    var id=blocks[i].split('"')[0].trim();
+    if(!id||id.indexOf(" ")>=0||id.length<10) continue;
+    var m=blocks[i].match(/flip-entry-title">([^<]+)<\/div>/);
+    if(!m) continue;
+    var name=m[1].trim().replace(/&amp;/g,"&");
+    entries.push({name:name,fileId:id,version:versionFromFileName(name)});
+  }
+  return entries;
+}
+function infoFromDriveFolder(entries){
+  var apk=null;
+  entries.forEach(function(e){
+    if(/\.apk$/i.test(e.name)&&e.version&&(!apk||compareVersions(e.version,apk.version)>0)) apk=e;
+  });
+  if(!apk) return null;
+  return {version:apk.version,versionCode:0,
+    changelog:"Új verzió a Google Drive könyvtárból: "+apk.name,
+    apkUrl:driveDirectUrl(apk.fileId),apkSize:0,sha256:""};
+}
 function updateSource(){
   var id=(settings.driveVersionFileId||"").trim();
   if(id) return {url:driveDirectUrl(id), name:"Google Drive"};
@@ -7013,14 +7044,31 @@ function checkUpdate(manual){
     }
     return;
   }
-  /* Web: csak tájékoztatás, telepítés nincs. */
+  /* Web: csak tájékoztatás, telepítés nincs. Elsődleges a Drive
+     könyvtár nyilvános listája, tartalék a GitHub Pages version.json. */
   var src=updateSource();
   if(manual) $("updateResult").textContent="Ellenőrzés…";
-  fetch(src.url,{cache:"no-store"}).then(function(r){
+  var driveFolderCheck=fetch(DRIVE_FOLDER_LIST_URL,{cache:"no-store"}).then(function(r){
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    return r.text();
+  }).then(function(html){
+    var entries=parseDriveFolder(html);
+    if(!entries.length) throw new Error("üres Drive lista");
+    return infoFromDriveFolder(entries);
+  }).catch(function(){ return null; });
+  var githubCheck=fetch(src.url,{cache:"no-store"}).then(function(r){
     if(!r.ok) throw new Error("HTTP "+r.status);
     return r.json();
-  }).then(function(data){
-    var info=parseVersionInfo(data);
+  }).then(function(data){ return parseVersionInfo(data); }).catch(function(){ return null; });
+  Promise.all([driveFolderCheck,githubCheck]).then(function(res){
+    var driveInfo=res[0], githubInfo=res[1];
+    var info=null;
+    if(driveInfo&&githubInfo){
+      if(compareVersions(githubInfo.version,driveInfo.version)>0){ info=githubInfo; }
+      else { info=driveInfo; src={name:"Google Drive könyvtár"}; }
+    }else if(driveInfo){ info=driveInfo; src={name:"Google Drive könyvtár"}; }
+    else if(githubInfo){ info=githubInfo; }
+    if(!info) throw new Error("a Drive könyvtár és a GitHub tartalék sem érhető el");
     if(!info) throw new Error("hibás version.json tartalom");
     var newer=isNewerVersion(info);
     var esc=function(x){ return String(x).replace(/</g,"&lt;"); };

@@ -121,7 +121,8 @@ class MainActivity : Activity() {
                 onSwitchToWeb = {
                     prefs.edit().putString("native_mode", "web").apply()
                     recreate()
-                })
+                },
+                onCheckUpdate = { UpdateBridge().check(true, "", "") })
             nativeView = nv
             setContentView(nv)
             nv.start()
@@ -269,8 +270,14 @@ class MainActivity : Activity() {
     }
 
     private fun toastJs(msg: String) {
+        // Natív módban nincs WebView: rendszer-toast mutatja az üzenetet.
+        if (!::web.isInitialized) {
+            runOnUiThread {
+                android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         val safe = msg.replace("\\", "\\\\").replace("'", "\\'")
-        if (!::web.isInitialized) return
         runOnUiThread {
             web.evaluateJavascript("window.toast ? toast('$safe',5) : alert('$safe')", null)
         }
@@ -439,11 +446,45 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun check(manual: Boolean, customUrl: String, driveFileId: String) {
             thread {
-                val (sourceUrl, sourceName) = UpdateLogic.resolveSource(driveFileId, customUrl)
+                var sourceName = "Google Drive könyvtár"
                 try {
-                    val text = fetchText(sourceUrl)
-                    val info = UpdateLogic.parseVersionJson(text)
-                        ?: throw IllegalStateException("hibás version.json tartalom")
+                    // 1) Drive könyvtár (elsődleges): nyilvános lista +
+                    //    version.json és legújabb APK fájlnév alapján.
+                    // 2) GitHub Pages version.json (tartalék).
+                    // A kettő közül a frissebb verzió nyer.
+                    var driveInfo: VersionInfo? = null
+                    var driveError: Exception? = null
+                    try {
+                        val html = fetchHtml(UpdateConfig.driveFolderListUrl())
+                        val entries = UpdateLogic.parseDriveFolder(html)
+                        if (entries.isEmpty()) throw IllegalStateException(
+                            "a Drive könyvtár üresnek látszik (megosztás?)")
+                        val vj = UpdateLogic.versionJsonEntry(entries)
+                        val vjText = vj?.let {
+                            try { fetchText(UpdateConfig.driveDirectUrl(it.fileId)) }
+                            catch (e: Exception) { null }
+                        }
+                        driveInfo = UpdateLogic.infoFromDriveFolder(entries, vjText)
+                    } catch (e: Exception) { driveError = e }
+                    var githubInfo: VersionInfo? = null
+                    try {
+                        val (url, _) = UpdateLogic.resolveSource(driveFileId, customUrl)
+                        githubInfo = UpdateLogic.parseVersionJson(fetchText(url))
+                    } catch (e: Exception) { if (driveInfo == null && driveError == null) driveError = e }
+                    val info = when {
+                        driveInfo != null && githubInfo != null ->
+                            if (UpdateLogic.compareVersions(githubInfo.version, driveInfo.version) > 0) {
+                                sourceName = "GitHub (tartalék)"; githubInfo
+                            } else driveInfo
+                        driveInfo != null -> driveInfo
+                        githubInfo != null -> { sourceName = "GitHub (tartalék)"; githubInfo }
+                        else -> throw IllegalStateException(
+                            "a Drive könyvtár nem érhető el" +
+                            (driveError?.let { " (${friendlyError(it)})" } ?: "") +
+                            ", és a GitHub tartalék sem válaszolt. " +
+                            "Ellenőrizd az internetet és a Drive megosztást: " +
+                            UpdateConfig.DRIVE_FOLDER_URL)
+                    }
                     val pkg = packageManager.getPackageInfo(packageName, 0)
                     val currentVersion = pkg.versionName ?: ""
                     val currentCode = if (Build.VERSION.SDK_INT >= 28)
@@ -500,6 +541,14 @@ class MainActivity : Activity() {
             return body
         }
 
+        /** HTML letöltése (Drive mappa nyilvános listája). */
+        private fun fetchHtml(url: String): String {
+            val conn = openFollowingRedirects(url)
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            conn.disconnect()
+            return body
+        }
+
         private fun openFollowingRedirects(url: String): HttpURLConnection {
             var current = url
             repeat(6) {
@@ -530,7 +579,7 @@ class MainActivity : Activity() {
             }
             thread {
                 val dir = UpdateCleanupReceiver.updatesDir(this@MainActivity).apply { mkdirs() }
-                val apk = File(dir, "giraffe-pub-update.apk")
+                val apk = File(dir, "giraffe.pub.simulator.update.apk")
                 try {
                     toastJs("⬇ Frissítés letöltése…")
                     downloadApk(info.apkUrl, apk)

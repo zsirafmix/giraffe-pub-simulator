@@ -14,11 +14,11 @@ let fails = 0;
 function ok(cond, msg) { if (!cond) { console.error('FAIL:', msg); fails++; } }
 
 // verzió
-ok(html.includes('APP_VERSION = "1.3.2"') && html.includes('APP_VERSION_CODE = 16'),
-  'verzió nem 1.3.2 / code 16');
-ok(html.includes('>v1.3.2</span>'), 'HUD verzióbadge nem 1.3.2');
-ok(gradle.includes('versionCode = 16') && gradle.includes('versionName = "1.3.2"'),
-  'Gradle verzió nem 1.3.2 / code 16');
+ok(html.includes('APP_VERSION = "1.3.3"') && html.includes('APP_VERSION_CODE = 17'),
+  'verzió nem 1.3.3 / code 17');
+ok(html.includes('>v1.3.3</span>'), 'HUD verzióbadge nem 1.3.3');
+ok(gradle.includes('versionCode = 17') && gradle.includes('versionName = "1.3.3"'),
+  'Gradle verzió nem 1.3.3 / code 17');
 
 // módválasztás: auto alap, gyenge/TV/projektor eszközön natív
 ok(main.includes('getString("native_mode", "auto")'), 'native_mode pref auto alap hiányzik');
@@ -48,7 +48,7 @@ ok(native.includes('api.open-meteo.com'), 'valós időjárás (Open-Meteo) hián
 ok(native.includes('KEYCODE_DPAD_UP') && native.includes('KEYCODE_BACK') &&
    native.includes('KEYCODE_MENU'), 'távirányító kezelés hiányzik');
 ok(native.includes('onTouchEvent'), 'Magic Remote / érintés kezelés hiányzik');
-ok(native.includes('v1.3.2 · NATÍV MÓD'), 'verziókijelzés hiányzik natív módban');
+ok(native.includes('v1.3.3 · NATÍV MÓD'), 'verziókijelzés hiányzik natív módban');
 ok((native.match(/https:\/\//g) || []).length >= 7, 'kevés rádióállomás natív módban');
 // rádióhiba esetén is megy tovább a kép/háttérhang
 ok(native.includes('a kép és a háttérhang megy tovább'), 'rádióhiba-tartalék jelzése hiányzik');

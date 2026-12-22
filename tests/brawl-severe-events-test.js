@@ -101,9 +101,9 @@ ok(html.includes('body.screensaver #toast'), 'toast képernyővédőben látszik
 ok(!/data-action="(brawl|severe|knife|ambulance)"/.test(html), 'kézi eseménygomb van');
 
 // Verzió
-ok(html.includes('APP_VERSION = "1.3.2"') && html.includes('APP_VERSION_CODE = 16'),
-   'verzió nem 1.3.2 / code 16');
-ok(html.includes('>v1.3.2</span>'), 'HUD verzióbadge nem 1.3.2');
+ok(html.includes('APP_VERSION = "1.3.3"') && html.includes('APP_VERSION_CODE = 17'),
+   'verzió nem 1.3.3 / code 17');
+ok(html.includes('>v1.3.3</span>'), 'HUD verzióbadge nem 1.3.3');
 
 if (fail) { console.error(fail + ' hiba'); process.exit(1); }
 console.log('BRAWL_SEVERE_EVENTS_OK káosz hulla-arány=' +
